@@ -409,7 +409,9 @@ class Unit_Conversion extends Plugin {
 				'creation_id'   => $creation_id,
 				'source_system' => 'us_customary',
 				'ingredients'   => $ingredients,
-			]
+			],
+			null,
+			[ 'record_health' => false ]
 		);
 
 		if ( is_wp_error( $response ) ) {
@@ -542,6 +544,41 @@ class Unit_Conversion extends Plugin {
 			]
 		);
 
+		return true;
+	}
+
+	/**
+	 * Move cached conversions to new supply row ids (supplies are re-inserted on every save).
+	 *
+	 * @param int   $creation_id The creation ID.
+	 * @param array $map         Old row id => new row id.
+	 * @return bool True when there was nothing to move or every entry moved; false when an entry has no new id.
+	 */
+	public function rekey_cache( $creation_id, $map ) {
+		$creation = self::$models_v2->mv_creations->find_one_by_id( $creation_id );
+		if ( empty( $creation ) || empty( $creation->metadata ) ) {
+			return true;
+		}
+		$metadata = json_decode( $creation->metadata, true );
+		if ( ! is_array( $metadata ) || empty( $metadata[ self::METADATA_KEY ]['ingredients'] ) || ! is_array( $metadata[ self::METADATA_KEY ]['ingredients'] ) ) {
+			return true;
+		}
+
+		$moved = [];
+		foreach ( $metadata[ self::METADATA_KEY ]['ingredients'] as $old_id => $entry ) {
+			if ( ! isset( $map[ (string) $old_id ] ) ) {
+				return false;
+			}
+			$moved[ $map[ (string) $old_id ] ] = $entry;
+		}
+		$metadata[ self::METADATA_KEY ]['ingredients'] = $moved;
+
+		self::$models_v2->mv_creations->update(
+			[
+				'id'       => $creation_id,
+				'metadata' => wp_json_encode( $metadata ),
+			]
+		);
 		return true;
 	}
 

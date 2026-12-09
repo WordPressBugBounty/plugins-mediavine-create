@@ -235,6 +235,15 @@ class Review_Responses_API extends Review_Responses {
 			return new \WP_REST_Response( $response, $status_code );
 		}
 
+		// Replies to comment-sourced ratings happen in WordPress Comments.
+		$target = self::$models_v2->mv_reviews->select_one_by_id( (int) $params['review_id'] );
+		if ( $target ) {
+			$comment_id = ( new Comment_Ratings() )->get_comment_id_for_review( $target );
+			if ( $comment_id ) {
+				return Reviews_API::managed_in_comments_error( $comment_id );
+			}
+		}
+
 		$rate_limit_check = $this->check_rate_limit( $params );
 		if ( $rate_limit_check['exceeded'] ) {
 			$status_code        = 429;
@@ -368,27 +377,18 @@ class Review_Responses_API extends Review_Responses {
 	}
 
 	private function has_public_associated_post( $creation ) {
-		if ( empty( $creation->associated_posts ) ) {
+		if ( empty( $creation ) ) {
 			return false;
 		}
 
-		// A card only shown inside locked password-protected posts isn't public.
-		if ( Creations::is_hidden_by_post_password( $creation ) ) {
+		// An unpublished card's reviews are as hidden as the card, even while a
+		// public post still names it.
+		$card = (object) $creation;
+		if ( empty( $card->published ) ) {
 			return false;
 		}
 
-		$associated_posts = json_decode( $creation->associated_posts );
-		if ( ! is_iterable( $associated_posts ) ) {
-			return false;
-		}
-
-		foreach ( $associated_posts as $associated_post ) {
-			if ( is_post_publicly_viewable( $associated_post ) ) {
-				return true;
-			}
-		}
-
-		return false;
+		return Creations::has_post_viewable_by_visitor( $creation );
 	}
 
 	public function init() {

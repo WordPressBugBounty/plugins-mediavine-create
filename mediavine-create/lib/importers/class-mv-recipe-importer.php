@@ -568,6 +568,65 @@ class MV_Recipe_Importer extends Plugin {
 	}
 
 	/**
+	 * Uids to reuse on a re-import, by flat ingredient index across all sections.
+	 *
+	 * @var array<int,string>
+	 */
+	private $ingredient_uid_plan = [];
+
+	/**
+	 * Next flat ingredient index upsert_ingredients() will insert.
+	 *
+	 * @var int
+	 */
+	private $ingredient_uid_cursor = 0;
+
+	/**
+	 * Match an existing card's ingredients to the incoming ones so a re-import keeps uids.
+	 *
+	 * Matches exact original_text first, then position. Anything unmatched gets a
+	 * fresh uid at insert time.
+	 *
+	 * @param int|null $creation_id         Existing card id, if re-importing.
+	 * @param array    $ingredients_sections Incoming sections.
+	 * @return void
+	 */
+	private function plan_ingredient_uids( $creation_id, $ingredients_sections ) {
+		$this->ingredient_uid_plan   = [];
+		$this->ingredient_uid_cursor = 0;
+
+		if ( empty( $creation_id ) ) {
+			return;
+		}
+
+		$previous = \Mediavine\Create\Supplies::get_creation_supplies( $creation_id, 'ingredients' );
+		if ( empty( $previous ) ) {
+			return;
+		}
+
+		// Rows were inserted in incoming order, so id order is the flat incoming order
+		// (position restarts per group and would interleave groups).
+		usort(
+			$previous,
+			function ( $a, $b ) {
+				return (int) ( (array) $a )['id'] <=> (int) ( (array) $b )['id'];
+			}
+		);
+
+		$texts = [];
+		foreach ( $ingredients_sections as $section ) {
+			if ( empty( $section['ingredients'] ) ) {
+				continue;
+			}
+			foreach ( $section['ingredients'] as $ingredient ) {
+				$texts[] = isset( $ingredient['original_text'] ) ? $ingredient['original_text'] : '';
+			}
+		}
+
+		$this->ingredient_uid_plan = \Mediavine\Create\Supplies::match_previous_uids( $previous, $texts );
+	}
+
+	/**
 	 * Find or Create Ingredients
 	 * @param  int $creation_id of Create Card
 	 * @param  array   Associative Array of Ingredient Properties
@@ -612,6 +671,12 @@ class MV_Recipe_Importer extends Plugin {
 			if ( isset( $ingredient['link'] ) ) {
 				$formatted_ingredient['link'] = $ingredient['link'];
 			}
+
+			// Reuse the previous uid for this ingredient on a re-import, if one matched.
+			if ( isset( $this->ingredient_uid_plan[ $this->ingredient_uid_cursor ] ) ) {
+				$formatted_ingredient['uid'] = $this->ingredient_uid_plan[ $this->ingredient_uid_cursor ];
+			}
+			++$this->ingredient_uid_cursor;
 
 			$ingredient = self::$models_v2->mv_supplies->insert( $formatted_ingredient );
 			$section[]  = $ingredient;
@@ -738,12 +803,7 @@ class MV_Recipe_Importer extends Plugin {
 			$item = preg_replace( '/[^\d.]/', '', $item );
 		}
 		$nutrition['creation'] = $recipe_id;
-		add_filter( 'query', [ $this, 'allow_null' ] );
 		return self::$models_v2->mv_nutrition->upsert( $nutrition, [ 'creation' => $recipe_id ] );
-	}
-
-	public function allow_null( $query ) {
-		return str_ireplace( "'NULL'", 'NULL', $query );
 	}
 
 	function previously_imported( $recipe ) {
@@ -1035,7 +1095,9 @@ class MV_Recipe_Importer extends Plugin {
 
 		if ( $inserted ) {
 
-			// if we're reimporting, we want to get rid of all the old ingredients first
+			// If we're reimporting, remember the old ingredients' uids (so links from
+			// instructions survive), then get rid of the old rows first.
+			$this->plan_ingredient_uids( $creation_id, $ingredients_sections );
 			\Mediavine\Create\Supplies::delete_all_supplies( $creation_id, 'ingredients' );
 
 			foreach ( $ingredients_sections as $section ) {
@@ -1077,11 +1139,9 @@ class MV_Recipe_Importer extends Plugin {
 			}
 
 			$dbi             = new MV_DBI( 'mv_reviews' );
-			$normalized_data = $dbi->normalize_data( $data );
-			add_filter( 'query', [ $dbi, 'allow_null' ] );
+			$normalized_data = MV_DBI::null_sentinels_to_null( $dbi->normalize_data( $data ) );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- importer false positive: SQL identifiers trusted/core tables; values bound via prepare()
 			$wpdb->insert( $dbi->table_name, $normalized_data );
-			remove_filter( 'query', [ $dbi, 'allow_null' ] );
 		}
 		return true;
 	}

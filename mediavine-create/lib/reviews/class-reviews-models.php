@@ -157,9 +157,12 @@ class Reviews_Models extends Reviews {
 				last_response_date datetime,
 				notify_responses tinyint(1) DEFAULT 1,
 				is_featured tinyint(1) DEFAULT 0,
+				source varchar(20) NOT NULL DEFAULT 'card',
+				comment_id bigint(20) unsigned DEFAULT NULL,
 				PRIMARY KEY  (id),
 				KEY creation (creation),
-				KEY is_featured (is_featured)",
+				KEY is_featured (is_featured),
+				KEY comment_id (comment_id)",
 		];
 
 		$review_responses_table = $this->review_table . '_responses';

@@ -272,6 +272,29 @@ class JSON_LD_Runtime extends Plugin {
 		return wp_json_encode( $decoded );
 	}
 
+	/**
+	 * Makes a stored JSON string safe to print inside a script element.
+	 *
+	 * Stored schema is data, not markup. In valid JSON a `<` or `>` can only sit
+	 * inside a string, so escaping them as unicode escapes keeps the value
+	 * identical while making it impossible to close the script element or open a
+	 * comment, whatever was stored.
+	 *
+	 * @param mixed $json_ld Stored JSON string.
+	 * @return string|null Safe JSON, or null when the input is not valid JSON.
+	 */
+	public static function safe_json_for_script( $json_ld ) {
+		if ( ! is_string( $json_ld ) || '' === $json_ld ) {
+			return null;
+		}
+		json_decode( $json_ld );
+		if ( JSON_ERROR_NONE !== json_last_error() ) {
+			return null;
+		}
+
+		return str_replace( [ '<', '>', '&' ], [ '\\u003C', '\\u003E', '\\u0026' ], $json_ld );
+	}
+
 	public function build_json_ld_schema_script_tag( $json_ld, $type, $creations, $post_id ) {
 		/**
 		 * Filters the JSON-LD schema to go in a script tag in wp_head
@@ -287,7 +310,12 @@ class JSON_LD_Runtime extends Plugin {
 			return '';
 		}
 
-		return '<script type="application/ld+json" class="mv-create-json-ld mv-create-json-ld-' . $type . '">' . $json_ld . '</script>';
+		$json_ld = self::safe_json_for_script( $json_ld );
+		if ( null === $json_ld ) {
+			return '';
+		}
+
+		return '<script type="application/ld+json" class="mv-create-json-ld mv-create-json-ld-' . esc_attr( $type ) . '">' . $json_ld . '</script>';
 	}
 
 	/**

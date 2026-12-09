@@ -39,7 +39,32 @@ class Products_API extends Products {
 			'thumbnail_uri',
 		];
 
-		$product = Arr::only( $product['data'], $fields_to_update );
+		$product = Arr::only( is_array( $product['data'] ?? null ) ? $product['data'] : [], $fields_to_update );
+
+		// IDs are integers; a nested array/object id must never reach a query.
+		if ( isset( $product['id'] ) ) {
+			if ( ! is_scalar( $product['id'] ) ) {
+				return new \WP_Error(
+					'rest_invalid_param',
+					__( 'Invalid product id.', 'mediavine-create' ),
+					[
+						'status' => 400,
+						'params' => [ 'id' ],
+					]
+				);
+			}
+			$product['id'] = (int) $product['id'];
+		}
+		if ( isset( $product['thumbnail_id'] ) && ! is_scalar( $product['thumbnail_id'] ) ) {
+			return new \WP_Error(
+				'rest_invalid_param',
+				__( 'Invalid thumbnail id.', 'mediavine-create' ),
+				[
+					'status' => 400,
+					'params' => [ 'thumbnail_id' ],
+				]
+			);
+		}
 
 		// Strip dangerous URL schemes (javascript:, data:) before the link is ever stored.
 		if ( ! empty( $product['link'] ) ) {
@@ -171,6 +196,21 @@ class Products_API extends Products {
 			'title',
 		];
 		$params         = $request->get_params();
+
+		// Filter params end up as column filters, so each must be a plain scalar.
+		foreach ( [ 'title', 'search', 'creation', 'filter' ] as $scalar_param ) {
+			if ( isset( $params[ $scalar_param ] ) && ! is_scalar( $params[ $scalar_param ] ) ) {
+				return new \WP_Error(
+					'rest_invalid_param',
+					__( 'Invalid filter value.', 'mediavine-create' ),
+					[
+						'status' => 400,
+						'params' => [ $scalar_param ],
+					]
+				);
+			}
+		}
+
 		$query_args     = [];
 		if ( isset( $response->query_args ) ) {
 			$query_args = $response->query_args;
@@ -606,10 +646,8 @@ class Products_API extends Products {
 
 				$query = "INSERT INTO $table (id, thumbnail_id) $values ON DUPLICATE KEY UPDATE thumbnail_id=VALUES(thumbnail_id)";
 
-				add_filter( 'query', [ self::$models_v2->mv_products, 'allow_null' ] );
 				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- direct $wpdb access on custom/plugin tables; values bound via prepare() where applicable
 				$result = $wpdb->query( $query );
-				remove_filter( 'query', [ self::$models_v2->mv_products, 'allow_null' ] );
 			}
 
 			if ( $result ) {

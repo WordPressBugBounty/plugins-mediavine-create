@@ -3,9 +3,9 @@ Contributors: mischiefmarmot
 Donate link: https://create.studio
 Tags: recipe, recipe card, how to, schema, nutrition
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.1.5
+Stable tag: 3.2.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -167,6 +167,38 @@ If a card references a Mediavine-hosted video, Create requests that video's meta
 [Privacy Policy](https://www.mediavine.com/privacy-policy/)
 
 == Changelog ==
+
+= 3.2.1 =
+
+* FIX: How-To and List cards no longer say "recipe" in the card editor's empty title and description boxes
+
+= 3.2.0 =
+
+* FEATURE: A new Basic plan with the same benefits as Free+, but without Create ads; $5/month or $50/year. Includes Interactive Mode, adjustable servings, unit conversion, automatic nutrition, product scraping, new reader reviews, and the new card editor
+* FEATURE: Star ratings in WordPress comments (Pro Guides and Pro): readers can now leave ratings in WP post comments, either in the comment form or by tapping the card's stars, which opens a short form that posts it as a comment. Approved rated comments count toward the card's star rating and are output in the card schema
+* FEATURE: A new text editor for your cards (Beta) for instructions, supplies, notes, recipe and guide descriptions, and custom fields. In instructions, give steps names and tips, link them to your ingredients, supplies, and products, paste cleanly, and drag steps (or press Alt with the up and down arrows) to reorder them. Turn it on under Settings → "New Editor (Beta)", or toggle to "New" in any section of the card editor. On every plan except Free
+* FEATURE: Multiple step display options for your cards (Pro Guides and Pro): step names, tips, and links to your products and supplies can now show on your cards. Under Settings → Appearance, pick how each one looks, like showing an ingredient's amount right in the step, or hide any of them, let tips and the highlight use your theme colors, and choose what follows a step name and the label on the supply line. Works on every card theme
+* FEATURE: A continuous card editor (Beta): see the whole Recipe or How-To editor as one page you scroll through, with no sections to open or close or clutter the editor. Choose "Continuous" at the top of the editor or enable it in Settings
+* FEATURE: Release notes in Create: a "What's new" button on the Create Dashboard, opened once after each feature update, and a notice elsewhere in wp-admin that links to them
+* FEATURE: Limited-time offers from Create Studio can unlock paid features, like the new card editor, on any connected site, with an announcement you can reopen from a notice in wp-admin
+* ENHANCEMENT: A 3-step guided setup for comment ratings checks your comment system (WordPress comments are supported; wpDiscuz, Jetpack Comments and Disqus are not yet), explains how comment moderation plays a part, and can copy your existing Create reviews into WP comments. Star-only ratings continue to count and copied comments can be removed later if you want to switch back
+* ENHANCEMENT: If a post has two or more cards, the comment form asks "Which recipe/how-to are you rating?" Featured Reviews on a post come from the post's main card
+* ENHANCEMENT: The social footer text boxes in Settings use the new, smoother editor, and offer bold, italic and link formatting options
+* ENHANCEMENT: Settings → Appearance is now one Card Appearance page: your theme, colors and card display settings sit beside a live preview that stays in view as you configure the look and feel. Hover an option to see it on the sample card before you pick it
+* ENHANCEMENT: Featured Reviews now have a better picker in the card editor, and you can now feature a review right from your post's comments or reviews. Comment ratings can be featured too
+* ENHANCEMENT: Ready for WordPress 7.2 and PHP 8.6: uploads no longer create extra Create image sizes
+* ENHANCEMENT: If Create can't reach Create Studio, wp-admin stays fast: tips, announcements and plan sync pause and retry on their own, and Tools > Site Health shows the connection status. Cards keep working
+* ENHANCEMENT: Plan changes made in Create Studio show up on your next admin page load, even on sites where WP-Cron doesn't run
+* ENHANCEMENT: A tidier Instructions heading in the card editor: the flaky Optimize button is gone
+* ENHANCEMENT: Settings has a What's New list of recently added settings, and new settings are tagged so they're easy to spot
+* FIX: The Create sidebar works again in the block editor on WordPress 6.5
+* FIX: Pasting instructions no longer creates nested or blank list items
+* FIX: The preview in the card editor no longer leaves a large empty gap above the card (only the Circle themes keep room for their round photo)
+* FIX: Cards in password-protected posts only accept reviews from readers who have unlocked the post
+* SECURITY: Closed a reported vulnerability in how reviews are saved
+* SECURITY: Closed a reported vulnerability in the card list screens and card editor
+* SECURITY: Several security upgrades dealing with how cards and reviews are searched for, saved, and displayed. Cards that only appear in draft, private or password-protected posts are hidden from visitors
+
 
 = 3.1.5 =
 

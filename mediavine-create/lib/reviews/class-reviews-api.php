@@ -72,7 +72,26 @@ class Reviews_API extends Reviews {
 		$new_review['rating'] = intval( $params['rating'] * 2 ) / 2;
 
 		if ( isset( $params['creation'] ) ) {
-			$new_review['creation'] = $params['creation'];
+			// `creation` is a bigint column: only ever write an integer ID, and
+			// only for a card the caller can actually see (find_public(): published,
+			// and not hidden by post passwords). Never pass the raw request value on.
+			// Readers who unlocked the post send its cookie (same-origin) or the
+			// card access token (`card_access`, e.g. from Interactive Mode).
+			$creation_id  = is_scalar( $params['creation'] ) ? absint( $params['creation'] ) : 0;
+			$access_token = isset( $params['card_access'] ) && is_string( $params['card_access'] ) ? $params['card_access'] : '';
+			$creation     = $creation_id ? Creations::find_public( $creation_id, $access_token ) : null;
+
+			if ( empty( $creation ) || is_wp_error( $creation ) ) {
+				$error  = true;
+				$errors = $this::$api_services->normalize_errors(
+					$errors, 403, [
+						'title'   => __( 'Invalid Card', 'mediavine-create' ),
+						'details' => __( 'This card is not accepting reviews', 'mediavine-create' ),
+					], 'error'
+				);
+			} else {
+				$new_review['creation'] = $creation_id;
+			}
 		} else {
 			$error         = true;
 			$more_required = true;
@@ -410,8 +429,9 @@ class Reviews_API extends Reviews {
 
 			$inserted = self::$models->reviews->insert( $new_review );
 
-			if ( $inserted ) {
+			if ( $inserted && ! is_wp_error( $inserted ) ) {
 				$this->Reviews->update_creation_rating( $inserted );
+				$inserted = $this->mirror_review_to_comment( $inserted, $params, $request );
 				$response    = [];
 				$response    = $this::$api_services->prepare_item_for_response( $inserted, $request );
 				$status_code = 201;
@@ -429,6 +449,284 @@ class Reviews_API extends Reviews {
 		}
 
 		return new \WP_REST_Response( $response, $status_code );
+	}
+
+	/**
+	 * Error body shaped for the card client (`errors[0]` or `code` + `message`).
+	 *
+	 * @param int    $status  HTTP status.
+	 * @param string $title   Short title.
+	 * @param string $details Message for the reader.
+	 * @param string $code    Machine-readable code.
+	 * @return \WP_REST_Response
+	 */
+	private function comment_error( $status, $title, $details, $code ) {
+		return new \WP_REST_Response(
+			[
+				'code'    => $code,
+				'message' => $details,
+				'errors'  => $this::$api_services->normalize_errors( [], $status, [ 'title' => $title, 'details' => $details ], 'error' ),
+			],
+			$status
+		);
+	}
+
+	/**
+	 * Comments mode: turn a card modal submission into a regular WordPress comment.
+	 *
+	 * The comment goes through wp_handle_comment_submission(), so moderation,
+	 * Akismet, flood/duplicate checks, required name/email and notifications all
+	 * apply. A star-only submission (rating above the review threshold, no text)
+	 * creates no comment: the vote saved by the card click already counts.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	function create_comment_rating( \WP_REST_Request $request ) {
+		if ( ! Rating_Policy::comments_enabled() ) {
+			return $this->comment_error( 403, __( 'Comments Mode Off', 'mediavine-create' ), __( 'This site is not collecting feedback through comments.', 'mediavine-create' ), 'comments_mode_off' );
+		}
+
+		if ( ! Rating_Policy::comment_intake_enabled() ) {
+			return $this->comment_error( 403, __( 'Reviews Closed', 'mediavine-create' ), __( 'This site is not currently accepting new reviews.', 'mediavine-create' ), 'reviews_closed' );
+		}
+
+		// Site staff comment and reply in the normal form; they don't rate.
+		if ( ! Comment_Ratings::user_can_rate() ) {
+			return $this->comment_error( 403, __( 'Ratings Not Allowed', 'mediavine-create' ), __( 'Site staff can comment, but not rate their own cards.', 'mediavine-create' ), 'staff_cannot_rate' );
+		}
+
+		if ( ! GateKeeper::can_access( GateKeeper::FEATURE_REVIEW_COLLECTION ) ) {
+			return $this->comment_error( 403, __( 'Reviews Closed', 'mediavine-create' ), __( 'This site is not currently accepting new reviews.', 'mediavine-create' ), 'reviews_closed' );
+		}
+
+		// Honeypot: fake success so bots can't tell, and burn no rate-limit slot.
+		if ( ! empty( $request->get_param( 'create_website' ) ) ) {
+			return new \WP_REST_Response( [ 'comment' => null, 'review' => null ], 201 );
+		}
+
+		$ratings     = new Comment_Ratings();
+		$creation_id = absint( $request->get_param( 'creation' ) );
+		$creation    = $creation_id ? self::$models_v2->mv_creations->select_one( $creation_id ) : null;
+		if ( ! $creation || is_wp_error( $creation ) || ! in_array( $creation->type, [ 'recipe', 'diy' ], true ) ) {
+			return $this->comment_error( 404, __( 'Card Not Found', 'mediavine-create' ), __( 'This card cannot take comments.', 'mediavine-create' ), 'creation_not_found' );
+		}
+
+		// Same rule as validate_review(): cards the reader can't see (unpublished,
+		// or hidden by post passwords) take no public ratings. No card access
+		// token here: WordPress only takes comments on a protected post from
+		// readers holding its password cookie (see get_eligible_post_id()).
+		if ( ! Creations::is_publicly_visible( $creation ) ) {
+			return $this->comment_error( 403, __( 'Invalid Card', 'mediavine-create' ), __( 'This card is not accepting reviews', 'mediavine-create' ), 'creation_not_published' );
+		}
+
+		$post_id = $ratings->get_eligible_post_id( $creation, absint( $request->get_param( 'post_id' ) ) );
+		if ( ! $post_id ) {
+			return $this->comment_error( 403, __( 'Comments Closed', 'mediavine-create' ), __( 'Comments are closed for this post.', 'mediavine-create' ), 'comments_closed' );
+		}
+
+		$rating_param = $request->get_param( 'rating' );
+		if ( ! is_numeric( $rating_param ) || $rating_param < 0.5 || $rating_param > 5 ) {
+			return $this->comment_error( 400, __( 'Invalid Rating', 'mediavine-create' ), __( 'Please choose a rating from 1 to 5 stars.', 'mediavine-create' ), 'invalid_rating' );
+		}
+		$rating = max( 1, min( 5, (int) round( (float) $rating_param ) ) );
+
+		$text  = sanitize_textarea_field( (string) $request->get_param( 'review_content' ) );
+		$name  = sanitize_text_field( (string) $request->get_param( 'author_name' ) );
+		$email = sanitize_text_field( (string) $request->get_param( 'author_email' ) );
+
+		if ( '' === trim( $text ) && Rating_Policy::requires_review( (float) $rating_param ) ) {
+			return $this->comment_error( 403, __( 'Message is Required', 'mediavine-create' ), __( 'A review is required to submit this rating', 'mediavine-create' ), self::ERROR_REVIEW_REQUIRED );
+		}
+
+		if ( mb_strlen( $text ) > self::MAX_REVIEW_CONTENT_LENGTH ) {
+			return $this->comment_error( 422, __( 'Review is Too Long', 'mediavine-create' ), __( 'Review must be 1000 characters or fewer', 'mediavine-create' ), 'content_too_long' );
+		}
+		if ( ! \Mediavine\Permissions::is_user_authorized() && preg_match( '/https?:\/\/|www\./i', $text ) ) {
+			return $this->comment_error( 422, __( 'URLs Not Allowed', 'mediavine-create' ), __( 'Reviews cannot contain URLs', 'mediavine-create' ), 'urls_not_allowed' );
+		}
+		if ( mb_strlen( $email ) > self::MAX_EMAIL_LENGTH ) {
+			return $this->comment_error( 422, __( 'Email is Too Long', 'mediavine-create' ), __( 'Email must be 254 characters or fewer', 'mediavine-create' ), 'email_too_long' );
+		}
+		if ( mb_strlen( $name ) > self::MAX_AUTHOR_NAME_LENGTH ) {
+			return $this->comment_error( 422, __( 'Name is Too Long', 'mediavine-create' ), __( 'Name must be 99 characters or fewer', 'mediavine-create' ), 'name_too_long' );
+		}
+		if ( preg_match( '/https?:\/\/|www\./i', $name ) || wp_strip_all_tags( (string) $request->get_param( 'author_name' ) ) !== (string) $request->get_param( 'author_name' ) ) {
+			return $this->comment_error( 422, __( 'Name Contains Invalid Characters', 'mediavine-create' ), __( 'Name cannot contain URLs, HTML or special markup', 'mediavine-create' ), 'name_invalid' );
+		}
+
+		// The vote the card click saved, when this visitor holds its token.
+		$vote = $ratings->find_adoptable_review(
+			absint( $request->get_param( 'review_id' ) ),
+			$creation_id,
+			sanitize_text_field( (string) $request->get_param( 'handshake' ) )
+		);
+
+		// Star-only (above the threshold): the saved vote is enough.
+		if ( '' === trim( $text ) ) {
+			if ( $vote ) {
+				$ratings->set_vote_rating( $vote, $rating );
+			}
+			return new \WP_REST_Response( [ 'comment' => null, 'review' => $this->prepare_comment_vote( $vote, $request ) ], 200 );
+		}
+
+		// Mirror WordPress: sites that require login to comment reject visitors.
+		if ( get_option( 'comment_registration' ) && ! is_user_logged_in() ) {
+			return $this->comment_error( 403, __( 'Login Required', 'mediavine-create' ), __( 'You must be logged in to post a comment.', 'mediavine-create' ), 'login_required' );
+		}
+
+		if ( $this->check_review_rate_limit()['exceeded'] ) {
+			return $this->comment_error( 429, __( 'Rate Limit Exceeded', 'mediavine-create' ), __( 'You are submitting reviews too quickly. Please try again later.', 'mediavine-create' ), 'rate_limited' );
+		}
+
+		$comment = $ratings->post_comment_for_creation( $creation, $post_id, $rating, $text, $name, $email, $vote );
+
+		if ( is_wp_error( $comment ) ) {
+			return $this->comment_error( 400, __( 'Comment Not Posted', 'mediavine-create' ), $comment->get_error_message(), $comment->get_error_code() );
+		}
+
+		$approved = '1' === (string) $comment->comment_approved ? '1' : '0';
+
+		return new \WP_REST_Response(
+			[
+				'comment' => [
+					'id'     => (int) $comment->comment_ID,
+					'status' => '1' === $approved ? 'approved' : 'pending',
+				],
+				'review'  => $this->prepare_comment_vote( $vote, $request ),
+			],
+			201
+		);
+	}
+
+	/**
+	 * Comments mode: Interactive Mode (Create Studio) doesn't know the mode and
+	 * posts text reviews to /reviews. Turn such a review into a WordPress comment
+	 * too, adopting the row as the vote. On any failure the review stays as saved.
+	 *
+	 * @param object|false|null $row     Saved review row.
+	 * @param array             $params  Sanitized request params.
+	 * @param \WP_REST_Request  $request Request.
+	 * @param object|null       $previous Row before this update (null on create).
+	 * @return object|false|null The row, blanked when the comment took the text.
+	 */
+	private function mirror_review_to_comment( $row, $params, $request, $previous = null ) {
+		if ( ! $row || ! Rating_Policy::comment_intake_enabled() ) {
+			return $row;
+		}
+
+		// Only a reader's own submission becomes a comment. Authorized editors
+		// would post under their own identity, and their edits are admin edits.
+		if ( \Mediavine\Permissions::is_user_authorized() ) {
+			return $row;
+		}
+
+		// A review that already had text isn't a bare vote; leave it be.
+		if ( $previous && '' !== trim( (string) $previous->review_content ) ) {
+			return $row;
+		}
+
+		$text = isset( $params['review_content'] ) ? trim( (string) $params['review_content'] ) : '';
+		if ( '' === $text || ! empty( $row->comment_id ) || ! Comment_Ratings::user_can_rate() ) {
+			return $row;
+		}
+
+		$ratings = new Comment_Ratings();
+		if ( $ratings->get_referencing_comment_id( (int) $row->id ) ) {
+			return $row;
+		}
+
+		$creation = self::$models_v2->mv_creations->select_one( (int) $row->creation );
+		if ( ! $creation || is_wp_error( $creation ) || ! in_array( $creation->type, [ 'recipe', 'diy' ], true ) ) {
+			return $row;
+		}
+
+		// A post the reader named is the only one that may take the text: if its
+		// comments are closed the review stays a plain review. Without one
+		// (Create Studio), any of the card's posts will do.
+		$sent_post = absint( $request->get_param( 'post_id' ) );
+		$post_id   = $ratings->get_eligible_post_id( $creation, $sent_post, (bool) $sent_post );
+		if ( ! $post_id ) {
+			return $row;
+		}
+
+		$rating  = max( 1, min( 5, (int) round( (float) $row->rating ) ) );
+		$comment = $ratings->post_comment_for_creation( $creation, $post_id, $rating, $text, (string) $row->author_name, (string) $row->author_email, $row );
+		if ( is_wp_error( $comment ) ) {
+			return $row;
+		}
+
+		// The comment owns the text now. Approved at once, the sync already
+		// linked the row and copied the comment's text; pending, blank the row
+		// (the sync fills it on approval).
+		$fresh = self::$models_v2->mv_reviews->select_one_by_id( (int) $row->id );
+		if ( $fresh && empty( $fresh->comment_id ) ) {
+			$ratings->blank_review_text( (int) $row->id );
+			$fresh = self::$models_v2->mv_reviews->select_one_by_id( (int) $row->id );
+		}
+		return $fresh ? $fresh : $row;
+	}
+
+	/**
+	 * The visitor's own vote row (they hold its handshake), as the card client stores it.
+	 *
+	 * @param object|null      $vote    Adopted vote.
+	 * @param \WP_REST_Request $request Request.
+	 * @return array|null
+	 */
+	private function prepare_comment_vote( $vote, $request ) {
+		if ( ! $vote ) {
+			return null;
+		}
+
+		$row = self::$models_v2->mv_reviews->select_one_by_id( (int) $vote->id );
+		return $row ? $this::$api_services->prepare_item_for_response( $row, $request ) : null;
+	}
+
+	/**
+	 * The comment that owns a review row, 0 when the row is a plain card review.
+	 *
+	 * Comment-sourced ratings are moderated only in WordPress Comments; the
+	 * mv_reviews row is a read-only mirror of the comment.
+	 *
+	 * @param object|null $review Review row.
+	 * @return int
+	 */
+	private function get_managing_comment_id( $review ) {
+		if ( ! $review ) {
+			return 0;
+		}
+
+		return ( new Comment_Ratings() )->get_comment_id_for_review( $review );
+	}
+
+	/**
+	 * Admin URL of the comment that owns a row.
+	 *
+	 * @param int $comment_id Comment ID.
+	 * @return string
+	 */
+	public static function comment_edit_url( $comment_id ) {
+		return admin_url( 'comment.php?action=editcomment&c=' . (int) $comment_id );
+	}
+
+	/**
+	 * 409 for edits, deletes and replies aimed at a comment-managed row.
+	 *
+	 * @param int $comment_id Comment ID (0 when unknown).
+	 * @return \WP_Error
+	 */
+	public static function managed_in_comments_error( $comment_id = 0, $message = '' ) {
+		$data = [ 'status' => 409 ];
+		if ( $comment_id ) {
+			$data['edit_url'] = self::comment_edit_url( $comment_id );
+		}
+
+		return new \WP_Error(
+			'managed_in_comments',
+			'' !== $message ? $message : __( 'This rating comes from a comment. Manage it in Comments.', 'mediavine-create' ),
+			$data
+		);
 	}
 
 	/**
@@ -542,6 +840,53 @@ class Reviews_API extends Reviews {
 			}
 		}
 
+		// Comment-sourced ratings are moderated in WordPress Comments only. The
+		// reader who left the vote may still change the star number.
+		$current         = self::$models_v2->mv_reviews->select_one_by_id( (int) $params['id'] );
+		$managed_by      = $this->get_managing_comment_id( $current );
+		$comment_managed = $current && ( $managed_by || ! empty( $current->comment_id ) );
+		if ( $comment_managed ) {
+			// A matching handshake with stars only (no admin flag, no text) is the
+			// reader changing their own stars, even if they're also Create-authorized.
+			$reader_star_only = empty( $params['edited_by_admin'] )
+				&& ! empty( $params['handshake'] ) && is_scalar( $params['handshake'] )
+				&& ! empty( $current->handshake )
+				&& hash_equals( (string) $current->handshake, (string) $params['handshake'] );
+			if ( $reader_star_only ) {
+				foreach ( [ 'review_title', 'review_content', 'author_name', 'author_email' ] as $text_field ) {
+					if ( isset( $params[ $text_field ] ) && '' !== trim( (string) $params[ $text_field ] ) ) {
+						$reader_star_only = false;
+					}
+				}
+			}
+			if ( \Mediavine\Permissions::is_user_authorized() && ! $reader_star_only ) {
+				return self::managed_in_comments_error( $managed_by );
+			}
+			// The text lives in the comment; refuse text edits instead of dropping them.
+			foreach ( [ 'review_title', 'review_content', 'author_name', 'author_email' ] as $text_field ) {
+				if ( isset( $params[ $text_field ] ) && '' !== trim( (string) $params[ $text_field ] ) ) {
+					return self::managed_in_comments_error(
+						0,
+						__( 'Your rating is part of your comment. You can still change your stars.', 'mediavine-create' )
+					);
+				}
+			}
+			$params = [
+				'id'          => $params['id'],
+				'handshake'   => $params['handshake'],
+				'rating'      => isset( $params['rating'] ) ? $params['rating'] : null,
+				'creation'    => $current->creation,
+				'card_access' => isset( $params['card_access'] ) ? $params['card_access'] : '',
+			];
+		}
+
+		// Anonymous editors can't move a review (the card is dropped from their
+		// update below), so check visibility against the review's own card,
+		// not whatever `creation` the request claims.
+		if ( $current && ! \Mediavine\Permissions::is_user_authorized() ) {
+			$params['creation'] = $current->creation;
+		}
+
 		// This accounts for old versions of create where we used recipe_id
 		if ( empty( $params['creation'] ) && ! empty( $params['recipe_id'] ) ) {
 			$params['creation'] = $params['recipe_id'];
@@ -557,6 +902,32 @@ class Reviews_API extends Reviews {
 		// This allows admins to change rating-only reviews to any star value
 		if ( \Mediavine\Permissions::is_user_authorized() && ! empty( $params['edited_by_admin'] ) ) {
 			$rating_status['more_required'] = false;
+		}
+
+		// Star-only change on a comment row; the text lives in the comment.
+		if ( $comment_managed ) {
+			$rating_status['more_required'] = false;
+		}
+
+		// Star-only change on a review that already has text: the written-review
+		// requirement is met, so a low rating doesn't demand the form again.
+		// Only when no text field is sent (those still validate as usual).
+		// Gated on the reader's own token (handshake) rather than "not authorized",
+		// so an Author changing their own stars gets the same exemption.
+		$own_change = empty( $params['edited_by_admin'] )
+			&& ! empty( $params['handshake'] ) && is_scalar( $params['handshake'] )
+			&& $current && ! empty( $current->handshake )
+			&& hash_equals( (string) $current->handshake, (string) $params['handshake'] );
+		if ( ! $comment_managed && $current && '' !== trim( (string) $current->review_content ) && $own_change ) {
+			$sent_text = false;
+			foreach ( [ 'review_title', 'review_content', 'author_name', 'author_email' ] as $text_field ) {
+				if ( isset( $params[ $text_field ] ) ) {
+					$sent_text = true;
+				}
+			}
+			if ( ! $sent_text ) {
+				$rating_status['more_required'] = false;
+			}
 		}
 
 		$result = $this->validate_review( $params, $rating_status, $raw_params );
@@ -575,7 +946,14 @@ class Reviews_API extends Reviews {
 			$update_fields       = $new_review;
 			$update_fields['id'] = (int) $params['id'];
 
-			if ( \Mediavine\Permissions::is_user_authorized() ) {
+			if ( $comment_managed ) {
+				// Only the star number; never the comment's text, author or card.
+				$update_fields = [
+					'id'             => (int) $params['id'],
+					'rating'         => $new_review['rating'],
+					'edited_by_user' => 1,
+				];
+			} elseif ( \Mediavine\Permissions::is_user_authorized() ) {
 				// Authorized editors may also set the admin-only columns the admin
 				// UI sends. is_featured stays owned by its own gated endpoint.
 				foreach ( [ 'edited_by_admin', 'notify_responses' ] as $admin_field ) {
@@ -596,6 +974,14 @@ class Reviews_API extends Reviews {
 			if ( $updated ) {
 				$updated->updated = true;
 				$this->Reviews->update_creation_rating( $updated );
+				$comment_ratings = new Comment_Ratings();
+				if ( $comment_managed ) {
+					// Keep the comment's stars in step.
+					$comment_ratings->sync_from_review( $updated );
+				} else {
+					$updated = $this->mirror_review_to_comment( $updated, $params, $request, $current );
+					$updated->updated = true;
+				}
 				do_action( 'mv_create_review_managed', $updated );
 				if ( \Mediavine\Permissions::is_user_authorized() && ! empty( $params['edited_by_admin'] ) ) {
 					$this->maybe_unlock_moderator_achievement();
@@ -626,27 +1012,18 @@ class Reviews_API extends Reviews {
 	 * @return boolean
 	 */
 	public function has_public_associated_post( $creation ) {
-		if ( empty( $creation->associated_posts ) ) {
+		if ( empty( $creation ) ) {
 			return false;
 		}
 
-		// A card only shown inside locked password-protected posts isn't public.
-		if ( Creations::is_hidden_by_post_password( $creation ) ) {
+		// An unpublished card's reviews are as hidden as the card, even while a
+		// public post still names it.
+		$card = (object) $creation;
+		if ( empty( $card->published ) ) {
 			return false;
 		}
 
-		$associated_posts = json_decode( $creation->associated_posts );
-		if ( ! is_iterable( $associated_posts ) ) {
-			return false;
-		}
-
-		foreach ( $associated_posts as $associated_post ) {
-			if ( is_post_publicly_viewable( $associated_post ) ) {
-				return true;
-			}
-		}
-
-		return false;
+		return Creations::has_post_viewable_by_visitor( $creation );
 	}
 
 	/**
@@ -662,10 +1039,20 @@ class Reviews_API extends Reviews {
 
 		$params = $request->get_params();
 
+		// `creation` is a single card ID. Arrays/objects (`creation[]=31`) would be
+		// coerced to a number further down, so refuse them outright.
+		if ( isset( $params['creation'] ) && ! is_scalar( $params['creation'] ) ) {
+			return new \WP_Error(
+				'rest_invalid_param',
+				__( 'Invalid parameter: creation must be a single card ID.', 'mediavine-create' ),
+				[ 'status' => 400 ]
+			);
+		}
+
 		// Perform checks for public REST API requests
 		if ( ! \Mediavine\Permissions::is_user_authorized() ) {
 			// All reviews should never be publicly available
-			if ( empty( floatval( $params['creation'] ) ) ) {
+			if ( empty( $params['creation'] ) || empty( floatval( $params['creation'] ) ) ) {
 				return new \WP_Error(
 					'rest_forbidden',
 					__( 'You are not allowed to view all reviews.', 'mediavine-create' ),
@@ -842,6 +1229,7 @@ class Reviews_API extends Reviews {
 				$reviews
 			);
 			$responses_by_review_id  = Review_Responses::get_responses_for_reviews( $review_ids );
+			$comment_ids_by_review   = $is_authenticated ? ( new Comment_Ratings() )->get_referencing_comment_ids( $review_ids ) : [];
 			$can_see_admin_responses = GateKeeper::can_access( GateKeeper::FEATURE_REVIEW_RESPOND );
 
 			$response = [];
@@ -879,7 +1267,9 @@ class Reviews_API extends Reviews {
 				unset( $review->handshake );
 
 				$review_id             = (int) $review->id;
+				$review_row            = clone $review; // prepare_item_for_response() unsets the id.
 				$prepared              = $this::$api_services->prepare_item_for_response( $review, $request, $relationships );
+				$this->add_comment_edit_url( $prepared, $review_row, $is_authenticated, $comment_ids_by_review );
 				$prepared['responses'] = $this->prepare_embedded_responses(
 					isset( $responses_by_review_id[ $review_id ] )
 						? $responses_by_review_id[ $review_id ]
@@ -930,12 +1320,39 @@ class Reviews_API extends Reviews {
 			// Do not display handshake. Ever.
 			unset( $review->handshake );
 
+			$review_row  = clone $review;
 			$response    = [];
 			$response    = $this::$api_services->prepare_item_for_response( $review, $request );
+			$this->add_comment_edit_url( $response, $review_row, \Mediavine\Permissions::is_user_authorized() );
 			$status_code = 200;
 		}
 
 		return new \WP_REST_Response( $response, $status_code );
+	}
+
+	/**
+	 * Point Create-authorized readers of a comment-managed row at its comment.
+	 *
+	 * @param array  $prepared      Prepared payload (by reference).
+	 * @param object $review        Review row.
+	 * @param bool   $is_authorized Whether the requester is Create-authorized.
+	 * @param array|null $comment_ids Review ID => comment ID, preloaded for lists (null: look up).
+	 */
+	private function add_comment_edit_url( &$prepared, $review, $is_authorized, $comment_ids = null ) {
+		if ( ! $is_authorized || ! is_array( $prepared ) ) {
+			return;
+		}
+
+		if ( ! empty( $review->comment_id ) ) {
+			$comment_id = (int) $review->comment_id;
+		} elseif ( null !== $comment_ids ) {
+			$comment_id = isset( $comment_ids[ (int) $review->id ] ) ? $comment_ids[ (int) $review->id ] : 0;
+		} else {
+			$comment_id = ( new Comment_Ratings() )->get_comment_id_for_review( $review );
+		}
+		if ( $comment_id ) {
+			$prepared['comment_edit_url'] = self::comment_edit_url( $comment_id );
+		}
 	}
 
 	/**
@@ -955,6 +1372,11 @@ class Reviews_API extends Reviews {
 
 		if ( ! $review ) {
 			return new \WP_Error( 404, __( 'Review Not Found', 'mediavine-create' ), [ 'status' => 404 ] );
+		}
+
+		$managed_by = $this->get_managing_comment_id( $review );
+		if ( $managed_by || ! empty( $review->comment_id ) ) {
+			return self::managed_in_comments_error( $managed_by );
 		}
 
 		global $wpdb;

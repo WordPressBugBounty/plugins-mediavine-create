@@ -40,6 +40,28 @@ class Subscription_API {
 
 		register_rest_route(
 			'mv-create/v1',
+			'/promos/dismiss',
+			[
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => [ __CLASS__, 'handle_dismiss_promo' ],
+				'permission_callback' => [ \Mediavine\Permissions::class, 'admin' ],
+				'args'                => [
+					'id'      => [
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_key',
+					],
+					'feature' => [
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_key',
+					],
+				],
+			]
+		);
+
+		register_rest_route(
+			'mv-create/v1',
 			'/subscription/tier',
 			[
 				'methods'             => \WP_REST_Server::CREATABLE,
@@ -56,6 +78,17 @@ class Subscription_API {
 				],
 			]
 		);
+	}
+
+	/**
+	 * Dismiss a promo's editor banner for the current user.
+	 *
+	 * @param \WP_REST_Request $request The incoming request.
+	 * @return \WP_REST_Response
+	 */
+	public static function handle_dismiss_promo( $request ) {
+		$ok = GateKeeper::dismiss_promo_banner( (string) $request->get_param( 'id' ), (string) $request->get_param( 'feature' ) );
+		return new \WP_REST_Response( [ 'success' => $ok ], $ok ? 200 : 400 );
 	}
 
 	/**
@@ -122,8 +155,8 @@ class Subscription_API {
 	 * immediately. Once Create Studio confirms the switch, the response always
 	 * reports the REQUESTED tier as authoritative — never the stale pre-switch
 	 * tier. If both re-sync attempts fail, the response carries
-	 * `sync_pending: true` and a near-term background sync is scheduled to
-	 * settle local state; sync_subscription()'s mirror step keeps the recorded
+	 * `sync_pending: true` and a sync is requested for the next admin page
+	 * load (GateKeeper::request_subscription_sync()); sync_subscription()'s mirror step keeps the recorded
 	 * choice in step with whatever Studio ultimately reports.
 	 *
 	 * @param \WP_REST_Request $request The incoming request.
@@ -194,11 +227,9 @@ class Subscription_API {
 
 		// Local re-sync still hasn't caught up, but Studio already confirmed the
 		// switch — report the tier we KNOW is now correct upstream (not the
-		// stale cached one) and flag it as pending. A near-term background sync
-		// settles local state instead of waiting out the full subscription TTL.
-		if ( ! wp_next_scheduled( 'mv_create_sync_subscription' ) ) {
-			wp_schedule_single_event( time(), 'mv_create_sync_subscription' );
-		}
+		// stale cached one) and flag it as pending. The next admin page load
+		// syncs inline instead of waiting out the full subscription TTL.
+		GateKeeper::request_subscription_sync();
 
 		return new \WP_REST_Response(
 			[

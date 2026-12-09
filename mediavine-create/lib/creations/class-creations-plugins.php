@@ -32,6 +32,11 @@ class Creations_Plugins extends Creations {
 	 * @return void
 	 */
 	public function update_creation_rating_from_comment_rating_field( $comment_id, $group, $rating ) {
+		// Comments mode owns comment ratings (Comment_Ratings); skip to avoid double counting.
+		if ( Rating_Policy::comments_enabled() ) {
+			return;
+		}
+
 		$Reviews_Models = new Reviews_Models();
 
 		// Get associated create cards

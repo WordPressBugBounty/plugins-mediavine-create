@@ -10,6 +10,115 @@ namespace Mediavine\Create;
 class Featured_Review extends Plugin {
 
 	/**
+	 * Post meta holding a per-post automatic placement. Absent = inherit the site setting.
+	 *
+	 * @var string
+	 */
+	const PLACEMENT_META = '_mv_create_featured_review_placement';
+
+	/**
+	 * Automatic locations a featured review can take.
+	 *
+	 * @var string[]
+	 */
+	const PLACEMENTS = [ 'top', 'middle', 'above-card' ];
+
+	/**
+	 * Sanitize a placement value: one of the known locations, otherwise '' (inherit).
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string
+	 */
+	public static function sanitize_placement( $value ) {
+		$value = is_string( $value ) ? trim( $value ) : '';
+		return in_array( $value, self::PLACEMENTS, true ) ? $value : '';
+	}
+
+	/**
+	 * The site-wide automatic placement setting.
+	 *
+	 * @return string One of top|middle|above-card|manual.
+	 */
+	public static function site_placement() {
+		return (string) \Mediavine\Settings::get_setting( 'mv_create_featured_review_placement', 'manual' );
+	}
+
+	/**
+	 * The automatic placement that applies to a post: its own post meta first,
+	 * then the site setting. A manually placed Featured Review block still wins
+	 * over either (handled where the block is detected).
+	 *
+	 * @param int $post_id Post ID (0 = the current post).
+	 * @return string One of top|middle|above-card|manual.
+	 */
+	public static function placement_for_post( $post_id = 0 ) {
+		$post_id = absint( $post_id );
+		if ( ! $post_id ) {
+			$post_id = absint( get_the_ID() );
+		}
+
+		if ( $post_id ) {
+			$own = self::sanitize_placement( get_post_meta( $post_id, self::PLACEMENT_META, true ) );
+			if ( '' !== $own ) {
+				return $own;
+			}
+		}
+
+		return self::site_placement();
+	}
+
+	/**
+	 * Whether the current user may choose this post's featured review placement.
+	 *
+	 * Edit rights on the post plus the featured-review feature gate. Always
+	 * false for visitors, so cached logged-out pages never carry the action.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	public static function user_can_set_placement( $post_id ) {
+		$post_id = absint( $post_id );
+
+		return $post_id > 0
+			&& is_user_logged_in()
+			&& current_user_can( 'edit_post', $post_id )
+			&& GateKeeper::can_access( GateKeeper::FEATURE_REVIEW_FEATURED );
+	}
+
+	/**
+	 * Register the per-post placement meta for every post type that can carry it
+	 * (REST-visible so the block editor sidebar can bind to it). Core only exposes
+	 * meta over REST for post types that support custom fields.
+	 *
+	 * @return void
+	 */
+	public static function register_placement_meta() {
+		$post_types = array_unique( array_merge( [ 'post', 'page' ], get_post_types_by_support( 'custom-fields' ) ) );
+
+		foreach ( $post_types as $post_type ) {
+			register_post_meta( $post_type, self::PLACEMENT_META, self::placement_meta_args() );
+		}
+	}
+
+	/**
+	 * Registration args for the placement meta.
+	 *
+	 * @return array
+	 */
+	private static function placement_meta_args() {
+		return [
+			'type'              => 'string',
+			'single'            => true,
+			'default'           => '',
+			'show_in_rest'      => true,
+			'sanitize_callback' => [ self::class, 'sanitize_placement' ],
+			'auth_callback'     => function( $allowed, $meta_key, $post_id ) {
+				return current_user_can( 'edit_post', $post_id );
+			},
+		];
+	}
+
+	/**
 	 * Mark a review as featured.
 	 *
 	 * Only one review per card can be featured at a time.
@@ -114,6 +223,190 @@ class Featured_Review extends Plugin {
 	}
 
 	/**
+	 * Whether the current user may feature reviews from the front end.
+	 *
+	 * Same rule as PUT /reviews/{id}/featured: Create access (editor level)
+	 * plus the featured-review feature gate. Always false for visitors, so
+	 * cached logged-out pages never carry the action.
+	 *
+	 * @return bool
+	 */
+	public static function user_can_feature() {
+		return is_user_logged_in()
+			&& \Mediavine\Permissions::is_user_authorized()
+			&& GateKeeper::can_access( GateKeeper::FEATURE_REVIEW_FEATURED );
+	}
+
+	/**
+	 * Whether a post will actually render a card's featured review.
+	 *
+	 * Mirrors the renderer: true when the post has a Featured Review block for
+	 * this card, or when automatic placement (or a target selector) applies, the
+	 * post has no Featured Review block at all, and this card is the one
+	 * auto-insert picks (the post card, see post_card_id()).
+	 *
+	 * @param int $card_id Card ID.
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	public static function shows_on_post( $card_id, $post_id ) {
+		$card_id = absint( $card_id );
+		$post_id = absint( $post_id );
+		$post    = $post_id ? get_post( $post_id ) : null;
+		if ( ! $post || ! $card_id ) {
+			return false;
+		}
+
+		$blocks = parse_blocks( $post->post_content );
+		if ( self::blocks_include_card( $blocks, $card_id ) ) {
+			return true;
+		}
+
+		// Auto-insert bails when a Featured Review block with a featured review is already present.
+		if ( self::blocks_have_featured_review( $blocks ) ) {
+			return false;
+		}
+
+		$placement = self::placement_for_post( $post_id );
+		$selector  = \Mediavine\Settings::get_setting( 'mv_create_featured_review_selector' );
+		$selector  = is_string( $selector ) ? trim( $selector ) : '';
+		if ( ! in_array( $placement, self::PLACEMENTS, true ) && '' === $selector ) {
+			return false;
+		}
+
+		// Auto-placement honors this filter; a site that turned it off has no spot.
+		if ( ! apply_filters( 'mv_create_auto_output_featured_review', true, $placement ) ) {
+			return false;
+		}
+		if ( ! GateKeeper::can_access( GateKeeper::FEATURE_FEATURED_REVIEW_BLOCK ) ) {
+			return false;
+		}
+
+		return self::auto_featured_card( $post_id ) === $card_id;
+	}
+
+	/**
+	 * The card whose featured review a post shows automatically: the post's own
+	 * (canonical) recipe/how-to card, else the first such card in the content.
+	 * A side dish embedded from another post never takes the spot, even when the
+	 * post's own card has no featured review (CRE-371). A manually placed
+	 * Featured Review block for any card still renders.
+	 *
+	 * @param int        $post_id  Post ID.
+	 * @param array|null $card_ids Card IDs in content order; null reads them
+	 *                             from the post's [mv_create] shortcodes.
+	 * @return int Card ID, or 0 when the post has no rateable card.
+	 */
+	public static function post_card_id( $post_id, $card_ids = null ) {
+		$post_id = absint( $post_id );
+		if ( null === $card_ids ) {
+			$content  = $post_id ? (string) get_post_field( 'post_content', $post_id ) : '';
+			$card_ids = preg_match_all( '/\[mv_create[^\]]+key="(\d+)"/', $content, $matches ) ? $matches[1] : [];
+		}
+
+		$first = 0;
+		foreach ( array_unique( array_map( 'absint', (array) $card_ids ) ) as $card_id ) {
+			$card = $card_id ? self::$models_v2->mv_creations->select_one( $card_id ) : null;
+			if ( ! $card || is_wp_error( $card ) || ! in_array( $card->type, [ 'recipe', 'diy' ], true ) ) {
+				continue;
+			}
+			if ( $post_id && (int) $card->canonical_post_id === $post_id ) {
+				return (int) $card->id;
+			}
+			if ( ! $first ) {
+				$first = (int) $card->id;
+			}
+		}
+
+		return $first;
+	}
+
+	/**
+	 * The card auto-insert renders on a post: its post card, when that card has
+	 * a featured review.
+	 *
+	 * @param int        $post_id  Post ID.
+	 * @param array|null $card_ids Card IDs in content order (see post_card_id()).
+	 * @return int The card ID, or 0 if the post card has no featured review.
+	 */
+	public static function auto_featured_card( $post_id, $card_ids = null ) {
+		$card_id = self::post_card_id( $post_id, $card_ids );
+		return $card_id && self::get_featured_for_card( $card_id ) ? $card_id : 0;
+	}
+
+	/**
+	 * Whether staff may feature a card's reviews from this post's front end:
+	 * only the post card's, so a side dish's review can't be featured from a
+	 * post that will never show it.
+	 *
+	 * @param int $card_id Card ID.
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	public static function can_feature_on_post( $card_id, $post_id ) {
+		$post_card = self::post_card_id( $post_id );
+		return ! $post_card || (int) $card_id === $post_card;
+	}
+
+	/**
+	 * Whether post content has a Featured Review block whose card HAS a
+	 * featured review (a block that renders nothing doesn't block auto-insert).
+	 * Shared by auto-insert and shows_on_post() so they agree.
+	 *
+	 * @param string $post_content Raw post content.
+	 * @return bool
+	 */
+	public static function content_has_featured_review_block( $post_content ) {
+		if ( ! is_string( $post_content ) || false === strpos( $post_content, 'mv/featured-review' ) ) {
+			return false;
+		}
+		return self::blocks_have_featured_review( parse_blocks( $post_content ) );
+	}
+
+	/**
+	 * Whether a parsed block tree has a Featured Review block for a card with a featured review.
+	 *
+	 * @param array $blocks Parsed blocks.
+	 * @return bool
+	 */
+	private static function blocks_have_featured_review( $blocks ) {
+		foreach ( $blocks as $block ) {
+			if ( 'mv/featured-review' === $block['blockName'] ) {
+				$card_id = isset( $block['attrs']['cardId'] ) ? absint( $block['attrs']['cardId'] ) : 0;
+				if ( $card_id && self::get_featured_for_card( $card_id ) ) {
+					return true;
+				}
+			}
+			if ( ! empty( $block['innerBlocks'] ) && self::blocks_have_featured_review( $block['innerBlocks'] ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether a parsed block tree has a Featured Review block.
+	 *
+	 * @param array $blocks  Parsed blocks.
+	 * @param int   $card_id Card ID, or 0 for a block of any card.
+	 * @return bool
+	 */
+	private static function blocks_include_card( $blocks, $card_id ) {
+		foreach ( $blocks as $block ) {
+			if (
+				'mv/featured-review' === $block['blockName']
+				&& ( ! $card_id || ( isset( $block['attrs']['cardId'] ) && (int) $block['attrs']['cardId'] === $card_id ) )
+			) {
+				return true;
+			}
+			if ( ! empty( $block['innerBlocks'] ) && self::blocks_include_card( $block['innerBlocks'], $card_id ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Get the previously featured review ID for a card (if any).
 	 *
 	 * Used to return previous_featured_id in API responses.
@@ -196,6 +489,12 @@ class Featured_Review extends Plugin {
 	public function init() {
 		// Register settings for featured review display options
 		add_filter( 'mv_create_settings', [ $this, 'register_settings' ] );
+
+		if ( did_action( 'init' ) ) {
+			self::register_placement_meta();
+		} else {
+			add_action( 'init', [ self::class, 'register_placement_meta' ], 99 );
+		}
 	}
 
 	/**

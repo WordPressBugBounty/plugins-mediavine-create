@@ -1150,9 +1150,18 @@ class Webhook_Handler {
 			$result['mismatch']       = ( $matches[1] !== $expected_version );
 		}
 
-		// Also try to find the full script src for more context.
-		if ( preg_match( '/src=["\']([^"\']*bundle\.[0-9]+\.[0-9]+\.[0-9]+[^"\']*\.js)["\']/', $html, $src_matches ) ) {
-			$result['script_url'] = $src_matches[1];
+		// Also try to find the full script src for more context. JS-delay plugins
+		// (WP Rocket, LiteSpeed, Perfmatters, ...) move src into a data attribute,
+		// and those setups are a common cause of the mismatches this diagnoses.
+		$script_processor = new \WP_HTML_Tag_Processor( $html );
+		while ( $script_processor->next_tag( 'script' ) ) {
+			foreach ( [ 'src', 'data-rocket-src', 'data-src', 'data-litespeed-src', 'data-pm-src' ] as $src_attribute ) {
+				$script_src = $script_processor->get_attribute( $src_attribute );
+				if ( is_string( $script_src ) && preg_match( '/bundle\.[0-9]+\.[0-9]+\.[0-9]+[^"\']*\.js/', $script_src ) ) {
+					$result['script_url'] = $script_src;
+					break 2;
+				}
+			}
 		}
 
 		// Check if the script URL returns a 404 (only if mismatch detected).
@@ -1433,10 +1442,15 @@ class Webhook_Handler {
 			return false;
 		}
 
-		$url      = Plugin::$services_api_url . '/webhooks/public-key';
-		$response = wp_remote_get(
-			$url,
+		// Critical: a webhook is in flight, so Studio is evidently reachable and
+		// the breaker must not block verifying it. Keeps its own backoff above.
+		$response = Create_Studio_Client::request(
+			'GET',
+			'/webhooks/public-key',
+			[],
+			null,
 			[
+				'auth'    => false,
 				'timeout' => 10,
 			]
 		);
@@ -1446,7 +1460,7 @@ class Webhook_Handler {
 			return false;
 		}
 
-		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+		$body = $response['data'];
 		if ( empty( $body['key'] ) ) {
 			set_transient( self::KEY_FETCH_BACKOFF_TRANSIENT, 1, self::KEY_FETCH_BACKOFF );
 			return false;

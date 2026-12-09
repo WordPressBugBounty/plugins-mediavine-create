@@ -420,7 +420,8 @@ class Settings {
 					$setting = self::extract( $setting );
 
 					self::$all_settings[]                     = $setting;
-					self::$slugged_settings[ $setting->slug ] = $setting;
+					// (string): a null slug used to key '' implicitly; PHP 8.5+ deprecates null offsets.
+					self::$slugged_settings[ (string) $setting->slug ] = $setting;
 
 					if ( ! empty( $setting->group ) ) {
 						self::$grouped_settings[ $setting->group ][] = $setting;

@@ -35,7 +35,7 @@ if ( class_exists( 'Mediavine\Create\Supplies' ) ) {
 			$response->set_status( 201 );
 
 			// Invalidate unit conversion cache when an ingredient supply is created.
-			if ( ! empty( $supply->creation ) && 'ingredient' === ( $supply->type ?? '' ) ) {
+			if ( ! empty( $supply->creation ) && in_array( $supply->type ?? '', [ 'ingredient', 'ingredients' ], true ) ) {
 				$creation = (object) [ 'id' => $supply->creation ];
 				Unit_Conversion::get_instance()->invalidate_cache( $creation );
 			}
@@ -117,6 +117,70 @@ if ( class_exists( 'Mediavine\Create\Supplies' ) ) {
 		}
 
 		/**
+		 * Order-independent fingerprint of the fields unit conversions depend on.
+		 *
+		 * @param array $rows Supply rows (objects or arrays).
+		 * @return string[]
+		 */
+		private static function conversion_signature( $rows ) {
+			$sig = [];
+			foreach ( (array) $rows as $row ) {
+				$row   = (array) $row;
+				$sig[] = wp_json_encode(
+					array_map(
+						function ( $key ) use ( $row ) {
+							return isset( $row[ $key ] ) ? (string) $row[ $key ] : '';
+						},
+						[ 'item', 'amount', 'max_amount', 'unit', 'original_text' ]
+					)
+				);
+			}
+			sort( $sig );
+			return $sig;
+		}
+
+		/**
+		 * Old row id => new row id for a save that replaced the rows without changing them. Rows pair up by
+		 * uid, then by identical text in order.
+		 *
+		 * @param array $previous Rows before the save.
+		 * @param array $saved    Rows after the save.
+		 * @return array|null Map, or null when the rows can't all be paired.
+		 */
+		private static function row_id_map( $previous, $saved ) {
+			$map    = [];
+			$unused = [];
+			foreach ( (array) $saved as $row ) {
+				$row      = (array) $row;
+				$unused[] = $row;
+			}
+			foreach ( (array) $previous as $old ) {
+				$old  = (array) $old;
+				$pick = null;
+				foreach ( $unused as $i => $new ) {
+					if ( ! empty( $old['uid'] ) && isset( $new['uid'] ) && (string) $old['uid'] === (string) $new['uid'] ) {
+						$pick = $i;
+						break;
+					}
+				}
+				if ( null === $pick ) {
+					foreach ( $unused as $i => $new ) {
+						if ( (string) ( $old['original_text'] ?? '' ) === (string) ( $new['original_text'] ?? '' ) ) {
+							$pick = $i;
+							break;
+						}
+					}
+				}
+				if ( null === $pick || empty( $old['id'] ) || empty( $unused[ $pick ]['id'] ) ) {
+					return null;
+				}
+				$map[ (string) $old['id'] ] = (string) $unused[ $pick ]['id'];
+				unset( $unused[ $pick ] );
+			}
+			return $map;
+		}
+
+		/**
 		 * Set supplies for a given creation
 		 *
 		 * @param \WP_REST_Request  $request
@@ -129,6 +193,10 @@ if ( class_exists( 'Mediavine\Create\Supplies' ) ) {
 			$params      = $request->get_params();
 			$creation_id = $params['id'];
 			$type        = $params['type'];
+
+			$is_ingredients = in_array( $type, [ 'ingredient', 'ingredients' ], true );
+			$previous       = $is_ingredients ? (array) Supplies::get_creation_supplies( $creation_id, $type ) : [];
+			$before         = $is_ingredients ? self::conversion_signature( $previous ) : null;
 
 			$deleted_count = Supplies::delete_all_supplies( $creation_id, $type );
 
@@ -145,10 +213,13 @@ if ( class_exists( 'Mediavine\Create\Supplies' ) ) {
 				$supply             = self::$api_services->prepare_item_for_response( $supply, $request );
 			}
 
-			// Invalidate unit conversion cache when ingredients are updated.
-			if ( 'ingredient' === $type ) {
-				$creation = (object) [ 'id' => $creation_id ];
-				Unit_Conversion::get_instance()->invalidate_cache( $creation );
+			// Conversions are cached per supply row id, and every save replaces the rows (new ids). When what
+			// conversions are built from is unchanged, carry the cache over to the new ids; otherwise drop it.
+			if ( $is_ingredients ) {
+				$map = self::conversion_signature( $data ) === $before ? self::row_id_map( $previous, $data ) : null;
+				if ( null === $map || ! Unit_Conversion::get_instance()->rekey_cache( $creation_id, $map ) ) {
+					Unit_Conversion::get_instance()->invalidate_cache( (object) [ 'id' => $creation_id ] );
+				}
 			}
 
 			$response = API_Services::set_response_data( $data, $response );

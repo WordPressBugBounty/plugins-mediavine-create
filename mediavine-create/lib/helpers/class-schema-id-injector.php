@@ -123,19 +123,21 @@ class Schema_Id_Injector {
 	 * @return string HTML with IDs added
 	 */
 	private static function add_schema_ids_regex( $html, $creation_id ) {
-		$counter = 1;
-		
-		// Add IDs to list items that don't already have them
-		$html = preg_replace_callback(
-			'/<li(?![^>]*\sid=)([^>]*)>/i',
-			function( $matches ) use ( $creation_id, &$counter ) {
-				$result = '<li id="mv_create_' . $creation_id . '_' . $counter . '"' . $matches[1] . '>';
+		$counter   = 1;
+		$processor = new \WP_HTML_Tag_Processor( $html );
+
+		// Add IDs to list items that don't already have one. The processor is
+		// quote-aware, so `>` inside attribute values and tags that merely start
+		// with "li" (e.g. <link>) are handled correctly.
+		while ( $processor->next_tag( 'li' ) ) {
+			if ( null === $processor->get_attribute( 'id' ) ) {
+				$processor->set_attribute( 'id', 'mv_create_' . $creation_id . '_' . $counter );
 				$counter++;
-				return $result;
-			},
-			$html
-		);
-		
+			}
+		}
+
+		$html = $processor->get_updated_html();
+
 		return $html;
 	}
 
@@ -148,15 +150,23 @@ class Schema_Id_Injector {
 	 */
 	public static function validate_schema_ids( $html, $creation_id ) {
 		// Count list items
-		$li_count = preg_match_all( '/<li[^>]*>/', $html, $matches );
+		$li_count = self::count_list_items( $html );
 		
 		if ( $li_count === 0 ) {
 			// No list items, so no IDs needed
 			return true;
 		}
 
-		// Count properly formatted schema IDs
-		$schema_id_count = preg_match_all( '/id="mv_create_' . preg_quote( $creation_id, '/' ) . '_\d+"/', $html );
+		// Count list items carrying a properly formatted schema ID
+		$schema_id_count = 0;
+		$processor       = new \WP_HTML_Tag_Processor( $html );
+		$id_pattern      = '/^mv_create_' . preg_quote( $creation_id, '/' ) . '_\d+$/';
+		while ( $processor->next_tag( 'li' ) ) {
+			$id = $processor->get_attribute( 'id' );
+			if ( is_string( $id ) && preg_match( $id_pattern, $id ) ) {
+				$schema_id_count++;
+			}
+		}
 		
 		// All list items should have schema IDs
 		return $schema_id_count === $li_count;
@@ -171,17 +181,64 @@ class Schema_Id_Injector {
 	 * @return array Array of step data for JSON-LD
 	 */
 	public static function extract_schema_steps( $html, $creation_id, $canonical_url ) {
-		$steps = [];
-		
-		// Match list items with their IDs and content
-		preg_match_all( '/<li[^>]*id="mv_create_' . preg_quote( $creation_id, '/' ) . '_(\d+)"[^>]*>(.*?)<\/li>/s', $html, $matches, PREG_SET_ORDER );
-		
-		foreach ( $matches as $match ) {
-			$step_number = (int) $match[1];
-			$step_content = wp_strip_all_tags(  $match[2] );
-			$step_content = html_entity_decode( $step_content, ENT_QUOTES, 'UTF-8' );
+		$steps      = [];
+		$id_pattern = '/^mv_create_' . preg_quote( $creation_id, '/' ) . '_(\d+)$/';
+		$processor  = new \WP_HTML_Tag_Processor( $html );
+
+		// Text belongs to the innermost open step <li>, so a nested step neither
+		// truncates its parent nor gets duplicated into it (nested <li> without a
+		// schema ID fold into the enclosing step). Items are keyed by document
+		// order and only kept when they are closed and carry a schema ID.
+		// <script>/<style> arrive as a single #tag token whose contents are never a
+		// #text token, so their code is skipped without any extra tracking.
+		$items = []; // Every <li> seen, in document order: [ step number|null, text, closed ].
+		$open  = []; // Stack of indexes into $items for currently open <li>.
+
+		while ( $processor->next_token() ) {
+			$type = $processor->get_token_type();
+
+			if ( '#text' === $type ) {
+				// Innermost open item that is itself a step; un-ID'd items fold into it.
+				for ( $i = count( $open ) - 1; $i >= 0; $i-- ) {
+					if ( null !== $items[ $open[ $i ] ][0] ) {
+						$items[ $open[ $i ] ][1] .= $processor->get_modifiable_text();
+						break;
+					}
+				}
+				continue;
+			}
+
+			if ( '#tag' !== $type ) {
+				continue;
+			}
+
+			$tag    = $processor->get_tag();
+			$closer = $processor->is_tag_closer();
+
+			if ( 'LI' !== $tag ) {
+				continue;
+			}
+
+			if ( ! $closer ) {
+				$id     = $processor->get_attribute( 'id' );
+				$number = ( is_string( $id ) && preg_match( $id_pattern, $id, $id_match ) ) ? (int) $id_match[1] : null;
+
+				$items[] = [ $number, '', false ];
+				$open[]  = count( $items ) - 1;
+			} elseif ( ! empty( $open ) ) {
+				$items[ array_pop( $open ) ][2] = true;
+			}
+		}
+
+		foreach ( $items as $item ) {
+			list( $step_number, $step_content, $closed ) = $item;
+
+			if ( null === $step_number || ! $closed ) {
+				continue;
+			}
+
 			$step_content = trim( $step_content );
-			
+
 			if ( ! empty( $step_content ) ) {
 				$steps[] = [
 					'@type'    => 'HowToStep',
@@ -192,7 +249,7 @@ class Schema_Id_Injector {
 				];
 			}
 		}
-		
+
 		return $steps;
 	}
 
@@ -204,7 +261,42 @@ class Schema_Id_Injector {
 	 */
 	public static function needs_schema_ids( $html ) {
 		// Check if there are list items without schema IDs
-		return (bool) preg_match( '/<li(?![^>]*id="mv_create_\d+_\d+")[^>]*>/', $html );
+		$processor = new \WP_HTML_Tag_Processor( $html );
+		while ( $processor->next_tag( 'li' ) ) {
+			$id = $processor->get_attribute( 'id' );
+			if ( ! is_string( $id ) || ! preg_match( '/^mv_create_\d+_\d+$/', $id ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Count opening <li> tags in HTML.
+	 *
+	 * @param string $html HTML content
+	 * @return int Number of <li> start tags
+	 */
+	private static function count_list_items( $html ) {
+		$count     = 0;
+		$processor = new \WP_HTML_Tag_Processor( $html );
+		while ( $processor->next_tag( 'li' ) ) {
+			$count++;
+		}
+		return $count;
+	}
+
+	/**
+	 * Whether HTML contains at least one opening tag with the given name.
+	 *
+	 * @param string $html HTML content
+	 * @param string $tag  Tag name
+	 * @return bool
+	 */
+	private static function has_tag( $html, $tag ) {
+		$processor = new \WP_HTML_Tag_Processor( $html );
+		return $processor->next_tag( $tag );
 	}
 
 	/**
@@ -225,8 +317,8 @@ class Schema_Id_Injector {
 		}
 
 		// Check 2: Should still contain list items if original did
-		$original_li_count = preg_match_all( '/<li[^>]*>/', $original_html );
-		$output_li_count = preg_match_all( '/<li[^>]*>/', $output );
+		$original_li_count = self::count_list_items( $original_html );
+		$output_li_count = self::count_list_items( $output );
 		
 		if ( $original_li_count > 0 && $output_li_count === 0 ) {
 			return [
@@ -265,8 +357,8 @@ class Schema_Id_Injector {
 
 		// Check 5: Validate HTML structure integrity
 		// Count list-related tags to ensure structure is preserved
-		$original_li_tags = preg_match_all( '/<li[^>]*>/i', $original_html );
-		$output_li_tags = preg_match_all( '/<li[^>]*>/i', $output );
+		$original_li_tags = $original_li_count;
+		$output_li_tags = $output_li_count;
 
 		// The key validation is that all <li> tags are preserved
 		// Outer <ol>/<ul> tags may be stripped by extraction, which is acceptable
@@ -289,10 +381,10 @@ class Schema_Id_Injector {
 
 		// Check 7: Verify list wrapper tags are preserved (ol/ul)
 		// If input had <ol> or <ul> tags, output should still have them
-		$original_has_ol = preg_match( '/<ol[^>]*>/i', $original_html );
-		$original_has_ul = preg_match( '/<ul[^>]*>/i', $original_html );
-		$output_has_ol = preg_match( '/<ol[^>]*>/i', $output );
-		$output_has_ul = preg_match( '/<ul[^>]*>/i', $output );
+		$original_has_ol = self::has_tag( $original_html, 'ol' );
+		$original_has_ul = self::has_tag( $original_html, 'ul' );
+		$output_has_ol = self::has_tag( $output, 'ol' );
+		$output_has_ul = self::has_tag( $output, 'ul' );
 
 		if ( $original_has_ol && ! $output_has_ol ) {
 			return [
@@ -363,6 +455,7 @@ class Schema_Id_Injector {
 		}
 
 		// Check 5: Entity density (high entity count can cause memory issues)
+		// Entity counting is text munging, not tag work; stays regex.
 		$entity_count = preg_match_all( '/&[a-zA-Z0-9#]+;/', $html );
 		$entity_density = $html_size > 0 ? ( $entity_count / $html_size ) : 0;
 		if ( $entity_density > 0.05 ) { // More than 5% entities
@@ -415,7 +508,8 @@ class Schema_Id_Injector {
 		$max_depth = 0;
 		$current_depth = 0;
 		
-		// Simple regex-based depth calculation
+		// Deliberately a rough regex heuristic (counts void tags too) used only as a
+		// safety threshold; not converted to WP_HTML_Tag_Processor to keep thresholds stable.
 		preg_replace_callback(
 			'/<(\/?)[^>]+>/',
 			function( $matches ) use ( &$current_depth, &$max_depth ) {

@@ -88,9 +88,10 @@ class Trial_API {
 		if ( ! empty( $response['success'] ) && ! empty( $response['data'] ) ) {
 			$data = $response['data'];
 
-			// Defer sync to avoid blocking the REST response with an outbound HTTP call.
-			if ( isset( $data['days_remaining'] ) && ! wp_next_scheduled( 'mv_create_sync_subscription' ) ) {
-				wp_schedule_single_event( time(), 'mv_create_sync_subscription' );
+			// Defer sync to avoid blocking the REST response with an outbound HTTP
+			// call: it runs inline on the next admin page load.
+			if ( isset( $data['days_remaining'] ) ) {
+				GateKeeper::request_subscription_sync();
 			}
 
 			return new \WP_REST_Response( [
@@ -135,9 +136,7 @@ class Trial_API {
 
 		// Always sync — even on 409 "already redeemed" the extension exists
 		// on Studio and we need it reflected locally.
-		if ( ! wp_next_scheduled( 'mv_create_sync_subscription' ) ) {
-			wp_schedule_single_event( time(), 'mv_create_sync_subscription' );
-		}
+		GateKeeper::request_subscription_sync();
 
 		return ! empty( $response['success'] ) || ! empty( $response['data']['success'] );
 	}

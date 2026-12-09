@@ -421,15 +421,13 @@ class Products extends Plugin {
 
 		// Cascade updates to products_map table
 		if ( ! empty( $update_values ) ) {
-			add_filter('query', [ self::$models_v2->mv_products, 'allow_null' ]);
 			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- direct $wpdb access on custom/plugin tables; values bound via prepare() where applicable
 			$wpdb->update(
 				$wpdb->prefix . 'mv_products_map',
-				$update_values,
+				\Mediavine\MV_DBI::null_sentinels_to_null( $update_values ),
 				[ 'product_id' => $product->id ]
 			);
 			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			remove_filter('query', [ self::$models_v2->mv_products, 'allow_null' ]);
 		}
 
 		// Cascade updates to relations table (for list items)
@@ -441,18 +439,16 @@ class Products extends Plugin {
 		}
 
 		if ( ! empty( $relations_values ) ) {
-			add_filter('query', [ self::$models_v2->mv_products, 'allow_null' ]);
 			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- direct $wpdb access on custom/plugin tables; values bound via prepare() where applicable
 			$wpdb->update(
 				$wpdb->prefix . 'mv_relations',
-				$relations_values,
+				\Mediavine\MV_DBI::null_sentinels_to_null( $relations_values ),
 				[
 					'relation_id'  => $product->id,
 					'content_type' => 'product',
 				]
 			);
 			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			remove_filter('query', [ self::$models_v2->mv_products, 'allow_null' ]);
 		}
 
 		// Collect creation IDs from products_map

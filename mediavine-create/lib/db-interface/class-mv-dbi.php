@@ -13,6 +13,9 @@ class MV_DBI {
 
 	public $columns = [];
 
+	/** @var string[]|null Lowercased column names, lazily read from the table. */
+	protected $column_names = null;
+
 	protected $limit    = 50;
 	protected $offset   = 0;
 	protected $order_by = 'created';
@@ -297,6 +300,39 @@ class MV_DBI {
 	}
 
 	/**
+	 * Whether a value is the legacy `'NULL'` sentinel.
+	 *
+	 * Callers ask for a SQL NULL by passing the string 'NULL' (any case) as a
+	 * column's whole value. Only an exact, whole-value match counts: the word
+	 * appearing inside a longer value is ordinary text.
+	 *
+	 * @param mixed $value
+	 * @return bool
+	 */
+	public static function is_null_sentinel( $value ) {
+		return is_string( $value ) && 0 === strcasecmp( 'NULL', $value );
+	}
+
+	/**
+	 * Swap whole-value `'NULL'` sentinels for a real null so $wpdb binds SQL NULL.
+	 *
+	 * $wpdb->insert()/update() write a PHP null as an unquoted NULL. That is the
+	 * only safe way to produce one: never rewrite the prepared statement.
+	 *
+	 * @param array $data Column => value pairs.
+	 * @return array
+	 */
+	public static function null_sentinels_to_null( array $data ) {
+		foreach ( $data as $column => $value ) {
+			if ( self::is_null_sentinel( $value ) ) {
+				$data[ $column ] = null;
+			}
+		}
+
+		return $data;
+	}
+
+	/**
 	 * Normalizes data to only return data that exists as cols within table
 	 *
 	 * @param array   $data Data to be normalized
@@ -326,20 +362,9 @@ class MV_DBI {
 				continue;
 			}
 
+			// Values are bound by $wpdb->insert()/update(); escaping them here as
+			// well would double-escape, so they pass through untouched.
 			$normalized_data[ $column_name ] = $data[ $column_name ];
-
-			// Bounce if we are dealing with a number.
-			if ( ! is_numeric( $data[ $column_name ] ) ) {
-				continue;
-			}
-
-			// Keep valid JSON strings as is.
-			if ( ! $this->is_valid_json( $data[ $column_name ] ) ) {
-				continue;
-			}
-
-			// Everything else needs to be escaped properly.
-			$normalized_data[ $column_name ] = esc_sql( $data[ $column_name ] );
 		}
 
 		return $normalized_data;
@@ -540,14 +565,9 @@ class MV_DBI {
 			return $data;
 		}
 
-		$normalized_data = $this->normalize_data( $data );
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- ORM/importer false positive: table/identifiers sanitized or allowlisted; values bound via prepare()/wpdb helpers
-		$insert = $this->with_allow_null(
-			function() use ( $wpdb, $normalized_data ) {
-				return $wpdb->insert( $this->table_name, $normalized_data );
-			}
-		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
+		$normalized_data = self::null_sentinels_to_null( $this->normalize_data( $data ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- ORM/importer false positive: table/identifiers sanitized or allowlisted; values bound via prepare()/wpdb helpers
+		$insert = $wpdb->insert( $this->table_name, $normalized_data );
 
 		// Return with errors if found, before retrieving record data
 		$handle_error = self::handle_error( $insert );
@@ -753,6 +773,9 @@ class MV_DBI {
 		}
 
 		$args = array_merge( $defaults, $args );
+		if ( false === $this->resolve_column( $args['col'] ) || ( ! is_null( $args['key'] ) && ! is_scalar( $args['key'] ) ) || ( ! empty( $args['id'] ) && ! is_scalar( $args['id'] ) ) ) {
+			return new WP_Error( 'mv-invalid-where', 'Invalid column or key supplied to update().' );
+		}
 		$key  = ( ! empty( $args['id'] ) && ! $args['key'] ) ? esc_sql( $args['id'] ) : esc_sql( $args['key'] );
 
 		/**
@@ -762,15 +785,10 @@ class MV_DBI {
 		 */
 		$allow_normalized_null = apply_filters( 'mv_create_allow_normalized_null', false );
 
-		$normalized_data = self::normalize_data( $data, $allow_normalized_null );
+		$normalized_data = self::null_sentinels_to_null( $this->normalize_data( $data, $allow_normalized_null ) );
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- ORM/importer false positive: table/identifiers sanitized or allowlisted; values bound via prepare()/wpdb helpers
-		$update = $this->with_allow_null(
-			function() use ( $wpdb, $normalized_data, $args, $key ) {
-				return $wpdb->update( $this->table_name, $normalized_data, [ $args['col'] => $key ], $args['format'], $args['where_format'] );
-			}
-		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- ORM/importer false positive: table/identifiers sanitized or allowlisted; values bound via prepare()/wpdb helpers
+		$update = $wpdb->update( $this->table_name, $normalized_data, [ $args['col'] => $key ], $args['format'], $args['where_format'] );
 
 		// Return with errors if found
 		$handle_error = self::handle_error( $update );
@@ -856,15 +874,21 @@ class MV_DBI {
 		}
 
 		foreach ( $args['where'] as $key => $value ) {
+			$column             = $this->resolve_column( $key );
+			$sprintf_identifier = $this->get_sprintf( $value );
+			if ( false === $column || ! $sprintf_identifier ) {
+				// Invalid column or non-scalar value: run no query at all.
+				return self::handle_error( [], true );
+			}
 			if ( ! empty( $where_statement ) ) {
 				$where_statement .= $operator;
 			}
-			$sprintf_identifier = $this->get_sprintf( $value );
-			if ( ! $sprintf_identifier ) {
-				continue;
-			}
 			$prepare_array[]  = $value;
-			$where_statement .= $key . ' = ' . $sprintf_identifier;
+			$where_statement .= "`$column` = " . $sprintf_identifier;
+		}
+
+		if ( '' === $where_statement ) {
+			return self::handle_error( [], true );
 		}
 
 		$build_sql          = "SELECT * FROM `$this->table_name` WHERE " . $where_statement;
@@ -1039,7 +1063,12 @@ class MV_DBI {
 			$order_sql = $this->paginate_and_order();
 
 			if ( $this->has_where_conditions( $args, $search_params ) ) {
-				list( $where_clause, $prepare_array ) = $this->build_where_clause( $args, $search_params );
+				$built = $this->build_where_clause( $args, $search_params );
+				if ( false === $built ) {
+					// Invalid column/operator/value: run no query at all.
+					return [];
+				}
+				list( $where_clause, $prepare_array ) = $built;
 
 				$build_sql          = $build_sql . ' WHERE ' . $where_clause . $order_sql;
 				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- ORM/importer false positive: table/identifiers sanitized or allowlisted; values bound via prepare()/wpdb helpers
@@ -1080,8 +1109,9 @@ class MV_DBI {
 	 *                                  or column => ['IN'|'NOT IN'|comparison operator => value])
 	 *                                  and/or 'conditions' (array of [column, operator, value] triples).
 	 * @param array|null $search_params Column => term map searched with LIKE/IN, OR'd together.
-	 * @return array{0: string, 1: array} [ $where_clause, $prepare_array ]. $where_clause is ''
-	 *                                     when nothing in $args/$search_params produced a condition.
+	 * @return array{0: string, 1: array}|false [ $where_clause, $prepare_array ], or false when a
+	 *                                          column, operator or value is invalid or nothing
+	 *                                          produced a condition (callers must not query).
 	 */
 	private function build_where_clause( $args, $search_params ) {
 		// Array of params that should be handled with LIKE, not =
@@ -1097,58 +1127,71 @@ class MV_DBI {
 		$search_statement = '';
 		$prepare_array    = [];
 
+		// Every column, operator and value shape is validated before anything is
+		// spliced into the statement. Anything unexpected fails the whole clause
+		// (returns false) so no partially built query can ever run.
 		if ( ! empty( $args['where'] ) ) {
+			if ( ! is_array( $args['where'] ) ) {
+				return false;
+			}
 			foreach ( $args['where'] as $key => $value ) {
+				$column = $this->resolve_column( $key );
+				if ( false === $column ) {
+					return false;
+				}
+
 				if ( ! empty( $where_statement ) ) {
 					$where_statement .= ' AND ';
 				}
 
 				if ( is_array( $value ) ) {
-					$statement = strtoupper( key( $value ) );
-					// Should be IN or NOT IN
-					if ( false !== strpos( $statement, 'IN' ) ) {
-						$values        = current( $value );
-						$prepare_array = $values;
-						$fill          = [];
+					// Exactly one operator => operand pair, operator matched exactly.
+					if ( 1 !== count( $value ) ) {
+						return false;
+					}
+					$operator = self::sanitize_array_operator( key( $value ) );
+					$operand  = current( $value );
+					if ( false === $operator ) {
+						return false;
+					}
 
-						foreach ( $prepare_array as $item ) {
-							$sprintf_identifier = $this->get_sprintf( $item );
-							if ( ! $sprintf_identifier ) {
-								$fill[] = "'%s'";
-								continue;
-							}
-
-							$fill[] = $sprintf_identifier;
+					if ( 'IN' === $operator || 'NOT IN' === $operator ) {
+						if ( ! is_array( $operand ) || empty( $operand ) ) {
+							return false;
 						}
-
-						$in               = implode( ', ', $fill );
-						$where_statement .= $key . ' ' . $statement . ' (' . $in . ')';
+						$fill = [];
+						foreach ( $operand as $item ) {
+							if ( ! is_null( $item ) && ! is_scalar( $item ) ) {
+								return false;
+							}
+							$sprintf_identifier = $this->get_sprintf( $item );
+							$fill[]             = $sprintf_identifier ? $sprintf_identifier : "'%s'";
+							$prepare_array[]    = $item;
+						}
+						$where_statement .= "`$column` " . $operator . ' (' . implode( ', ', $fill ) . ')';
+						continue;
 					}
 
 					// Comparison operators: ['column' => ['>=' => 5]]
-					$allowed_operators = [ '>=', '<=', '>', '<', '!=' ];
-					$operator_key      = key( $value );
-					if ( in_array( $operator_key, $allowed_operators, true ) ) {
-						$comp_value         = current( $value );
-						$sprintf_identifier = $this->get_sprintf( $comp_value );
-						if ( $sprintf_identifier ) {
-							$prepare_array[]  = $comp_value;
-							$where_statement .= $key . ' ' . $operator_key . ' ' . $sprintf_identifier;
-						}
+					$sprintf_identifier = $this->get_sprintf( $operand );
+					if ( ! $sprintf_identifier ) {
+						return false;
 					}
-
+					$prepare_array[]  = $operand;
+					$where_statement .= "`$column` " . $operator . ' ' . $sprintf_identifier;
 					continue;
 				}
 
 				$sprintf_identifier = $this->get_sprintf( $value );
 				if ( ! $sprintf_identifier ) {
-					continue;
+					// Objects and other non-scalars can never be bound.
+					return false;
 				}
 				$prepare_array[] = $value;
-				if ( in_array( $key, $like_params, true ) ) {
-					$where_statement .= $key . " LIKE '%%%s%%'";
+				if ( in_array( $column, $like_params, true ) ) {
+					$where_statement .= "`$column` LIKE '%%%s%%'";
 				} else {
-					$where_statement .= $key . ' = ' . $sprintf_identifier;
+					$where_statement .= "`$column` = " . $sprintf_identifier;
 				}
 			}
 		}
@@ -1165,6 +1208,10 @@ class MV_DBI {
 				if ( ! in_array( $op, $allowed_operators, true ) ) {
 					continue;
 				}
+				$col = $this->resolve_condition_column( $col );
+				if ( false === $col ) {
+					return false;
+				}
 				$sprintf_identifier = $this->get_sprintf( $val );
 				if ( ! $sprintf_identifier ) {
 					continue;
@@ -1178,11 +1225,28 @@ class MV_DBI {
 		}
 
 		if ( $search_params ) {
+			if ( ! is_array( $search_params ) ) {
+				return false;
+			}
 			foreach ( $search_params as $key => $value ) {
+				$column = $this->resolve_column( $key );
+				if ( false === $column ) {
+					return false;
+				}
+
 				// Array value means "column IN (...)" — OR'd into the search group.
 				$is_in_clause = is_array( $value );
 				if ( $is_in_clause && empty( $value ) ) {
 					continue;
+				}
+				if ( $is_in_clause ) {
+					foreach ( $value as $item ) {
+						if ( ! is_null( $item ) && ! is_scalar( $item ) ) {
+							return false;
+						}
+					}
+				} elseif ( ! is_null( $value ) && ! is_scalar( $value ) ) {
+					return false;
 				}
 
 				if ( strlen( $search_statement ) === 0 ) {
@@ -1201,9 +1265,9 @@ class MV_DBI {
 						$fill[]             = $sprintf_identifier ? $sprintf_identifier : "'%s'";
 						$prepare_array[]    = $item;
 					}
-					$search_statement .= " $key IN (" . implode( ', ', $fill ) . ') ';
+					$search_statement .= " `$column` IN (" . implode( ', ', $fill ) . ') ';
 				} else {
-					$search_statement .= " $key LIKE '%%%s%%' ";
+					$search_statement .= " `$column` LIKE '%%%s%%' ";
 					$prepare_array[]   = $value;
 				}
 			}
@@ -1212,7 +1276,129 @@ class MV_DBI {
 			}
 		}
 
-		return [ $where_statement . $search_statement, $prepare_array ];
+		$clause = $where_statement . $search_statement;
+		if ( '' === trim( $clause ) ) {
+			// Conditions were requested but none survived; never run an unfiltered or malformed query.
+			return false;
+		}
+
+		return [ $clause, $prepare_array ];
+	}
+
+	/**
+	 * Names of the columns in this table (lowercased), or null when they cannot be read.
+	 *
+	 * @return string[]|null
+	 */
+	protected function get_column_names() {
+		global $wpdb;
+
+		if ( null !== $this->column_names ) {
+			return $this->column_names;
+		}
+
+		$suppress = $wpdb->suppress_errors( true );
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- table name is sanitized in the constructor
+		$columns = $wpdb->get_col( 'DESC `' . $this->table_name . '`', 0 );
+		$wpdb->suppress_errors( $suppress );
+		$wpdb->last_error = '';
+
+		if ( ! is_array( $columns ) || empty( $columns ) ) {
+			return null;
+		}
+
+		$this->column_names = array_map( 'strtolower', $columns );
+		return $this->column_names;
+	}
+
+	/**
+	 * Resolves a request- or caller-supplied column name to a real column of this table.
+	 *
+	 * Applies the strict identifier allowlist and, when the table's columns can be
+	 * read, requires the name to be one of them. Column names cannot be bound by
+	 * $wpdb->prepare(), so anything that does not resolve must never reach SQL.
+	 *
+	 * @param mixed $column Column name, optionally `table.column` or backtick-quoted.
+	 * @return string|false Bare column name, or false when invalid.
+	 */
+	public function resolve_column( $column ) {
+		if ( ! is_string( $column ) ) {
+			return false;
+		}
+		$safe = self::sanitize_sql_identifier( $column );
+		if ( false === $safe ) {
+			return false;
+		}
+		$safe = str_replace( '`', '', $safe );
+		if ( false !== strpos( $safe, '.' ) ) {
+			list( $qualifier, $safe ) = explode( '.', $safe, 2 );
+			if ( $qualifier !== $this->table_name && $qualifier !== $this->short_name ) {
+				return false;
+			}
+		}
+
+		$columns = $this->get_column_names();
+		if ( ! empty( $columns ) && ! in_array( strtolower( $safe ), $columns, true ) ) {
+			return false;
+		}
+
+		return $safe;
+	}
+
+	/**
+	 * Resolves the left-hand side of a `conditions` entry.
+	 *
+	 * Besides a plain column this accepts the fixed length expressions built by
+	 * server code, `CHAR_LENGTH(col)` and `CHAR_LENGTH(CONCAT(COALESCE(col, ''), ...))`,
+	 * in which every identifier must be a real column.
+	 *
+	 * @param mixed $expression Column or length expression supplied by the caller.
+	 * @return string|false SQL fragment safe to splice, or false.
+	 */
+	protected function resolve_condition_column( $expression ) {
+		if ( ! is_string( $expression ) ) {
+			return false;
+		}
+		$plain = $this->resolve_column( $expression );
+		if ( false !== $plain ) {
+			return "`$plain`";
+		}
+
+		$ident = '[a-zA-Z_][a-zA-Z0-9_]*';
+		$coal  = "COALESCE\\(\\s*($ident)\\s*,\\s*''\\s*\\)";
+		$shape = "/^CHAR_LENGTH\\(\\s*(?:($ident)|CONCAT\\(\\s*$coal(?:\\s*,\\s*$coal)*\\s*\\))\\s*\\)$/i";
+		if ( ! preg_match( $shape, trim( $expression ) ) ) {
+			return false;
+		}
+
+		// Every identifier in the expression other than the function names must be a column.
+		$tokens = preg_split( '/[^a-zA-Z0-9_]+/', $expression, -1, PREG_SPLIT_NO_EMPTY );
+		foreach ( $tokens as $token ) {
+			if ( in_array( strtoupper( $token ), [ 'CHAR_LENGTH', 'CONCAT', 'COALESCE' ], true ) ) {
+				continue;
+			}
+			if ( false === $this->resolve_column( $token ) ) {
+				return false;
+			}
+		}
+
+		return trim( $expression );
+	}
+
+	/**
+	 * Exact-match allowlist for operators in array-valued where conditions.
+	 *
+	 * @param mixed $operator Operator supplied as the key of an array-valued condition.
+	 * @return string|false Uppercased operator, or false.
+	 */
+	public static function sanitize_array_operator( $operator ) {
+		if ( ! is_string( $operator ) ) {
+			return false;
+		}
+		$operator = strtoupper( trim( $operator ) );
+		$operator = preg_replace( '/\s+/', ' ', $operator );
+		$allowed  = [ 'IN', 'NOT IN', '>=', '<=', '>', '<', '!=' ];
+		return in_array( $operator, $allowed, true ) ? $operator : false;
 	}
 
 	/**
@@ -1293,7 +1479,7 @@ class MV_DBI {
 
 			// Allowlist the identifier and operator (which cannot be bound), then
 			// bind the value through $wpdb->prepare().
-			$safe_column   = self::sanitize_sql_identifier( $column );
+			$safe_column   = $this->resolve_column( $column );
 			$safe_operator = self::sanitize_sql_operator( $operator );
 			$value_type    = $this->get_sprintf( $value );
 			if ( is_bool( $value ) ) {
@@ -1303,7 +1489,7 @@ class MV_DBI {
 				return new WP_Error( 'mv-invalid-where', 'Invalid column, operator, or value supplied to where().', compact( 'column', 'operator', 'value' ) );
 			}
 
-			$where = $this->db()->prepare( "{$safe_column} {$safe_operator} {$value_type}", $value );
+			$where = $this->db()->prepare( "`{$safe_column}` {$safe_operator} {$value_type}", $value );
 
 			$statement = "SELECT * FROM {$this->table_name} WHERE {$where} {$after} ORDER BY {$this->order_by} {$this->order} LIMIT {$this->offset}, {$this->limit}";
 			$statement = trim( $statement );
@@ -1403,7 +1589,7 @@ class MV_DBI {
 
 				// Allowlist the identifier and operator (which cannot be bound), then
 				// bind the value(s) through $wpdb->prepare().
-				$safe_column   = self::sanitize_sql_identifier( $column );
+				$safe_column   = $this->resolve_column( $column );
 				$safe_operator = self::sanitize_sql_operator( $operator );
 				if ( false === $safe_column || false === $safe_operator ) {
 					return new WP_Error( 'mv-invalid-where', 'Invalid column or operator supplied to where_many().', compact( 'column', 'operator' ) );
@@ -1412,16 +1598,16 @@ class MV_DBI {
 				if ( 'IN' === $safe_operator || 'NOT IN' === $safe_operator ) {
 					$values       = is_array( $value ) ? array_values( $value ) : [ $value ];
 					$placeholders = implode( ', ', array_map( [ $this, 'get_sprintf' ], $values ) );
-					$condition    = $this->db()->prepare( "{$safe_column} {$safe_operator} ({$placeholders})", $values );
+					$condition    = $this->db()->prepare( "`{$safe_column}` {$safe_operator} ({$placeholders})", $values );
 				} elseif ( null === $value || 'NULL' === $value ) {
 					// Emit a real SQL NULL literal — avoids the allow_null query-filter hack.
-					$condition = "{$safe_column} {$safe_operator} NULL";
+					$condition = "`{$safe_column}` {$safe_operator} NULL";
 				} else {
 					$value_type = $this->get_sprintf( $value );
 					if ( is_bool( $value ) ) {
 						$value = (int) $value;
 					}
-					$condition = $this->db()->prepare( "{$safe_column} {$safe_operator} {$value_type}", $value );
+					$condition = $this->db()->prepare( "`{$safe_column}` {$safe_operator} {$value_type}", $value );
 				}
 
 				// format the `WHERE` strings; identifiers/operators are allowlisted and
@@ -1551,6 +1737,13 @@ class MV_DBI {
 			}
 		}
 
+		foreach ( $where_array as $column => $value ) {
+			if ( false === $this->resolve_column( $column ) || ( ! is_null( $value ) && ! is_scalar( $value ) ) ) {
+				// Invalid column or non-scalar value: delete nothing.
+				return false;
+			}
+		}
+
 		foreach ( $items_to_delete as $item ) {
 			$this->before_delete( $item );
 		}
@@ -1603,7 +1796,12 @@ class MV_DBI {
 		global $wpdb;
 
 		if ( $this->has_where_conditions( $args, $search_params ) ) {
-			list( $where_clause, $prepare_array ) = $this->build_where_clause( $args, $search_params );
+			$built = $this->build_where_clause( $args, $search_params );
+			if ( false === $built ) {
+				// Invalid column/operator/value: run no query at all.
+				return 0;
+			}
+			list( $where_clause, $prepare_array ) = $built;
 
 			$build_sql          = "SELECT COUNT(*) FROM `$this->table_name` WHERE " . $where_clause;
 			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- ORM/importer false positive: table/identifiers sanitized or allowlisted; values bound via prepare()/wpdb helpers
@@ -1636,37 +1834,22 @@ class MV_DBI {
 	}
 
 	/**
-	 * Appears to correct how NULL is defined in SQL queries
-	 * Is run by the query filter
+	 * Formerly rewrote `'NULL'` to `NULL` in the prepared statement, on the `query` filter.
+	 *
+	 * Rewriting already-escaped SQL is unsafe: a value ending in an apostrophe
+	 * plus NULL is escaped to `\'NULL'`, and stripping those quotes removed the
+	 * value's closing delimiter, turning the next value into SQL. It now returns
+	 * the query untouched so any callback still attached to it is harmless.
+	 *
+	 * @deprecated 3.1.6 Pass null, or run the row through MV_DBI::null_sentinels_to_null().
 	 *
 	 * @param string $query
-	 *
-	 * @see \wpdb::query()
-	 *
-	 * @return array|string|string[]
+	 * @return string
 	 */
 	public function allow_null( $query ) {
-		return str_ireplace( "'NULL'", 'NULL', $query );
-	}
+		_deprecated_function( __METHOD__, '3.1.6', 'MV_DBI::null_sentinels_to_null()' );
 
-	/**
-	 * Run a callback with the allow_null query filter attached, always removing it afterward.
-	 *
-	 * $wpdb->insert() / update() quote the string 'NULL'; this filter rewrites those
-	 * to SQL NULL. The filter must never outlive the guarded query — a leak rewrites
-	 * every subsequent query in the request and can silently corrupt content that
-	 * legitimately contains the quoted word 'NULL'.
-	 *
-	 * @param callable $callback
-	 * @return mixed
-	 */
-	private function with_allow_null( callable $callback ) {
-		add_filter( 'query', [ $this, 'allow_null' ] );
-		try {
-			return $callback();
-		} finally {
-			remove_filter( 'query', [ $this, 'allow_null' ] );
-		}
+		return $query;
 	}
 
 	/**

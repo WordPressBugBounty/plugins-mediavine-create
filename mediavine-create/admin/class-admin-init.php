@@ -119,6 +119,7 @@ class Admin_Init extends Plugin {
 				'mediavine_publisher'     => Plugin_Context::$mcp_enabled,
 				'current_user_authorized' => \Mediavine\Permissions::is_user_authorized(),
 			],
+			'__RELEASE_NOTES__'      => Dashboard_API::release_notes_state(),
 			'__FLAGS__'              => [
 				'NO_DOM_DOC'            => class_exists( 'DOMDocument' ) === false,
 				'AMAZON_PROVISION_LOCK' => $amazon_provision_lock,
@@ -135,6 +136,9 @@ class Admin_Init extends Plugin {
 				'plan_tier'            => GateKeeper::sanitize_plan_tier( \Mediavine\Settings::get_setting( GateKeeper::SETTING_PLAN_TIER ) ),
 				'feature_access'    => GateKeeper::get_feature_access_map(),
 				'feature_matrix'    => GateKeeper::get_feature_matrix_map(),
+				// Studio feature promos lending Pro features to everyone for a
+				// while (reason 'promo' in feature_access). Drives the promo badge.
+				'promos'            => GateKeeper::get_localized_promos(),
 				// Dunning grace (CRE-295). The tier above is the RETAINED paid
 				// tier, so these never gate anything — they only let the admin
 				// echo the wp-admin "update your card" notice in context.
@@ -944,17 +948,20 @@ class Admin_Init extends Plugin {
 	 *    point to a valid mv_create post.
 	 */
 	function maybe_repair_creation_object_id() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only check
-		$current_url = static::get_current_url();
-		if ( ! $current_url ) {
+		// admin_init also fires for logged-out admin-ajax.php and admin-post.php
+		// requests. This repair writes to the database, so it only runs for a
+		// signed-in Create user on a real wp-admin page load.
+		if ( wp_doing_ajax() || ! is_user_logged_in() || ! \Mediavine\Permissions::is_user_authorized() ) {
 			return;
 		}
 
+		$pagenow = isset( $GLOBALS['pagenow'] ) ? $GLOBALS['pagenow'] : '';
+
 		// Redirect post.php Create editor URLs to admin.php?page=create_editor
 		if (
-			strpos( $current_url, 'post.php' ) !== false &&
-			strpos( $current_url, 'post_type=mv_create' ) !== false &&
-			strpos( $current_url, 'action=edit' ) !== false
+			'post.php' === $pagenow &&
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- redirect only, no state change.
+			isset( $_GET['post_type'], $_GET['action'] ) && 'mv_create' === $_GET['post_type'] && 'edit' === $_GET['action']
 		) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$id   = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : null;
@@ -962,14 +969,15 @@ class Admin_Init extends Plugin {
 			$type = isset( $_GET['type'] ) ? sanitize_text_field( wp_unslash( $_GET['type'] ) ) : null;
 
 			if ( $id && $type ) {
-				$redirect_url = admin_url( 'admin.php?page=create_editor&id=' . $id . '&type=' . $type );
+				$redirect_url = admin_url( 'admin.php?page=create_editor&id=' . $id . '&type=' . rawurlencode( $type ) );
 				wp_safe_redirect( $redirect_url );
 				exit;
 			}
 		}
 
 		// On the admin.php editor page, repair bad object_id values
-		if ( strpos( $current_url, 'page=create_editor' ) === false ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- idempotent repair for an authorized user.
+		if ( 'admin.php' !== $pagenow || ! isset( $_GET['page'] ) || 'create_editor' !== $_GET['page'] ) {
 			return;
 		}
 
@@ -1010,6 +1018,7 @@ class Admin_Init extends Plugin {
 			[
 				'id'        => $creation_id,
 				'object_id' => $mv_create_post_id,
+				'type'      => $creation->type,
 			]
 		);
 	}

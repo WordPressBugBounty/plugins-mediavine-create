@@ -43,6 +43,7 @@ class Instructions_Cleaner {
 	 * @return string Cleaned HTML
 	 */
 	private static function remove_empty_tags( $html, $creation_id = 0 ) {
+		// Whitespace/<br> collapsing on serialized Slate output is text munging, not tag work; stays regex.
 		// Remove common empty tags that Slate creates
 		$patterns = [
 			'/<li>\s*<\/li>/' => 'Empty list items',
@@ -120,7 +121,8 @@ class Instructions_Cleaner {
 	 * @return bool True if contains only empty lists
 	 */
 	public static function has_only_empty_lists( $html, $creation_id = 0 ) {
-		// Remove all non-list tags and see if anything meaningful remains
+		// Remove all non-list tags and see if anything meaningful remains.
+		// Text/whitespace check rather than tag work; stays regex.
 		$list_only = preg_replace( '/<(?!\/?(ol|ul|li))[^>]*>/', '', $html );
 		$list_only = wp_strip_all_tags(  $list_only );
 		$list_only = preg_replace( '/\s+/', '', $list_only );
@@ -138,11 +140,40 @@ class Instructions_Cleaner {
 	 * @return bool True if structure is valid
 	 */
 	public static function validate_list_structure( $html, $creation_id = 0 ) {
-		// Check for basic structural issues
-		$open_ol = preg_match_all( '/<ol[^>]*>/', $html );
-		$close_ol = preg_match_all( '/<\/ol>/', $html );
-		$open_ul = preg_match_all( '/<ul[^>]*>/', $html );
-		$close_ul = preg_match_all( '/<\/ul>/', $html );
+		// Walk the tags once: count list open/close tags and track list depth so
+		// <li> elements outside any list are detected even when lists are nested.
+		$open_ol     = 0;
+		$close_ol    = 0;
+		$open_ul     = 0;
+		$close_ul    = 0;
+		$list_depth  = 0;
+		$orphaned_li = 0;
+		$processor   = new \WP_HTML_Tag_Processor( $html );
+
+		while ( $processor->next_tag( [ 'tag_closers' => 'visit' ] ) ) {
+			$tag    = $processor->get_tag();
+			$closer = $processor->is_tag_closer();
+
+			if ( 'OL' === $tag || 'UL' === $tag ) {
+				if ( $closer ) {
+					if ( 'OL' === $tag ) {
+						$close_ol++;
+					} else {
+						$close_ul++;
+					}
+					$list_depth = max( 0, $list_depth - 1 );
+				} else {
+					if ( 'OL' === $tag ) {
+						$open_ol++;
+					} else {
+						$open_ul++;
+					}
+					$list_depth++;
+				}
+			} elseif ( 'LI' === $tag && ! $closer && 0 === $list_depth ) {
+				$orphaned_li++;
+			}
+		}
 
 		// Lists should have matching open/close tags
 		if ( $open_ol !== $close_ol || $open_ul !== $close_ul ) {
@@ -150,9 +181,7 @@ class Instructions_Cleaner {
 			return false;
 		}
 
-		// Check for list items outside of lists (common Slate issue)
-		$without_lists = preg_replace( '/<(ol|ul)[^>]*>.*?<\/\1>/s', '', $html );
-		$orphaned_li = preg_match_all( '/<li[^>]*>/', $without_lists );
+		// List items outside of lists are a common Slate issue
 		if ( $orphaned_li > 0 ) {
 			self::log_cleaning_failure( 'orphaned_list_items', $creation_id, "Found {$orphaned_li} orphaned list items outside of lists" );
 			return false;

@@ -35,6 +35,16 @@ class Featured_Review_Block extends Plugin {
 			return '';
 		}
 
+		// The block names a card by ID, so whoever writes the post chooses it.
+		// Show the card's featured review only to a viewer who could see the
+		// card itself and its reviews: published, and in a post they can open.
+		if (
+			! Creations::find_public( $card_id )
+			|| ( ! \Mediavine\Permissions::is_user_authorized() && ! Reviews_API::get_instance()->has_public_associated_post( $card ) )
+		) {
+			return '';
+		}
+
 		// Get featured review
 		$review = Featured_Review::get_featured_for_card( $card_id );
 		if ( ! $review ) {
@@ -472,10 +482,10 @@ class Featured_Review_Block extends Plugin {
 		}
 
 		// Otherwise auto-placement must be active.
-		$placement = \Mediavine\Settings::get_setting( 'mv_create_featured_review_placement', 'manual' );
+		$placement = Featured_Review::placement_for_post( $post_id );
 		$selector  = \Mediavine\Settings::get_setting( 'mv_create_featured_review_selector' );
 		$selector  = is_string( $selector ) ? trim( $selector ) : '';
-		if ( ! in_array( $placement, [ 'top', 'middle', 'above-card' ], true ) && '' === $selector ) {
+		if ( ! in_array( $placement, Featured_Review::PLACEMENTS, true ) && '' === $selector ) {
 			return false;
 		}
 
@@ -484,14 +494,10 @@ class Featured_Review_Block extends Plugin {
 		if ( empty( $content ) || ! preg_match_all( '/\[mv_create[^\]]+key="(\d+)"/', $content, $matches ) ) {
 			return false;
 		}
-		// Auto-placement renders the first card with a featured review.
-		foreach ( array_unique( $matches[1] ) as $key ) {
-			if ( Featured_Review::get_featured_for_card( absint( $key ) ) ) {
-				return self::jump_allowed_for_card( absint( $key ) );
-			}
-		}
+		// Auto-placement renders the post card's featured review only.
+		$card_id = Featured_Review::auto_featured_card( $post_id, $matches[1] );
 
-		return false;
+		return $card_id ? self::jump_allowed_for_card( $card_id ) : false;
 	}
 
 	/**
@@ -522,12 +528,16 @@ class Featured_Review_Block extends Plugin {
 		if ( false !== strpos( $content, 'create-featured-review' ) ) {
 			return $content;
 		}
+		// Same rule as Featured_Review::shows_on_post().
+		if ( Featured_Review::content_has_featured_review_block( get_post_field( 'post_content', get_the_ID() ) ) ) {
+			return $content;
+		}
 
-		$placement = \Mediavine\Settings::get_setting( 'mv_create_featured_review_placement', 'manual' );
+		$placement = Featured_Review::placement_for_post( get_the_ID() );
 		$selector  = \Mediavine\Settings::get_setting( 'mv_create_featured_review_selector' );
 		$selector  = is_string( $selector ) ? trim( $selector ) : '';
 
-		$has_auto     = in_array( $placement, [ 'top', 'middle', 'above-card' ], true );
+		$has_auto     = in_array( $placement, Featured_Review::PLACEMENTS, true );
 		$has_selector = ( '' !== $selector );
 
 		// Nothing configured (no automatic location and no selector): nothing to do.
@@ -574,7 +584,8 @@ class Featured_Review_Block extends Plugin {
 	}
 
 	/**
-	 * Find the first Create card in rendered content that has a featured review.
+	 * The card whose featured review auto-insert places: the post card (its
+	 * canonical card, else the first card), when it has a featured review.
 	 *
 	 * @param string $content Rendered post content.
 	 * @return int The card ID, or 0 if none found.
@@ -586,14 +597,7 @@ class Featured_Review_Block extends Plugin {
 			return 0;
 		}
 
-		foreach ( array_unique( $matches[1] ) as $match ) {
-			$card_id = absint( $match );
-			if ( $card_id && Featured_Review::get_featured_for_card( $card_id ) ) {
-				return $card_id;
-			}
-		}
-
-		return 0;
+		return Featured_Review::auto_featured_card( get_the_ID(), $matches[1] );
 	}
 
 	/**

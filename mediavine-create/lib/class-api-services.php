@@ -46,7 +46,7 @@ class API_Services {
 				$status     = 400;
 				$error_code = $response->get_error_code();
 
-				if ( is_integer( $error_code ) ) {
+				if ( is_int( $error_code ) ) {
 					$status = $error_code;
 				}
 

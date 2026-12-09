@@ -65,6 +65,9 @@ class Creations_Views_Card_Class_Builder {
 			if ( $aggressive_lists ) {
 				$classes[] = 'mv-create-aggressive-lists';
 			}
+			// How step names, tips and linked words in the instructions show.
+			$classes = array_merge( $classes, Creations_Views_Step_Display::card_classes() );
+
 			$use_ugly_nutrition_display = \Mediavine\Settings::get_setting( $settings_group . '_use_realistic_nutrition_display' );
 			if ( $use_ugly_nutrition_display ) {
 				$classes[] = 'mv-create-traditional-nutrition';

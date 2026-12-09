@@ -1082,7 +1082,9 @@ class Creations extends Plugin {
 	 */
 	function after_update( $data ) {
 		// If there is no object id, there's nothing we can do!
-		if ( ! empty($data->object_id) ) {
+		// Only ever touch the card's own shadow post. The stored object_id is not
+		// proof of ownership on its own, so check the post type too.
+		if ( ! empty($data->object_id) && 'mv_create' === get_post_type( (int) $data->object_id ) ) {
 			// Otherwise, delete previous category associations and update with the new category.
 			if ( ! empty($data->category) ) {
 				wp_delete_object_term_relationships($data->object_id, 'category');
@@ -1130,18 +1132,31 @@ class Creations extends Plugin {
 		// First try to find version-specific file
 		$versioned_file = 'bundle.' . Plugin::VERSION . '.css';
 		if ( file_exists( $build_dir . $versioned_file ) ) {
-			return Plugin_Context::assets_url() . 'client/build/' . $versioned_file;
+			return self::with_mtime( Plugin_Context::assets_url() . 'client/build/' . $versioned_file, $build_dir . $versioned_file );
 		}
 
 		// Fall back to scanning for hashed bundle.*.css file
 		$files = glob( $build_dir . 'bundle.*.css' );
 		if ( ! empty( $files ) ) {
 			$file = basename( $files[0] );
-			return Plugin_Context::assets_url() . 'client/build/' . $file;
+			return self::with_mtime( Plugin_Context::assets_url() . 'client/build/' . $file, $files[0] );
 		}
 
 		// Default fallback
 		return Plugin_Context::assets_url() . 'client/build/bundle.' . Plugin::VERSION . '.css';
+	}
+
+	/**
+	 * Add the file's modified time to a stylesheet url. The preview iframe links the stylesheet
+	 * directly, with no version query, so browsers kept serving a stale copy after a rebuild.
+	 *
+	 * @param string $url  File URL.
+	 * @param string $path File path.
+	 * @return string
+	 */
+	private static function with_mtime( $url, $path ) {
+		$mtime = @filemtime( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a missing file just means no query.
+		return $mtime ? add_query_arg( 'ver', (string) $mtime, $url ) : $url;
 	}
 
 	/**
@@ -1191,6 +1206,12 @@ class Creations extends Plugin {
 				div#preview { padding-top: 60px; }
 				div#preview .mv-create-wrapper { margin-top: 0; }
 				div#preview .mv-create-card-style-centered img.mv-create-image { top: -87px; }
+				/* The top padding is headroom for the Circle themes' round image, which hangs above
+				   the card. Every other card starts near the top; the default 40px card margin
+				   would otherwise sit on top of it. flow-root keeps the card's margins inside #preview
+				   so the iframe's measured height includes them. Browsers without :has() keep the headroom. */
+				div#preview:not(:has(.mv-create-card-style-centered.mv-create-has-image, .mv-create-card-style-centered-dark.mv-create-has-image)) { padding-top: 0; display: flow-root; }
+				div#preview:not(:has(.mv-create-card-style-centered.mv-create-has-image, .mv-create-card-style-centered-dark.mv-create-has-image)) > .mv-create-card { margin-top: 20px; }
 				.adthrive-comscore.adthrive-footer-message { display: none; }
 			</style>
 			<?php
@@ -1237,12 +1258,12 @@ class Creations extends Plugin {
 	const CARD_ACCESS_TTL = 43200;
 
 	/**
-	 * The existing posts that show a card (canonical + associated).
+	 * Every post ID recorded as showing a card, whether or not the post still exists.
 	 *
 	 * @param object|array $creation Card row (needs canonical_post_id/associated_posts).
-	 * @return \WP_Post[]
+	 * @return int[]
 	 */
-	private static function card_posts( $creation ) {
+	private static function card_post_ids( $creation ) {
 		$creation = (object) $creation;
 
 		$post_ids = empty( $creation->associated_posts ) ? [] : json_decode( $creation->associated_posts, true );
@@ -1251,9 +1272,19 @@ class Creations extends Plugin {
 			$post_ids[] = $creation->canonical_post_id;
 		}
 
+		return array_values( array_unique( array_filter( array_map( 'intval', $post_ids ) ) ) );
+	}
+
+	/**
+	 * The existing posts that show a card (canonical + associated).
+	 *
+	 * @param object|array $creation Card row (needs canonical_post_id/associated_posts).
+	 * @return \WP_Post[]
+	 */
+	private static function card_posts( $creation ) {
 		$posts = [];
-		foreach ( array_unique( array_map( 'intval', $post_ids ) ) as $post_id ) {
-			$post = $post_id ? get_post( $post_id ) : null;
+		foreach ( self::card_post_ids( $creation ) as $post_id ) {
+			$post = get_post( $post_id );
 			if ( $post ) {
 				$posts[] = $post;
 			}
@@ -1262,42 +1293,137 @@ class Creations extends Plugin {
 	}
 
 	/**
-	 * Whether every post that shows a card has a password, whoever is asking.
+	 * Whether a post is one an anonymous visitor could open: an existing post
+	 * of a public type in a public status. Drafts, pending, private and trashed
+	 * posts are not, whatever their author is allowed to see.
+	 *
+	 * @param \WP_Post $post Post.
+	 * @return bool
+	 */
+	public static function is_post_open_to_visitors( $post ) {
+		if ( function_exists( 'is_post_publicly_viewable' ) ) {
+			return (bool) is_post_publicly_viewable( $post );
+		}
+
+		$status = get_post_status_object( $post->post_status );
+		$type   = get_post_type_object( $post->post_type );
+		return $status && $status->public && $type && $type->public;
+	}
+
+	/**
+	 * Whether every public post that shows a card has a password, whoever is asking.
+	 *
+	 * Posts a visitor can't open at all (draft, private, pending, trashed) are
+	 * ignored: they neither make the card password-only nor lift it out of it.
 	 *
 	 * @param object|array $creation Card row (needs canonical_post_id/associated_posts).
 	 * @return bool
 	 */
 	public static function is_password_only( $creation ) {
-		$posts = self::card_posts( $creation );
-		foreach ( $posts as $post ) {
+		$found = false;
+		foreach ( self::card_posts( $creation ) as $post ) {
+			if ( ! self::is_post_open_to_visitors( $post ) ) {
+				continue;
+			}
 			if ( '' === (string) $post->post_password ) {
 				return false;
 			}
+			$found = true;
 		}
-		return ! empty( $posts );
+		return $found;
 	}
 
 	/**
-	 * Whether a card is only shown inside password-protected posts the current
-	 * visitor hasn't unlocked.
+	 * Whether the card is shown in at least one existing post that the current
+	 * visitor can open right now: publicly viewable and not locked behind a
+	 * post password they haven't entered.
 	 *
-	 * Core hides a protected post's content until the password cookie is set, so
-	 * a card that appears nowhere else must stay hidden from Create's public
-	 * outputs too. A card that is also in an unprotected post is already public
-	 * and isn't hidden. Authorized Create editors always see it.
+	 * One shared answer for cards, reviews and review responses.
 	 *
-	 * @param object|array $creation Card row (needs canonical_post_id/associated_posts).
+	 * @param object|array $creation Card row (needs id/canonical_post_id/associated_posts).
 	 * @return bool
 	 */
-	public static function is_hidden_by_post_password( $creation ) {
-		$posts = self::card_posts( $creation );
-		foreach ( $posts as $post ) {
-			if ( ! post_password_required( $post ) ) {
-				return false;
+	public static function has_post_viewable_by_visitor( $creation ) {
+		foreach ( self::card_posts( $creation ) as $post ) {
+			if ( self::is_post_open_to_visitors( $post ) && ! post_password_required( $post ) ) {
+				return true;
 			}
 		}
 
-		return ! empty( $posts ) && ! \Mediavine\Permissions::is_user_authorized();
+		return self::link_public_posts_showing_card( $creation );
+	}
+
+	/**
+	 * Find public posts whose content shows a card and record them against it.
+	 *
+	 * A card's posts are recorded when a post is saved, so a card can be on a
+	 * public page with no record of it (the post predates the tracking, or the
+	 * record was lost in a migration). Without this such a card would read as
+	 * unplaced, and its print view and Interactive Mode would stop working
+	 * until the post was next saved or rendered uncached. Looked up at most once
+	 * an hour per card, since it scans post content.
+	 *
+	 * @param object|array $creation Card row (needs id and published).
+	 * @return bool Whether a public post showing the card was found.
+	 */
+	private static function link_public_posts_showing_card( $creation ) {
+		global $wpdb;
+
+		$creation = (object) $creation;
+		$id       = empty( $creation->id ) ? 0 : (int) $creation->id;
+		if ( ! $id || empty( $creation->published ) ) {
+			return false;
+		}
+
+		$checked = 'mv_create_card_posts_checked_' . $id;
+		if ( get_transient( $checked ) ) {
+			return false;
+		}
+		set_transient( $checked, 1, HOUR_IN_SECONDS );
+
+		$key   = 'key="' . $id . '"';
+		$posts = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT ID, post_content FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_password = '' AND post_content LIKE %s LIMIT 20",
+				'%' . $wpdb->esc_like( '[mv_create' ) . '%' . $wpdb->esc_like( $key ) . '%'
+			)
+		);
+
+		$found = false;
+		foreach ( (array) $posts as $row ) {
+			$post = get_post( (int) $row->ID );
+			if ( ! $post || ! self::is_post_open_to_visitors( $post ) ) {
+				continue;
+			}
+			if ( ! preg_match( '/\[mv_create[^\]]+' . preg_quote( $key, '/' ) . '/', $row->post_content ) ) {
+				continue;
+			}
+			self::associate_post_with_creation( $id, $post->ID );
+			$found = true;
+		}
+
+		return $found;
+	}
+
+	/**
+	 * Whether a card is hidden from the current visitor by the posts it lives in.
+	 *
+	 * A card is public only while a visitor can open a post that shows it. It
+	 * is hidden when every post it is in is a draft, private, pending, trashed
+	 * or password-locked post they haven't unlocked, and also when it is in no
+	 * post at all: a card nobody has placed anywhere has no public page, so
+	 * there is nothing for a visitor to have reached it from. Authorized Create
+	 * editors always see the card.
+	 *
+	 * @param object|array $creation Card row (needs id/canonical_post_id/associated_posts).
+	 * @return bool
+	 */
+	public static function is_hidden_by_post_password( $creation ) {
+		if ( self::has_post_viewable_by_visitor( $creation ) ) {
+			return false;
+		}
+
+		return ! \Mediavine\Permissions::is_user_authorized();
 	}
 
 	/**
@@ -1410,19 +1536,31 @@ class Creations extends Plugin {
 	 */
 	public static function find_public( $id, $access_token = '' ) {
 		$creation = self::$models_v2->mv_creations->find_one( (int) $id );
-		if ( empty( $creation ) ) {
+		if ( empty( $creation ) || is_wp_error( $creation ) ) {
 			return null;
 		}
 
+		return self::is_publicly_visible( $creation, $access_token ) ? $creation : null;
+	}
+
+	/**
+	 * The find_public() visibility rule for a card row already loaded.
+	 *
+	 * @param object $creation     Card row.
+	 * @param string $access_token Optional token from card_access_token().
+	 * @return bool
+	 */
+	public static function is_publicly_visible( $creation, $access_token = '' ) {
 		if ( empty( $creation->published ) && ! \Mediavine\Permissions::is_user_authorized() ) {
-			return null;
+			return false;
 		}
 
-		if ( self::is_hidden_by_post_password( $creation ) && ! self::is_valid_card_access_token( $access_token, $creation->id ) ) {
-			return null;
+		if ( ! self::is_hidden_by_post_password( $creation ) ) {
+			return true;
 		}
 
-		return $creation;
+		// The token only ever lifts password locks, never draft/private hiding.
+		return self::is_password_only( $creation ) && self::is_valid_card_access_token( $access_token, $creation->id );
 	}
 
 	/**
@@ -1441,10 +1579,17 @@ class Creations extends Plugin {
 
 		$update = [ 'id' => $creation->id ];
 
+		// Naming a card in a post doesn't make that post the card's home. A
+		// signed-in user without Create access (a Contributor or Author) can
+		// name any card id in their own post, so they may add the post to the
+		// card's list but never claim the canonical/original post. Cron, CLI
+		// and imports (nobody signed in) keep their behaviour.
+		$can_claim = ! is_user_logged_in() || \Mediavine\Permissions::is_user_authorized();
+
 		// Update post ids IF they don't exist
 		$republish                   = false;
 		$preserve_original_object_id = false;
-		if ( ! $creation->original_post_id || 0 === $creation->original_post_id ) {
+		if ( $can_claim && ( ! $creation->original_post_id || 0 === $creation->original_post_id ) ) {
 			$update['original_post_id']  = $post_id;
 			$update['canonical_post_id'] = $post_id;
 
@@ -1453,7 +1598,7 @@ class Creations extends Plugin {
 		}
 
 		// There may be cases where the canonical was removed, but not the original
-		if ( ! $creation->canonical_post_id || 0 === $creation->canonical_post_id ) {
+		if ( $can_claim && ( ! $creation->canonical_post_id || 0 === $creation->canonical_post_id ) ) {
 			$update['canonical_post_id'] = $post_id;
 
 			$republish = true;
@@ -1992,7 +2137,8 @@ class Creations extends Plugin {
 						// CRE-206: Only published cards expose JSON-LD, and only
 						// the schema stored at publish time. Never regenerate for
 						// unpublished/never-published drafts.
-						if ( ! is_object( $creation ) || empty( $creation->published ) || empty( $creation->json_ld ) ) {
+						$safe_json_ld = is_object( $creation ) ? JSON_LD_Runtime::safe_json_for_script( $creation->json_ld ?? '' ) : null;
+						if ( ! is_object( $creation ) || empty( $creation->published ) || null === $safe_json_ld ) {
 							status_header( 404 );
 							exit;
 						}
@@ -2000,7 +2146,7 @@ class Creations extends Plugin {
 						header( 'Content-Type: text/html; charset=' . get_option( 'blog_charset' ) );
 
 						$allowed_html = [ 'script' => [ 'type' => [] ] ];
-						print wp_kses( '<script type="application/ld+json">' . $creation->json_ld . '</script>', $allowed_html );
+						print wp_kses( '<script type="application/ld+json">' . $safe_json_ld . '</script>', $allowed_html );
 
 						exit;
 					},

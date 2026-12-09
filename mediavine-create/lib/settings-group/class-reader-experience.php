@@ -450,7 +450,7 @@ class Reader_Experience implements Settings_Group {
 					'type'          => 'select',
 					'subgroup'      => 'reviews',
 					'label'         => __( 'How Readers Leave Feedback', 'mediavine-create' ),
-					'instructions'  => __( 'Ratings only saves every rating on click, with no review form. Ratings + reviews opens a review form after a reader rates.', 'mediavine-create' ),
+					'instructions'  => __( 'Ratings only saves every rating on click, with no review form. Ratings + reviews opens a review form after a reader rates. WordPress comments collects ratings through your post comments (Pro Guides and Pro).', 'mediavine-create' ),
 					'default_label' => __( 'Ratings + reviews', 'mediavine-create' ),
 					'options'       => [
 						[
@@ -460,6 +460,11 @@ class Reader_Experience implements Settings_Group {
 						[
 							'value' => Rating_Policy::MODE_REVIEWS,
 							'label' => __( 'Ratings + reviews', 'mediavine-create' ),
+						],
+						[
+							'value' => Rating_Policy::MODE_COMMENTS,
+							'label' => __( 'WordPress comments', 'mediavine-create' ),
+							'gated' => GateKeeper::FEATURE_REVIEW_COMMENTS,
 						],
 					],
 					'dependent_on'  => Plugin::$settings_group . '_allow_reviews',

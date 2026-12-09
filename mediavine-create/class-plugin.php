@@ -9,9 +9,9 @@ use Mediavine\Create\Importers\Importers;
  * Plugin bootstrap class
  */
 class Plugin {
-	const VERSION = '3.1.5';
+	const VERSION = '3.2.1';
 
-	const DB_VERSION = '2.6.0';
+	const DB_VERSION = '2.7.1';
 
 	const TEXT_DOMAIN = 'mediavine-create';
 
@@ -80,6 +80,9 @@ class Plugin {
 		// Initialize the Create 3.0 plan-choice gate (blocks the free-band admin
 		// UI until an explicit choice is made) + "what's new" landing page.
 		\Mediavine\Create\Plan_Choice::get_instance();
+
+		// One-time "What's new" modal + admin notice after a feature release.
+		\Mediavine\Create\Whats_New::get_instance();
 
 		// Initialize Broadcast Notice only when connected (connecting = consent to Studio contact).
 		if ( \Mediavine\Create\Create_Studio_Client::is_site_connected() ) {
@@ -188,14 +191,19 @@ class Plugin {
 		add_action( self::PLUGIN_DOMAIN . '_plugin_updated', [ Upgrader::class, 'update_services_api' ], 95 );
 		add_action( self::PLUGIN_DOMAIN . '_plugin_updated', [ Upgrader::class, 'purge_used_css_caches_for_widget_safelist' ], 100 );
 		add_action( self::PLUGIN_DOMAIN . '_plugin_updated', [ Image_Metadata_Backfill::class, 'schedule' ], 105 );
+		add_action( self::PLUGIN_DOMAIN . '_plugin_updated', [ Supplies_Uid_Backfill::class, 'schedule' ], 107 );
 
 		// Fixes
 		add_action( Image_Metadata_Backfill::HOOK, [ Image_Metadata_Backfill::class, 'run' ] );
+		add_action( Supplies_Uid_Backfill::HOOK, [ Supplies_Uid_Backfill::class, 'run' ] );
 
 		// Shortcodes
 		add_shortcode( 'mv_img', [ Shortcodes::class, 'mv_img_shortcode' ] );
 		add_shortcode( 'mvc_ad', [ Shortcodes::class, 'mvc_ad_shortcode' ] );
 		add_shortcode( 'mv_schema_meta', [ Shortcodes::class, 'mv_schema_meta_shortcode' ] );
+		add_shortcode( 'cre_tip', [ Shortcodes::class, 'cre_tip_shortcode' ] );
+		add_shortcode( 'cre_product', [ Shortcodes::class, 'cre_product_shortcode' ] );
+		add_shortcode( 'cre_supply', [ Shortcodes::class, 'cre_supply_shortcode' ] );
 
 		// For pubs that were beta-testing Indexes — hides shortcode output
 		add_shortcode( 'mv_index', '__return_false' );
@@ -233,6 +241,12 @@ class Plugin {
 		$Reviews = new Reviews();
 		$Reviews->init();
 
+		$Comment_Ratings = new Comment_Ratings();
+		$Comment_Ratings->init();
+
+		$Comments_Setup = new Comments_Setup();
+		$Comments_Setup->init();
+
 		$Featured_Review = new Featured_Review();
 		$Featured_Review->init();
 
@@ -264,6 +278,9 @@ class Plugin {
 
 		// Initialize GateKeeper for subscription-based feature gating
 		GateKeeper::init();
+
+		// Site Health test + panel for the Create Studio connection.
+		Studio_Health::init();
 
 		// Initialize webhook handler for Create Studio → plugin communication.
 		Webhook_Handler::init();

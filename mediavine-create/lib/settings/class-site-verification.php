@@ -780,17 +780,8 @@ class Site_Verification {
 
 		// Call Create Studio API to disconnect (token contains site_id)
 		if ( ! empty( $token ) ) {
-			$api_url  = Plugin::$services_api_url . '/sites/disconnect';
-			$response = wp_remote_post(
-				$api_url,
-				[
-					'headers' => [
-						'Authorization' => 'Bearer ' . $token,
-						'Content-Type'  => 'application/json',
-					],
-					'timeout' => 15,
-				]
-			);
+			// Critical: a user-initiated disconnect is never short-circuited.
+			$response = Create_Studio_Client::request( 'POST', '/sites/disconnect', [], $token, [ 'timeout' => 15 ] );
 
 			// Log any errors but don't block the disconnect
 			if ( is_wp_error( $response ) ) {

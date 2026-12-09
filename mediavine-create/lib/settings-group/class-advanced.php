@@ -193,6 +193,33 @@ class Advanced implements Settings_Group {
 				],
 			],
 			[
+				'slug'  => Plugin::$settings_group . '_new_editor',
+				'value' => false,
+				'group' => Plugin::$settings_group . '_advanced',
+				'order' => 87,
+				'data'  => [
+					'type'          => 'checkbox',
+					'subgroup'      => 'editor_behavior',
+					'label'         => __( 'New Editor (Beta)', 'mediavine-create' ),
+					'instructions'  => __( 'Use the new editor for instructions, ingredients, notes, recipe and guide descriptions, and custom fields in Create. You can switch back at any time.', 'mediavine-create' ),
+					'default_label' => __( 'Disabled', 'mediavine-create' ),
+					'gated'         => GateKeeper::FEATURE_NEW_EDITOR,
+				],
+			],
+			[
+				'slug'  => Plugin::$settings_group . '_continuous_editor',
+				'value' => false,
+				'group' => Plugin::$settings_group . '_advanced',
+				'order' => 91,
+				'data'  => [
+					'type'          => 'checkbox',
+					'subgroup'      => 'editor_behavior',
+					'label'         => __( 'Continuous Editor Layout (Beta)', 'mediavine-create' ),
+					'instructions'  => __( 'Show the recipe and How-To editor as one continuous page instead of collapsible sections. Section headings stay, and the page remembers where you were when you reload. You can switch back at any time.', 'mediavine-create' ),
+					'default_label' => __( 'Disabled', 'mediavine-create' ),
+				],
+			],
+			[
 				'slug'  => Plugin::$settings_group . '_affiliate_message',
 				'value' => 'As an Amazon Associate and member of other affiliate programs, I earn from qualifying purchases.',
 				'group' => Plugin::$settings_group . '_advanced',

@@ -10,6 +10,9 @@ if ( ! empty( $args['creation']['instructions'] ) ) {
 	// Only minimal cleanup needed for legacy content compatibility
 	$sanitized = str_replace( '<p><br></p>', '', $instructions );
 
+	// Section/subsection headings get their tag by rank, below the "Instructions" title.
+	$sanitized = \Mediavine\Create\Creations_Views::rank_headings( $sanitized, $args['creation'] );
+
 	// Add data-step-index attributes to list items for checklist feature
 	// This matches the schema IDs already present (id="mv_create_{id}_{index}")
 	$step_index = 0;
@@ -37,7 +40,22 @@ if ( ! empty( $args['creation']['instructions'] ) ) {
 	?>
 	<div class="mv-create-instructions mv-create-instructions-slot-v2">
 		<h2 class="mv-create-instructions-title mv-create-title-secondary"><?php esc_html_e( 'Instructions', 'mediavine-create' ); ?></h2>
-		<?php echo \Mediavine\Create\Creations_Views::render_author_html( \Mediavine\Create\Shortcodes::unfurl_media_urls( $sanitized ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- sanitized by render_author_html(). ?>
+		<?php
+		// Linked supplies ([cre_supply]) resolve against this card's supplies while its instructions render.
+		\Mediavine\Create\Creations_Views_Step_Display::begin( $args['creation'] );
+		try {
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- sanitized by render_author_html().
+			echo \Mediavine\Create\Creations_Views::render_author_html(
+				\Mediavine\Create\Shortcodes::unfurl_media_urls(
+					'uses' === \Mediavine\Create\Creations_Views_Step_Display::get_option( 'step_supplies' )
+						? \Mediavine\Create\Creations_Views_Step_Display::add_ingredient_lines( $sanitized )
+						: $sanitized
+				)
+			);
+		} finally {
+			\Mediavine\Create\Creations_Views_Step_Display::end();
+		}
+		?>
 	</div>
 <?php
 }

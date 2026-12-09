@@ -1117,6 +1117,9 @@ class Images {
 		add_action( 'edit_attachment', [ $this, 'updated_image' ] );
 		add_action( 'rest_api_init', [ $this, 'images_routes' ] );
 		add_filter( 'intermediate_image_sizes_advanced', [ $this, 'disable_intermediate_image_sizes' ], 555 );
+		// Client-side media processing (WP 7.1+ editor, 7.2+ media library/modal) skips the filter
+		// above: the browser generates whatever the REST response's `missing_image_sizes` lists.
+		add_filter( 'wp_get_missing_image_subsizes', [ $this, 'disable_intermediate_image_sizes' ], 555 );
 	}
 
 	/**

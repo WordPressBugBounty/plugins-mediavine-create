@@ -119,17 +119,20 @@ class Scraper_Service {
 			return $this->scrape_local( $url );
 		}
 
-		$scrape_url = $this->services_api_url . '/scraper/scrape';
-		$response   = wp_remote_post(
-			$scrape_url,
+		// Non-critical: scrape_local() is the fallback, so an open breaker just
+		// means going straight to it. Scrapes routinely exceed VIP's 3s default.
+		$response = Create_Studio_Client::request(
+			'POST',
+			'/scraper/scrape',
+			[ 'url' => $url ],
+			$api_token_setting->value,
 			[
-				'headers' => [
-					'Content-Type'  => 'application/json; charset=utf-8',
-					'Authorization' => 'bearer ' . $api_token_setting->value,
-				],
-				'body'    => wp_json_encode( [ 'url' => $url ] ),
-				// Scrapes routinely exceed VIP's 3s default; match Bulk_Scrape_API.
-				'timeout' => 15, // phpcs:ignore WordPressVIPMinimum.Performance.RemoteRequestTimeout.timeout_timeout -- scrape latency
+				'base_url'      => $this->services_api_url,
+				'timeout'       => 15,
+				'critical'      => false,
+				'record_health' => false,
+				// Studio relays the target site's 5xx/timeouts; those say nothing about Studio.
+				'trip_breaker'  => false,
 			]
 		);
 
@@ -137,10 +140,10 @@ class Scraper_Service {
 			return $this->scrape_local( $url );
 		}
 
-		$status_code = wp_remote_retrieve_response_code( $response );
+		$status_code = $response['status_code'];
 
 		if ( 429 === (int) $status_code ) {
-			$headers     = wp_remote_retrieve_headers( $response );
+			$headers     = $response['headers'];
 			$retry_after = isset( $headers['retry-after'] ) ? (int) $headers['retry-after'] : 30;
 
 			return [
@@ -153,8 +156,7 @@ class Scraper_Service {
 			return $this->scrape_local( $url );
 		}
 
-		$body = wp_remote_retrieve_body( $response );
-		$data = json_decode( $body, true );
+		$data = $response['data'];
 
 		if ( empty( $data ) || ! isset( $data['data'] ) ) {
 			return $this->scrape_local( $url );

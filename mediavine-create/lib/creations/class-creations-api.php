@@ -99,8 +99,71 @@ class Creations_API extends Creations {
 		return $data;
 	}
 
+	/**
+	 * Columns the server owns. The editor never gets to write these: schema and the published
+	 * snapshot are built on publish, object_id points at the card's shadow post, and the post
+	 * links are derived from the posts the card is embedded in. rating and rating_count are
+	 * recalculated from reviews (Reviews_Models::update_creation_rating); importers and that
+	 * recalculation write them through the model, never through this route.
+	 */
+	const SERVER_OWNED_FIELDS = [
+		'json_ld',
+		'published',
+		'object_id',
+		'original_object_id',
+		'original_post_id',
+		'associated_posts',
+		'rating',
+		'rating_count',
+	];
+
+	/**
+	 * Drops server-owned columns from an editor write and checks the canonical post.
+	 *
+	 * canonical_post_id is the one the editor legitimately picks, so it is kept only when it is
+	 * unchanged, cleared, or a post the user can edit.
+	 *
+	 * @param array    $data      Request params.
+	 * @param int|null $stored_id Stored canonical_post_id of the card being updated, if any.
+	 * @return array
+	 */
+	private static function restrict_editor_fields( array $data, $stored_id = null ) {
+		foreach ( self::SERVER_OWNED_FIELDS as $field ) {
+			unset( $data[ $field ] );
+		}
+
+		if ( array_key_exists( 'canonical_post_id', $data ) ) {
+			$wanted = (int) $data['canonical_post_id'];
+			if ( $wanted && $wanted !== (int) $stored_id && ( ! get_post( $wanted ) || ! current_user_can( 'edit_post', $wanted ) ) ) {
+				unset( $data['canonical_post_id'] );
+			}
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Whether a post's title may be shown to the current reader.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	private static function can_expose_post_title( $post_id ) {
+		$post = get_post( (int) $post_id );
+		if ( ! $post ) {
+			return false;
+		}
+		$status = get_post_status_object( $post->post_status );
+		$type   = get_post_type_object( $post->post_type );
+		if ( $status && $status->public && $type && $type->public ) {
+			return true;
+		}
+
+		return \Mediavine\Permissions::is_user_authorized() && current_user_can( 'read_post', $post->ID );
+	}
+
 	public function create( \WP_REST_Request $request, \WP_REST_Response $response ) {
-		$params = $request->get_params();
+		$params = $this->restrict_editor_fields( $request->get_params() );
 		$params = $this->sideload_external_thumbnails( $params );
 		do_action( 'mv_pre_create_card', $params );
 		if ( ! empty( $params['type'] ) ) {
@@ -124,6 +187,35 @@ class Creations_API extends Creations {
 	}
 
 	/**
+	 * The unit conversion cache in a card's metadata is written by the server only. A card update sends back
+	 * the metadata the editor loaded, which can hold a copy that a supplies save has since invalidated, so
+	 * the incoming copy is replaced by whatever is stored now (or dropped when nothing is).
+	 *
+	 * @param array $data Card update params.
+	 * @return array
+	 */
+	private function keep_server_unit_conversions( $data ) {
+		if ( ! isset( $data['metadata'] ) || ! is_string( $data['metadata'] ) || '' === $data['metadata'] ) {
+			return $data;
+		}
+		$incoming = json_decode( $data['metadata'], true );
+		if ( ! is_array( $incoming ) ) {
+			return $data;
+		}
+		$key = \Mediavine\Create\Unit_Conversion::METADATA_KEY;
+		unset( $incoming[ $key ] );
+
+		$stored = ! empty( $data['id'] ) ? self::$models_v2->mv_creations->find_one_by_id( intval( $data['id'] ) ) : null;
+		$saved  = ( $stored && ! empty( $stored->metadata ) ) ? json_decode( $stored->metadata, true ) : null;
+		if ( is_array( $saved ) && isset( $saved[ $key ] ) ) {
+			$incoming[ $key ] = $saved[ $key ];
+		}
+
+		$data['metadata'] = wp_json_encode( $incoming );
+		return $data;
+	}
+
+	/**
 	 * Update a single creation
 	 *
 	 * @param Request  $request    Request that was sent
@@ -131,13 +223,17 @@ class Creations_API extends Creations {
 	 * @return Response $response
 	 */
 	public function update( Request $request, Response $response ) {
-		$data = $request->get_params();
+		$data   = $request->get_params();
+		$stored = ! empty( $data['id'] ) ? self::$models_v2->mv_creations->find_one_by_id( intval( $data['id'] ) ) : null;
+		$data   = self::restrict_editor_fields( $data, $stored ? $stored->canonical_post_id : null );
 
 		$remove_original_object_id = apply_filters( 'mv_create_dbi_update_remove_original_object_id', true );
 		if ( $remove_original_object_id ) {
 			unset( $data['original_object_id'] );
 		}
 		unset( $data['published'] );
+
+		$data = $this->keep_server_unit_conversions( $data );
 
 		// if custom_fields is not set, just set it to an empty array
 		$data['custom_fields'] = $data['custom_fields'] ?? '[]';
@@ -158,9 +254,7 @@ class Creations_API extends Creations {
 		if ( ! empty( $data['type'] ) && 'list' === $data['type'] && Theme_Checker::is_trellis() && function_exists( 'mv_trellis_purge_page_critical_css' ) ) {
 			$card = self::$models_v2->mv_creations->find_one( $data['id'] );
 			if ( $card->layout !== $data['layout'] ) {
-				$associated_posts = array_map('intval', json_decode($data['associated_posts'] ?: '[]'))
-					? array_map( 'intval', json_decode($data['associated_posts'] ?: '[]') )
-					: [];
+				$associated_posts = array_map( 'intval', (array) json_decode( $card->associated_posts ?: '[]' ) );
 				$associated_posts = ! empty( $associated_posts ) ? \get_posts( [ 'include' => $associated_posts ] ) : [];
 				foreach ( $associated_posts as $post ) {
 					/**
@@ -251,6 +345,21 @@ class Creations_API extends Creations {
 		];
 
 		$params = $request->get_params();
+
+		// Filter params end up as column filters, so each must be a plain scalar.
+		// Array-shaped values (e.g. `search[x][]=y`) are never valid here.
+		foreach ( array_merge( $allowed_params, [ 'search', 'exclude_type', 'linked_posts', 'post_id', 'created_after', 'created_before' ] ) as $scalar_param ) {
+			if ( isset( $params[ $scalar_param ] ) && ! is_scalar( $params[ $scalar_param ] ) ) {
+				return new \WP_Error(
+					'rest_invalid_param',
+					__( 'Invalid filter value.', 'mediavine-create' ),
+					[
+						'status' => 400,
+						'params' => [ $scalar_param ],
+					]
+				);
+			}
+		}
 
 		$query_args = [];
 		if ( isset( $response->query_args ) ) {
@@ -520,6 +629,7 @@ class Creations_API extends Creations {
 		$posts = json_decode( $creation->associated_posts ?? '[]' );
 		if ( $posts && count( $posts ) ) {
 			$posts           = array_values( array_unique( $posts ) );
+			$posts           = array_values( array_filter( $posts, [ self::class, 'can_expose_post_title' ] ) );
 			$creation->posts = array_map(
 				function( $id ) {
 				return [
@@ -648,6 +758,7 @@ class Creations_API extends Creations {
 		// empty arrays into empty strings, which breaks the UI.
 		$creation->id = intval( $creation->id );
 		$creation     = self::strip_scripts_for_public_reader( $creation );
+		$creation     = self::unwrap_step_shortcodes_for_public_reader( $creation );
 		$response     = API_Services::set_response_data( $creation, $response );
 		$response->set_status( 200 );
 		return $response;
@@ -672,6 +783,48 @@ class Creations_API extends Creations {
 		return Creations_Views::strip_author_scripts_deep( $payload );
 	}
 
+	/**
+	 * Replace the step shortcodes ([cre_tip], [cre_product], [cre_supply]) with
+	 * their enclosed words unless the reader is a Create editor.
+	 *
+	 * Create Studio's Interactive Mode reads the public card routes and only
+	 * understands [mv_img] in instructions, so it would show these literally.
+	 * Editors keep the stored value so the admin editor round-trips it.
+	 *
+	 * @param mixed $payload Card object (or decoded published JSON).
+	 * @return mixed
+	 */
+	private static function unwrap_step_shortcodes_for_public_reader( $payload ) {
+		if ( \Mediavine\Permissions::is_user_authorized() ) {
+			return $payload;
+		}
+		return self::unwrap_step_shortcodes_deep( $payload );
+	}
+
+	/**
+	 * Walk strings, arrays and objects and unwrap the step shortcodes in each string.
+	 *
+	 * @param mixed $value Any decoded value.
+	 * @return mixed
+	 */
+	public static function unwrap_step_shortcodes_deep( $value ) {
+		if ( is_string( $value ) ) {
+			return Shortcodes::unwrap_step_shortcodes( $value );
+		}
+		if ( is_array( $value ) ) {
+			foreach ( $value as $key => $item ) {
+				$value[ $key ] = self::unwrap_step_shortcodes_deep( $item );
+			}
+			return $value;
+		}
+		if ( is_object( $value ) ) {
+			foreach ( get_object_vars( $value ) as $key => $item ) {
+				$value->{$key} = self::unwrap_step_shortcodes_deep( $item );
+			}
+		}
+		return $value;
+	}
+
 	public function find_published( \WP_REST_Request $request, \WP_REST_Response $response ) {
 		$params   = $request->get_params();
 		$creation = self::find_public( $params['id'] );
@@ -685,6 +838,7 @@ class Creations_API extends Creations {
 		}
 
 		$published = self::strip_scripts_for_public_reader( json_decode( $creation->published ) );
+		$published = self::unwrap_step_shortcodes_for_public_reader( $published );
 
 		$response->set_data( $published );
 		$response->set_status( 200 );
@@ -835,6 +989,9 @@ class Creations_API extends Creations {
 				$new = $dbi->{$table}->create( (array) $item );
 			}
 		}
+		// Cached unit conversions are keyed by supply row id, and the copy's rows
+		// have new ids. Drop the copied cache so it is rebuilt for the new rows.
+		Unit_Conversion::get_instance()->invalidate_cache( (object) [ 'id' => $new_creation_id ] );
 	}
 
 	/**

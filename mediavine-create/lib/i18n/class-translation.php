@@ -33,6 +33,9 @@ class Translation extends Plugin {
 			'EMAIL'                        => __( 'Email', 'mediavine-create' ),
 			'REVIEW_TITLE'                 => __( 'Review Title', 'mediavine-create' ),
 			'REVIEW_CONTENT'               => __( 'Review', 'mediavine-create' ),
+			// WordPress core's own comment-form notice (core text domain, so it is
+			// already translated everywhere) — used when the modal posts a comment.
+			'COMMENT_PRIVACY'              => __( 'Your email address will not be published.' ), // phpcs:ignore WordPress.WP.I18n.MissingArgDomain
 			'CONSENT'                      => __( 'To submit this review, I consent to the collection of this data.', 'mediavine-create' ),
 			'SUBMIT_REVIEW'                => __( 'Submit Review', 'mediavine-create' ),
 			'SUBMITTING'                   => __( 'Submitting', 'mediavine-create' ),
@@ -40,6 +43,11 @@ class Translation extends Plugin {
 			'THANKS_RATING'                => __( 'Thanks for the rating!', 'mediavine-create' ),
 			'DID_YOU_MAKE_THIS'            => __( 'Did you make this? Tell us about it!', 'mediavine-create' ),
 			'LEAVE_REVIEW'                 => __( 'Leave a review', 'mediavine-create' ),
+			'COMMENT_LABEL'                 => __( 'Comment', 'mediavine-create' ),
+			'COMMENT_PLACEHOLDER'           => __( 'Share your thoughts or tips', 'mediavine-create' ),
+			'SUBMIT_COMMENT'                => __( 'Post Comment', 'mediavine-create' ),
+			'THANKS_COMMENT_APPROVED'       => __( 'Thanks! Your comment has been posted.', 'mediavine-create' ),
+			'THANKS_COMMENT_PENDING'        => __( 'Thanks! Your comment is awaiting moderation.', 'mediavine-create' ),
 			'THANKS_REVIEW'                => __( 'Thanks for the review!', 'mediavine-create' ),
 			'PRINT'                        => __( 'Print', 'mediavine-create' ),
 			'YIELD'                        => __( 'Yield', 'mediavine-create' ),
@@ -80,6 +88,30 @@ class Translation extends Plugin {
 			'RESPONSE_REQUIRED'            => __( 'Response is required', 'mediavine-create' ),
 			'ADMIN'                        => __( 'Admin', 'mediavine-create' ),
 			'URLS_NOT_ALLOWED'             => __( 'URLs are not allowed in reviews', 'mediavine-create' ),
+			'LOGIN_TO_COMMENT'             => __( 'Log in to leave a rating and comment.', 'mediavine-create' ),
+			'LOG_IN'                       => __( 'Log in', 'mediavine-create' ),
+			'FEATURE_REVIEW'               => __( 'Feature', 'mediavine-create' ),
+			'FEATURING_REVIEW'             => __( 'Featuring…', 'mediavine-create' ),
+			'REVIEW_FEATURED'              => __( 'Featured', 'mediavine-create' ),
+			'UNFEATURE_REVIEW'             => __( 'Unfeature', 'mediavine-create' ),
+			/* translators: 1: "top of the post" link, 2: "middle of the post" link, 3: "right above the card" link, 4: "edit the post" link */
+			'FEATURE_PANEL'                => __( 'Show it automatically at the %1$s, %2$s, or %3$s. Or %4$s to insert the Featured Review block.', 'mediavine-create' ),
+			/* translators: %1$s: "edit the post" link */
+			'FEATURE_PANEL_NO_SETTINGS'    => __( 'Ask an editor of this post to choose where it shows, or %1$s to insert the Featured Review block.', 'mediavine-create' ),
+			'FEATURE_PANEL_ASK_EDITOR'     => __( 'Ask an editor of this post to choose where it shows.', 'mediavine-create' ),
+			'FEATURE_PANEL_TOP'            => __( 'top of the post', 'mediavine-create' ),
+			'FEATURE_PANEL_MIDDLE'         => __( 'middle of the post', 'mediavine-create' ),
+			'FEATURE_PANEL_ABOVE_CARD'     => __( 'right above the card', 'mediavine-create' ),
+			'FEATURE_PANEL_EDIT_POST'      => __( 'edit the post', 'mediavine-create' ),
+			/* translators: %1$s: "Reload to see it" link, %2$s: "Undo" link */
+			/* translators: %1$s: "edit the post" link */
+			'FEATURE_PANEL_STILL_NO_SPOT'  => __( 'Saved, but another featured review shows on this post first. %1$s to place this one with the Featured Review block.', 'mediavine-create' ),
+			'FEATURE_PANEL_EDIT_POST_CAP'  => __( 'Edit the post', 'mediavine-create' ),
+			'FEATURE_PANEL_SAVED'          => __( 'Saved for this post. %1$s · %2$s', 'mediavine-create' ),
+			'FEATURE_PANEL_UNDO'           => __( 'Undo', 'mediavine-create' ),
+			'RELOAD_TO_SEE_IT'             => __( 'Reload to see it', 'mediavine-create' ),
+			'FEATURE_FAILED'               => __( 'Could not feature this review.', 'mediavine-create' ),
+			'SESSION_EXPIRED'              => __( 'Your session expired. Please reload the page and try again.', 'mediavine-create' ),
 			'HANDS_FREE_MODE:'             => __( 'Hands Free Mode:', 'mediavine-create' ),
 			'PREVENT_SCREEN_FROM_SLEEPING' => __( 'Prevent screen from sleeping', 'mediavine-create' ),
 			'ON'                           => __( 'On', 'mediavine-create' ),

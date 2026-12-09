@@ -44,6 +44,16 @@ class GateKeeper {
 	const TIER_FREE_PLUS = 'free-plus';
 
 	/**
+	 * Subscription tier constant for the entry-level paid tier.
+	 *
+	 * Display name "Basic" ($5/mo). Unlocks exactly the Free+ feature set, but
+	 * is a real Stripe subscription: no Studio ads, Interactive Mode is NOT
+	 * forced on (see enter_basic_interactive_mode_reset()), and it renders
+	 * in-DOM on the publisher's own pages.
+	 */
+	const TIER_BASIC = 'basic';
+
+	/**
 	 * Subscription tier constant for the guide-focused paid tier.
 	 *
 	 * Display name "Pro Guides".
@@ -73,6 +83,7 @@ class GateKeeper {
 	private static $all_tiers = [
 		self::TIER_FREE,
 		self::TIER_FREE_PLUS,
+		self::TIER_BASIC,
 		self::TIER_PRO_GUIDES,
 		self::TIER_PRO_LISTS,
 		self::TIER_PRO,
@@ -85,6 +96,7 @@ class GateKeeper {
 	 */
 	const EVERYONE_BUT_FREE = [
 		self::TIER_FREE_PLUS,
+		self::TIER_BASIC,
 		self::TIER_PRO_GUIDES,
 		self::TIER_PRO_LISTS,
 		self::TIER_PRO,
@@ -97,6 +109,7 @@ class GateKeeper {
 	 */
 	const RECIPE_TIERS = [
 		self::TIER_FREE_PLUS,
+		self::TIER_BASIC,
 		self::TIER_PRO_GUIDES,
 		self::TIER_PRO,
 	];
@@ -124,9 +137,25 @@ class GateKeeper {
 	/**
 	 * Tier set: every PAID tier (excludes free and the ad-supported free-plus).
 	 *
+	 * Billing meaning: the site holds a Stripe subscription. Do NOT use it to
+	 * gate a premium feature — that is PRO_TIERS.
+	 *
 	 * @var array
 	 */
 	const PAID_TIERS = [
+		self::TIER_BASIC,
+		self::TIER_PRO_GUIDES,
+		self::TIER_PRO_LISTS,
+		self::TIER_PRO,
+	];
+
+	/**
+	 * Tier set: the premium tiers beyond Free+ / Basic (Pro Guides, Pro Lists,
+	 * Pro Pass). Use for "premium feature" gates, e.g. custom CSS.
+	 *
+	 * @var array
+	 */
+	const PRO_TIERS = [
 		self::TIER_PRO_GUIDES,
 		self::TIER_PRO_LISTS,
 		self::TIER_PRO,
@@ -152,6 +181,17 @@ class GateKeeper {
 	 * every tier, including free. Never use this feature to hide review output.
 	 */
 	const FEATURE_REVIEW_COLLECTION = 'review_collection';
+
+	/**
+	 * Feature identifier for the WordPress-comments feedback mode (CRE-332).
+	 *
+	 * Readers rate through star fields on the native comment form, and approved
+	 * rated comments feed the same rating ledger (mv_reviews) as card reviews.
+	 * Pro Guides / Pro only. Gates INTAKE: without it Rating_Policy::mode() falls
+	 * back to reviews, but already-synced comment ratings keep counting and
+	 * displaying.
+	 */
+	const FEATURE_REVIEW_COMMENTS = 'review_comments';
 
 	/**
 	 * Feature identifier for editing user reviews.
@@ -300,6 +340,14 @@ class GateKeeper {
 	const FEATURE_ADVANCED_STEPS = 'advanced_steps';
 
 	/**
+	 * Feature identifier for the new card editor: instructions, ingredients,
+	 * notes, descriptions and custom fields, behind one setting. Every plan
+	 * but Free, and Create Studio can lend it to every connected site with a
+	 * feature promo.
+	 */
+	const FEATURE_NEW_EDITOR = 'new_editor';
+
+	/**
 	 * TTL for subscription cache in seconds (1 hour).
 	 */
 	const SUBSCRIPTION_TTL = 3600;
@@ -308,10 +356,25 @@ class GateKeeper {
 	 * Request timeout in seconds for the inline (page-blocking) subscription sync.
 	 *
 	 * Deliberately far below Create_Studio_Client::DEFAULT_TIMEOUT: this call
-	 * runs ahead of a Create admin page render, so a slow Studio must cost the
-	 * publisher a few seconds at most before the cron fallback takes over.
+	 * runs ahead of an admin page render, so a slow Studio must cost the
+	 * publisher a few seconds at most before the backoff takes over.
 	 */
-	const INLINE_SYNC_TIMEOUT = 5;
+	const INLINE_SYNC_TIMEOUT = 3;
+
+	/**
+	 * Transient lock held while an inline sync is in flight.
+	 */
+	const TRANSIENT_SYNC_LOCK = 'mv_create_subscription_sync_lock';
+
+	/**
+	 * Seconds the sync lock is held at most (covers a crashed request).
+	 */
+	const SYNC_LOCK_TTL = 30;
+
+	/**
+	 * Transient flagging that a sync was requested (trial extended, tier switched).
+	 */
+	const TRANSIENT_SYNC_REQUESTED = 'mv_create_subscription_sync_requested';
 
 	/**
 	 * How long (seconds) a failed inline sync suppresses further inline attempts.
@@ -365,6 +428,26 @@ class GateKeeper {
 	 * Setting slug for trial end date.
 	 */
 	const SETTING_TRIAL_END = 'mv_create_trial_end';
+
+	/**
+	 * Setting slug for the feature promos Create Studio sent on the last sync.
+	 *
+	 * JSON list of { id, label, features[], ends_at }. A promo unlocks its
+	 * features for every tier until ends_at. Only Studio writes it (each sync
+	 * replaces it), so ending a promo early is a Studio deploy; ends_at is also
+	 * enforced locally so a stale copy can't outlive the promo.
+	 */
+	const SETTING_FEATURE_PROMOS = 'mv_create_feature_promos';
+
+	/**
+	 * User meta: the promo banners this user dismissed, as "<promo id>:<feature>".
+	 */
+	const USER_META_DISMISSED_PROMOS = 'mv_create_dismissed_promo_banners';
+
+	/**
+	 * Dismissal key (in place of a feature) for a promo's announcement popup.
+	 */
+	const PROMO_ANNOUNCEMENT = 'announcement';
 
 	/**
 	 * Setting slugs for the plan the subscription is billed on. During a
@@ -449,6 +532,19 @@ class GateKeeper {
 	const OPTION_PAGE_CACHE_TIER = 'mv_create_page_cache_tier';
 
 	/**
+	 * Option: promo features already handled by floor_newly_lent_features(),
+	 * as "<promo id>:<feature>" => the promo's ends_at.
+	 */
+	const OPTION_PROMO_FEATURES_SEEN = 'mv_create_promo_features_seen';
+
+	/**
+	 * Option: the last effective tier above free. A disconnect floors the tier
+	 * to free without touching it, so a reconnect can tell "back on the same
+	 * plan" from a real plan change (see enter_basic_interactive_mode_reset()).
+	 */
+	const OPTION_LAST_PLAN_TIER = 'mv_create_last_plan_tier';
+
+	/**
 	 * Cron hook fired when a trial's stored end date passes.
 	 *
 	 * A trial ends by the clock — is_trialing() flips without any write — so
@@ -467,6 +563,13 @@ class GateKeeper {
 	 * @var string|null
 	 */
 	private static $effective_tier = null;
+
+	/**
+	 * Per-request parse of the stored promos: [ raw JSON, sanitized list ].
+	 *
+	 * @var array{0:string,1:array}|null
+	 */
+	private static $promos_cache = null;
 
 	/**
 	 * Subscription/trial setting slugs written at sync time, not registered.
@@ -514,6 +617,7 @@ class GateKeeper {
 			self::SETTING_FREE_PLAN_CHOICE,
 			self::SETTING_FREE_PLAN_CHOICE_REPORTED,
 			self::SETTING_MULTI_SITE_DISCOUNT_ELIGIBLE,
+			self::SETTING_FEATURE_PROMOS,
 		];
 	}
 
@@ -572,8 +676,8 @@ class GateKeeper {
 			// JSON-LD stay ungated at every tier; only intake is gated.
 			self::FEATURE_REVIEW_COLLECTION            => self::EVERYONE_BUT_FREE,
 
-			// Custom CSS — PAID plans only (Free+ does not include it).
-			self::FEATURE_CUSTOM_CSS                   => self::PAID_TIERS,
+			// Custom CSS — premium plans only (neither Free+ nor Basic include it).
+			self::FEATURE_CUSTOM_CSS                   => self::PRO_TIERS,
 
 			// Recipe-engine features — recipe tiers (NOT pro-lists, NOT free).
 			self::FEATURE_UNIT_CONVERSION              => self::RECIPE_TIERS,
@@ -584,12 +688,16 @@ class GateKeeper {
 			// Review management (edit / respond / feature / featured block) sits
 			// above the recipe band per the pricing matrix: Pro Guides and Pro
 			// Pass only. Pro Lists stays lists-focused; free-plus lacks it.
+			self::FEATURE_REVIEW_COMMENTS              => self::GUIDES_TIERS,
 			self::FEATURE_REVIEW_EDIT                  => self::GUIDES_TIERS,
 			self::FEATURE_REVIEW_RESPOND               => self::GUIDES_TIERS,
 			self::FEATURE_REVIEW_FEATURED              => self::GUIDES_TIERS,
 			self::FEATURE_FEATURED_REVIEW_BLOCK        => self::GUIDES_TIERS,
 			self::FEATURE_CHECKLISTS                   => self::GUIDES_TIERS,
 			self::FEATURE_ADVANCED_STEPS               => self::GUIDES_TIERS,
+			// The new card editor. Studio feature promos can lend it to every
+			// connected site (see active_promo_for()).
+			self::FEATURE_NEW_EDITOR                   => self::EVERYONE_BUT_FREE,
 			self::FEATURE_THEME_EDITORIAL              => self::GUIDES_TIERS,
 			self::FEATURE_THEME_MODERN                 => self::GUIDES_TIERS,
 			self::FEATURE_RECOMMENDED_PRODUCTS_DISPLAY => self::GUIDES_TIERS,
@@ -698,26 +806,29 @@ class GateKeeper {
 		// derives its map from $gated_themes — the feature here is only the
 		// representative gate for the tier_allows() guard, and the floor value is
 		// never used because every gated theme has a registry fallback.
-		'card_style'                   => [ self::FEATURE_THEME_EDITORIAL, Creations_Views_Themes::DEFAULT_FALLBACK ],
-		'list_layout'                  => [ self::FEATURE_PREMIUM_LIST_LAYOUTS, 'numbered' ],
-		'products_display_mode'        => [ self::FEATURE_RECOMMENDED_PRODUCTS_DISPLAY, 'gallery' ],
-		'products_section_title'       => [ self::FEATURE_RECOMMENDED_PRODUCTS_DISPLAY, 'Recommended Products' ],
-		'products_position'            => [ self::FEATURE_RECOMMENDED_PRODUCTS_DISPLAY, 'after_video' ],
-		'enable_checklists'            => [ self::FEATURE_CHECKLISTS, '' ],
-		'enable_sync_scroll'           => [ self::FEATURE_SYNC_SCROLL, '' ],
-		'enable_interactive_mode'      => [ self::FEATURE_INTERACTIVE_MODE, '' ],
+		'card_style'                    => [ self::FEATURE_THEME_EDITORIAL, Creations_Views_Themes::DEFAULT_FALLBACK ],
+		'list_layout'                   => [ self::FEATURE_PREMIUM_LIST_LAYOUTS, 'numbered' ],
+		'products_display_mode'         => [ self::FEATURE_RECOMMENDED_PRODUCTS_DISPLAY, 'gallery' ],
+		'products_section_title'        => [ self::FEATURE_RECOMMENDED_PRODUCTS_DISPLAY, 'Recommended Products' ],
+		'products_position'             => [ self::FEATURE_RECOMMENDED_PRODUCTS_DISPLAY, 'after_video' ],
+		'enable_checklists'             => [ self::FEATURE_CHECKLISTS, '' ],
+		'enable_sync_scroll'            => [ self::FEATURE_SYNC_SCROLL, '' ],
+		'enable_interactive_mode'       => [ self::FEATURE_INTERACTIVE_MODE, '' ],
 		// Card-type choice and CTA customization are paid-only (see
 		// Reader_Experience), so these bind to custom_css: a free-floored site
 		// loses its custom copy/variant, and the snapshot only restores once the
 		// new tier actually allows the branding.
-		'interactive_mode_card_types'  => [ self::FEATURE_CUSTOM_CSS, 'both' ],
-		'interactive_mode_button_text' => [ self::FEATURE_CUSTOM_CSS, '' ],
-		'interactive_mode_cta_variant' => [ self::FEATURE_CUSTOM_CSS, 'inline-banner' ],
-		'interactive_mode_cta_title'   => [ self::FEATURE_CUSTOM_CSS, '' ],
+		'interactive_mode_card_types'   => [ self::FEATURE_CUSTOM_CSS, 'both' ],
+		'interactive_mode_button_text'  => [ self::FEATURE_CUSTOM_CSS, '' ],
+		'interactive_mode_cta_variant'  => [ self::FEATURE_CUSTOM_CSS, 'inline-banner' ],
+		'interactive_mode_cta_title'    => [ self::FEATURE_CUSTOM_CSS, '' ],
 		'interactive_mode_cta_subtitle' => [ self::FEATURE_CUSTOM_CSS, '' ],
-		'enable_unit_conversion'       => [ self::FEATURE_UNIT_CONVERSION, '' ],
-		'enable_servings_adjustment'   => [ self::FEATURE_SERVINGS_ADJUSTMENT, '' ],
-		'custom_css'                   => [ self::FEATURE_CUSTOM_CSS, '' ],
+		'enable_unit_conversion'        => [ self::FEATURE_UNIT_CONVERSION, '' ],
+		'enable_servings_adjustment'    => [ self::FEATURE_SERVINGS_ADJUSTMENT, '' ],
+		'custom_css'                    => [ self::FEATURE_CUSTOM_CSS, '' ],
+		// Deliberately absent: the step display settings (step_names, …). They
+		// are gated at render time (Creations_Views_Step_Display) and only
+		// style content, so the saved choices can simply wait for an upgrade.
 		// Deliberately absent: 'allow_reviews' / 'reviews_ctas' / 'review_mode' /
 		// 'review_required_at_or_below'. FEATURE_REVIEW_COLLECTION gates review
 		// INTAKE at render/submit time only; flipping allow_reviews off would
@@ -924,8 +1035,15 @@ class GateKeeper {
 	/**
 	 * Check if subscription needs refresh and sync if necessary.
 	 *
-	 * This is called on admin_init to ensure subscription data stays fresh:
-	 * inline on Create's own screens, deferred to WP-Cron everywhere else.
+	 * Pull-on-status (CRE-116): on an admin page load, when the cached tier is
+	 * past its TTL (or a sync was explicitly requested after a trial/tier
+	 * change), pull the status from Create Studio inline through the client.
+	 * Webhooks stay the fast path; this is the safety net. It is skipped for
+	 * AJAX, cron and REST requests (the old WP-Cron deferral existed so an
+	 * outbound call never blocked those), runs under a short transient lock so
+	 * concurrent admin loads do not stampede Studio, uses a short timeout, and
+	 * is non-critical so an open circuit breaker skips it entirely. A failure
+	 * backs off so a slow Studio never costs every page load.
 	 *
 	 * @return void
 	 */
@@ -935,48 +1053,54 @@ class GateKeeper {
 			return;
 		}
 
-		// Only sync if TTL has expired.
-		if ( ! self::needs_subscription_refresh() ) {
+		// Only sync if the TTL has expired or a sync was requested.
+		if ( ! self::needs_subscription_refresh() && ! get_transient( self::TRANSIENT_SYNC_REQUESTED ) ) {
 			return;
 		}
 
-		// Create's own screens localize the gate snapshot (tier + feature_access)
-		// later in this same request, so a deferred sync would land AFTER the
-		// page had already rendered stale gating — it took a second reload to
-		// see a tier change (CRE-298). Sync inline there instead, with a short
-		// timeout; a failure backs off to the deferred path below so a slow or
-		// unreachable Studio never blocks every Create page load.
-		if ( self::should_sync_inline() ) {
-			if ( self::sync_subscription( self::INLINE_SYNC_TIMEOUT ) ) {
-				wp_clear_scheduled_hook( 'mv_create_sync_subscription' );
-				return;
-			}
-
-			set_transient( self::TRANSIENT_INLINE_SYNC_BACKOFF, 1, self::INLINE_SYNC_BACKOFF );
+		// Never make an outbound call inside AJAX, cron or REST requests.
+		if ( wp_doing_ajax() || wp_doing_cron() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+			return;
 		}
 
-		// Everywhere else, defer the sync to avoid blocking admin page render
-		// with an outbound HTTP request. wp_schedule_single_event fires on the
-		// next page load via WP-Cron (or immediately with alternate cron).
-		if ( ! wp_next_scheduled( 'mv_create_sync_subscription' ) ) {
-			wp_schedule_single_event( time(), 'mv_create_sync_subscription' );
+		// Only on a publisher's own admin page loads: not admin-post.php form
+		// handlers (which include anonymous admin_post_nopriv_* submissions), and
+		// not low-privilege users such as a subscriber on profile.php.
+		if ( ( isset( $GLOBALS['pagenow'] ) && 'admin-post.php' === $GLOBALS['pagenow'] ) || ! current_user_can( 'edit_posts' ) ) {
+			return;
 		}
+
+		if ( get_transient( self::TRANSIENT_INLINE_SYNC_BACKOFF ) || get_transient( self::TRANSIENT_SYNC_LOCK ) ) {
+			return;
+		}
+
+		set_transient( self::TRANSIENT_SYNC_LOCK, 1, self::SYNC_LOCK_TTL );
+
+		$synced = self::sync_subscription( self::INLINE_SYNC_TIMEOUT, false );
+
+		delete_transient( self::TRANSIENT_SYNC_LOCK );
+
+		if ( $synced ) {
+			delete_transient( self::TRANSIENT_SYNC_REQUESTED );
+			// Back-compat: drop any event scheduled by an earlier plugin version.
+			wp_clear_scheduled_hook( 'mv_create_sync_subscription' );
+			return;
+		}
+
+		set_transient( self::TRANSIENT_INLINE_SYNC_BACKOFF, 1, self::INLINE_SYNC_BACKOFF );
 	}
 
 	/**
-	 * Whether a stale subscription should be synced inline for this request.
+	 * Ask for a subscription sync on the next admin page load.
 	 *
-	 * True only on Create's own admin screens, and only while no recent inline
-	 * attempt has failed.
+	 * Replaces scheduling a WP-Cron event from REST handlers: those must not
+	 * block on Studio, and the sync now runs inline on the next admin load.
 	 *
-	 * @return bool
+	 * @return void
 	 */
-	private static function should_sync_inline() {
-		if ( ! Admin_Notice_Helper::is_create_page() ) {
-			return false;
-		}
-
-		return ! get_transient( self::TRANSIENT_INLINE_SYNC_BACKOFF );
+	public static function request_subscription_sync() {
+		set_transient( self::TRANSIENT_SYNC_REQUESTED, 1, DAY_IN_SECONDS );
+		delete_transient( self::TRANSIENT_INLINE_SYNC_BACKOFF );
 	}
 
 	/**
@@ -990,7 +1114,7 @@ class GateKeeper {
 	 * get_subscription_tier(), which floors an unset tier via default_tier()
 	 * before it gets here — do not confuse the two.
 	 *  - trial           -> free (fail-closed; unlock comes from is_trialing())
-	 *  - free / free-plus / pro-guides / pro-lists / pro -> identity
+	 *  - free / free-plus / basic / pro-guides / pro-lists / pro -> identity
 	 *
 	 * There are NO aliases: every slug the plugin has ever stored is in the
 	 * canonical list above (`pro` is Pro Pass — the same "full access" meaning
@@ -1248,6 +1372,7 @@ class GateKeeper {
 	 */
 	public static function reset_request_cache() {
 		self::$effective_tier = null;
+		self::$promos_cache   = null;
 	}
 
 	/**
@@ -1302,11 +1427,13 @@ class GateKeeper {
 	 *                          the inline admin sync passes one; anything else
 	 *                          (including the cron hook's argument) falls back
 	 *                          to the client default.
+	 * @param bool     $critical Default true. The automatic admin_init pull
+	 *                           passes false so an open breaker skips it.
 	 * @return bool True on successful sync, false on failure.
 	 */
-	public static function sync_subscription( $timeout = null ) {
+	public static function sync_subscription( $timeout = null, $critical = true ) {
 		// Use site-based status check instead of user-based endpoint.
-		$status = Create_Studio_Client::check_site_status( is_int( $timeout ) ? $timeout : null );
+		$status = Create_Studio_Client::check_site_status( is_int( $timeout ) ? $timeout : null, true === $critical );
 
 		// Handle errors - fail open by keeping cached tier.
 		if ( false === $status || empty( $status['connected'] ) ) {
@@ -1352,8 +1479,15 @@ class GateKeeper {
 		$push_failed     = false;
 		$choice_reported = false;
 
+		// Follow-up POSTs inherit the caller's budget, so the inline admin sync
+		// stays bounded by its short timeout and skips an open breaker.
+		$push_options = [ 'critical' => true === $critical ];
+		if ( is_int( $timeout ) && $timeout > 0 ) {
+			$push_options['timeout'] = $timeout;
+		}
+
 		if ( $was_floored && '' !== $local_choice && in_array( $subscription_tier, $free_band, true ) && $subscription_tier !== $local_choice ) {
-			$pushed = Create_Studio_Client::set_subscription_tier( $local_choice );
+			$pushed = Create_Studio_Client::set_subscription_tier( $local_choice, $push_options );
 
 			if ( ! is_wp_error( $pushed ) && ! empty( $pushed['success'] ) ) {
 				$subscription_tier = $local_choice;
@@ -1378,7 +1512,7 @@ class GateKeeper {
 			&& $subscription_tier === $local_choice
 			&& self::get_reported_free_plan_choice() !== $local_choice
 		) {
-			$reported = Create_Studio_Client::set_subscription_tier( $local_choice );
+			$reported = Create_Studio_Client::set_subscription_tier( $local_choice, $push_options );
 
 			if ( ! is_wp_error( $reported ) && ! empty( $reported['success'] ) ) {
 				$choice_reported = true;
@@ -1413,6 +1547,9 @@ class GateKeeper {
 		// An older Studio omits the flag: not eligible.
 		$writes[ self::SETTING_MULTI_SITE_DISCOUNT_ELIGIBLE ] = ! empty( $status['multi_site_discount_eligible'] ) ? '1' : '';
 
+		// Always written: a sync that omits promos (or an older Studio) ends them.
+		$writes[ self::SETTING_FEATURE_PROMOS ] = wp_json_encode( self::sanitize_promos( isset( $status['promos'] ) ? $status['promos'] : [] ) );
+
 		if ( isset( $status['trial_extensions'] ) && is_array( $status['trial_extensions'] ) ) {
 			$writes[ self::SETTING_TRIAL_EXTENSIONS ] = wp_json_encode( $status['trial_extensions'] );
 		}
@@ -1440,7 +1577,58 @@ class GateKeeper {
 		// On a genuine downgrade into free, reset gated settings; otherwise preserve.
 		self::enforce_feature_fallbacks( $previous_tier );
 
+		self::floor_newly_lent_features();
+
 		return true;
+	}
+
+	/**
+	 * A promo unlocks features; it never switches them on. The first time a
+	 * promo lends a feature the plan doesn't include, its settings go to the
+	 * free floor (snapshotted, so an upgrade restores them), so readers only
+	 * see it once the publisher turns it on during the promo.
+	 *
+	 * "First time" is remembered per promo and feature in an option (pruned
+	 * once the promo's end date passes), so a disconnect and reconnect, or a
+	 * sync that briefly leaves the promo out, never switches a publisher's
+	 * choice back off. Pairs the plan already included when first seen are
+	 * remembered too, so a downgrade mid-promo keeps what the publisher had.
+	 *
+	 * @return void
+	 */
+	private static function floor_newly_lent_features() {
+		$seen = get_option( self::OPTION_PROMO_FEATURES_SEEN, [] );
+		$seen = is_array( $seen ) ? $seen : [];
+		$now  = time();
+
+		// Forget pairs whose promo has ended.
+		$seen = array_filter(
+			$seen,
+			function ( $ends_at ) use ( $now ) {
+				return is_string( $ends_at ) && strtotime( $ends_at ) > $now;
+			}
+		);
+
+		$tier  = self::get_effective_tier();
+		$fresh = [];
+		foreach ( self::get_active_promos() as $promo ) {
+			foreach ( $promo['features'] as $feature ) {
+				$key = $promo['id'] . ':' . $feature;
+				if ( isset( $seen[ $key ] ) ) {
+					continue;
+				}
+				$seen[ $key ] = $promo['ends_at'];
+				if ( ! self::tier_allows( $tier, $feature ) ) {
+					$fresh[] = $feature;
+				}
+			}
+		}
+
+		update_option( self::OPTION_PROMO_FEATURES_SEEN, $seen, false );
+
+		if ( ! empty( $fresh ) ) {
+			self::reset_gated_settings_to_free_floor( array_values( array_unique( $fresh ) ) );
+		}
 	}
 
 	/**
@@ -1566,6 +1754,8 @@ class GateKeeper {
 		];
 
 		$writes[ self::SETTING_MULTI_SITE_DISCOUNT_ELIGIBLE ] = '';
+		// Promos are lent by Studio: a disconnected site loses them.
+		$writes[ self::SETTING_FEATURE_PROMOS ] = '';
 
 		self::update_subscription_settings( $writes );
 	}
@@ -1580,7 +1770,8 @@ class GateKeeper {
 	 * reason of 'connection' (disconnected) or 'ok' (connected).
 	 *
 	 * Reasons: 'ok' (accessible), 'connection' (connection-gated + disconnected),
-	 * 'tier' (plain tier lock).
+	 * 'tier' (plain tier lock), 'promo' (the tier lacks it but a Studio feature
+	 * promo lends it — see active_promo_for()).
 	 *
 	 * Resolves the effective tier and connection state once, then loops with
 	 * tier_allows() / the connection check directly — equivalent to can_access()
@@ -1608,6 +1799,11 @@ class GateKeeper {
 			} else {
 				$access = self::tier_allows( $tier, $feature );
 				$reason = $access ? 'ok' : 'tier';
+
+				if ( ! $access && null !== self::active_promo_for( $feature ) ) {
+					$access = true;
+					$reason = 'promo';
+				}
 			}
 
 			$map[ $feature ] = [
@@ -1780,7 +1976,281 @@ class GateKeeper {
 			return true;
 		}
 
-		return self::tier_allows( self::get_effective_tier(), $feature );
+		if ( self::tier_allows( self::get_effective_tier(), $feature ) ) {
+			return true;
+		}
+
+		return null !== self::active_promo_for( $feature );
+	}
+
+	/**
+	 * Clean a `promos` list from Create Studio's status response.
+	 *
+	 * Studio decides which promos each site gets (the status call is per
+	 * site), so a promo can target any audience — everyone for the holidays,
+	 * or a free site in its first month — and lend any gated feature. The
+	 * plugin only checks what was sent and when it ends.
+	 *
+	 * Keeps only well-formed entries whose features are gated features this
+	 * plugin knows, and whose ends_at parses. Anything else is dropped, so a
+	 * malformed payload can never unlock more than Studio meant.
+	 *
+	 * @param mixed $raw The `promos` value from Studio.
+	 * @return array<int,array{id:string,label:string,message:string,last_day:string,features:string[],ends_at:string}>
+	 */
+	public static function sanitize_promos( $raw ) {
+		if ( ! is_array( $raw ) ) {
+			return [];
+		}
+
+		$known  = self::get_gated_features();
+		$promos = [];
+
+		foreach ( $raw as $promo ) {
+			if ( ! is_array( $promo ) || empty( $promo['ends_at'] ) || ! is_string( $promo['ends_at'] ) || empty( $promo['features'] ) || ! is_array( $promo['features'] ) ) {
+				continue;
+			}
+
+			// Every promo has an id: it keys banner dismissals.
+			$id = isset( $promo['id'] ) && is_string( $promo['id'] ) ? sanitize_key( $promo['id'] ) : '';
+			if ( '' === $id ) {
+				continue;
+			}
+
+			// An ends_at without an offset is UTC, and is normalized to an
+			// explicit UTC instant so PHP and the admin's JS read the same moment.
+			// Studio should send a full timestamp; a bare date means "through
+			// that day", so it ends at the next UTC midnight.
+			try {
+				$ends_at = ( new \DateTimeImmutable( $promo['ends_at'], new \DateTimeZone( 'UTC' ) ) )->getTimestamp();
+			} catch ( \Exception $e ) {
+				continue;
+			}
+			if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', trim( $promo['ends_at'] ) ) ) {
+				$ends_at += DAY_IN_SECONDS;
+			}
+
+			$features = array_values( array_intersect( array_filter( $promo['features'], 'is_string' ), $known ) );
+			if ( empty( $features ) ) {
+				continue;
+			}
+
+			$promos[] = [
+				'id'               => $id,
+				'label'            => isset( $promo['label'] ) && is_string( $promo['label'] ) ? sanitize_text_field( $promo['label'] ) : '',
+				// Optional tooltip copy for a targeted promo ("A welcome gift for
+				// your first month"). Empty: the admin's generic gift wording.
+				'message'          => isset( $promo['message'] ) && is_string( $promo['message'] ) ? sanitize_text_field( $promo['message'] ) : '',
+				// Optional advertised last day (YYYY-MM-DD) for "free through
+				// December 31"; see get_localized_promos().
+				'last_day'         => isset( $promo['last_day'] ) && is_string( $promo['last_day'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $promo['last_day'] ) ? $promo['last_day'] : '',
+				'features'         => $features,
+				'ends_at'          => gmdate( 'Y-m-d\\TH:i:s\\Z', $ends_at ),
+				// Per-feature copy (tooltip, section banner, announcement row),
+				// kept only for features that survived; others use `message`.
+				'feature_messages' => self::sanitize_feature_messages( isset( $promo['feature_messages'] ) ? $promo['feature_messages'] : [], $features ),
+				// The one-time popup announcing the promo; null for none.
+				'announcement'     => self::sanitize_announcement( isset( $promo['announcement'] ) ? $promo['announcement'] : null ),
+			];
+		}
+
+		return $promos;
+	}
+
+	/**
+	 * The feature promos from the last sync that haven't ended yet.
+	 *
+	 * Only a connected site has promos: Studio sends them on the status sync,
+	 * and disconnecting clears them.
+	 *
+	 * @param int|null $now Unix timestamp to compare against (tests).
+	 * @return array<int,array{id:string,label:string,features:string[],ends_at:string}>
+	 */
+	public static function get_active_promos( $now = null ) {
+		if ( ! self::is_connected() ) {
+			return [];
+		}
+
+		// Decoded and sanitized once per stored value (a sync's write re-parses).
+		$stored = (string) Settings::get_setting( self::SETTING_FEATURE_PROMOS );
+		if ( null === self::$promos_cache || self::$promos_cache[0] !== $stored ) {
+			self::$promos_cache = [ $stored, self::sanitize_promos( json_decode( $stored, true ) ) ];
+		}
+		$now = null === $now ? time() : (int) $now;
+
+		return array_values(
+			array_filter(
+				self::$promos_cache[1],
+				function ( $promo ) use ( $now ) {
+					return strtotime( $promo['ends_at'] ) > $now;
+				}
+			)
+		);
+	}
+
+	/**
+	 * Per-feature promo copy, limited to the features the promo lends.
+	 *
+	 * @param mixed    $raw      Studio's { feature: message } map.
+	 * @param string[] $features The promo's (known) features.
+	 * @return array<string,string>
+	 */
+	private static function sanitize_feature_messages( $raw, $features ) {
+		$messages = [];
+		if ( ! is_array( $raw ) ) {
+			return $messages;
+		}
+		foreach ( $features as $feature ) {
+			if ( isset( $raw[ $feature ] ) && is_string( $raw[ $feature ] ) ) {
+				$message = sanitize_text_field( $raw[ $feature ] );
+				if ( '' !== $message ) {
+					$messages[ $feature ] = $message;
+				}
+			}
+		}
+		return $messages;
+	}
+
+	/**
+	 * The promo's announcement popup: { title, body }, or null without a title.
+	 *
+	 * @param mixed $raw Studio's announcement.
+	 * @return array{title:string,body:string}|null
+	 */
+	private static function sanitize_announcement( $raw ) {
+		if ( ! is_array( $raw ) || empty( $raw['title'] ) || ! is_string( $raw['title'] ) ) {
+			return null;
+		}
+		$title = sanitize_text_field( $raw['title'] );
+		if ( '' === $title ) {
+			return null;
+		}
+		return [
+			'title' => $title,
+			'body'  => isset( $raw['body'] ) && is_string( $raw['body'] ) ? sanitize_text_field( $raw['body'] ) : '',
+		];
+	}
+
+	/**
+	 * The active promo lending a feature, or null.
+	 *
+	 * @param string $feature The feature identifier.
+	 * @return array{id:string,label:string,features:string[],ends_at:string}|null
+	 */
+	public static function active_promo_for( $feature ) {
+		foreach ( self::get_active_promos() as $promo ) {
+			if ( in_array( $feature, $promo['features'], true ) ) {
+				return $promo;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Active promos for the admin localization, with a display end date.
+	 *
+	 * `last_day` is the promo's final day, formatted for display ("through
+	 * December 31"), and `last_day_short` the same as "Dec 31" for tight
+	 * spots. Studio's advertised last_day wins: a promo that ends at
+	 * midnight Pacific is already the next day in UTC or Eastern. Without one, it's
+	 * ends_at backed off one second, in the site's timezone.
+	 *
+	 * @return array<int,array{id:string,label:string,message:string,features:string[],ends_at:string,last_day:string,last_day_short:string}>
+	 */
+	public static function get_localized_promos() {
+		$dismissed = self::get_dismissed_promo_banners();
+		$info      = self::promo_feature_info();
+		return array_map(
+			function ( $promo ) use ( $dismissed, $info ) {
+				// Studio's advertised day (shown as-is) or ends_at's last second (site timezone).
+				$day = '' !== $promo['last_day']
+					? [ strtotime( $promo['last_day'] . 'T12:00:00Z' ), new \DateTimeZone( 'UTC' ) ]
+					: [ strtotime( $promo['ends_at'] ) - 1, null ];
+
+				$promo['last_day']               = (string) wp_date( 'F j', $day[0], $day[1] );
+				$promo['last_day_short']         = (string) wp_date( 'M j', $day[0], $day[1] );
+				$promo['dismissed']              = array_values(
+					array_filter(
+						$promo['features'],
+						function ( $feature ) use ( $promo, $dismissed ) {
+							return in_array( $promo['id'] . ':' . $feature, $dismissed, true );
+						}
+					)
+				);
+				$promo['announcement_dismissed'] = in_array( $promo['id'] . ':' . self::PROMO_ANNOUNCEMENT, $dismissed, true );
+				// Each lent feature's name and on/off setting, for the announcement.
+				$promo['feature_info'] = (object) array_intersect_key( $info, array_flip( $promo['features'] ) );
+				return $promo;
+			},
+			self::get_active_promos()
+		);
+	}
+
+	/**
+	 * Each gated feature's first on/off (checkbox) setting: its slug and label,
+	 * so the promo announcement can name the feature and switch it on.
+	 *
+	 * @return array<string,array{setting:string,name:string}>
+	 */
+	private static function promo_feature_info() {
+		$info = [];
+		foreach ( Settings_Registration::get_settings() as $setting ) {
+			$data    = isset( $setting['data'] ) && is_array( $setting['data'] ) ? $setting['data'] : [];
+			$feature = isset( $data['gated'] ) && is_string( $data['gated'] ) ? $data['gated'] : '';
+			if ( '' === $feature || isset( $info[ $feature ] ) || ! isset( $data['type'] ) || 'checkbox' !== $data['type'] ) {
+				continue;
+			}
+			$info[ $feature ] = [
+				'setting' => (string) $setting['slug'],
+				'name'    => isset( $data['label'] ) ? (string) $data['label'] : '',
+			];
+		}
+		return $info;
+	}
+
+	/**
+	 * The promo banners the current user dismissed ("<promo id>:<feature>").
+	 *
+	 * @return string[]
+	 */
+	public static function get_dismissed_promo_banners() {
+		$user_id   = get_current_user_id();
+		$dismissed = $user_id ? get_user_meta( $user_id, self::USER_META_DISMISSED_PROMOS, true ) : [];
+		return is_array( $dismissed ) ? array_values( array_filter( $dismissed, 'is_string' ) ) : [];
+	}
+
+	/**
+	 * Remember that the current user dismissed a promo's banner for one feature.
+	 * Entries for promos no longer active are pruned as it saves.
+	 *
+	 * @param string $promo_id The promo's id.
+	 * @param string $feature  The feature whose banner was dismissed.
+	 * @return bool False for no user or an unknown/inactive promo or feature.
+	 */
+	public static function dismiss_promo_banner( $promo_id, $feature ) {
+		$user_id = get_current_user_id();
+		if ( ! $user_id ) {
+			return false;
+		}
+
+		$active = [];
+		foreach ( self::get_active_promos() as $promo ) {
+			$active[] = $promo['id'] . ':' . self::PROMO_ANNOUNCEMENT;
+			foreach ( $promo['features'] as $lent ) {
+				$active[] = $promo['id'] . ':' . $lent;
+			}
+		}
+
+		$key = $promo_id . ':' . $feature;
+		if ( ! in_array( $key, $active, true ) ) {
+			return false;
+		}
+
+		$dismissed   = array_intersect( self::get_dismissed_promo_banners(), $active );
+		$dismissed[] = $key;
+		update_user_meta( $user_id, self::USER_META_DISMISSED_PROMOS, array_values( array_unique( $dismissed ) ) );
+		return true;
 	}
 
 	/**
@@ -1856,6 +2326,8 @@ class GateKeeper {
 			case self::TIER_FREE:
 				return 'free';
 			case self::TIER_FREE_PLUS:
+			case self::TIER_BASIC:
+				// Basic has the Free+ feature set, so it gets Free+ targeting.
 				return 'free-plus';
 			case self::TIER_PRO:
 				return 'pro';
@@ -1890,6 +2362,7 @@ class GateKeeper {
 		$labels = [
 			self::TIER_FREE       => __( 'Free', 'mediavine-create' ),
 			self::TIER_FREE_PLUS  => __( 'Free+', 'mediavine-create' ),
+			self::TIER_BASIC      => __( 'Basic', 'mediavine-create' ),
 			self::TIER_PRO_GUIDES => __( 'Pro Guides', 'mediavine-create' ),
 			self::TIER_PRO_LISTS  => __( 'Pro Lists', 'mediavine-create' ),
 			self::TIER_PRO        => __( 'Pro Pass', 'mediavine-create' ),
@@ -1985,6 +2458,8 @@ class GateKeeper {
 		if ( self::TIER_FREE !== $effective_tier ) {
 			self::restore_pre_downgrade_settings( $effective_tier );
 			self::enforce_free_plus_interactive_mode( $effective_tier );
+			self::enter_basic_interactive_mode_reset( $effective_tier, $previous_tier );
+			update_option( self::OPTION_LAST_PLAN_TIER, $effective_tier, false );
 			return; // preserve all stored values; render-gate handles the rest.
 		}
 
@@ -2155,6 +2630,45 @@ class GateKeeper {
 	}
 
 	/**
+	 * Start Interactive Mode OFF when a site enters the Basic tier.
+	 *
+	 * Basic is paid, so Interactive Mode is the publisher's call (no Free+
+	 * force-on) and renders in-DOM on their own pages. Whatever the previous
+	 * plan left in the toggle (Free+ forces it ON, paid tiers may have it on),
+	 * entering Basic resets it once; the publisher can then turn it on and it
+	 * sticks, because this only runs on a genuine transition INTO basic
+	 * ($previous_tier known and different) — never on a basic -> basic sync,
+	 * heartbeat, or a caller that doesn't know the previous tier. A disconnect
+	 * and reconnect (basic -> free floor -> basic) isn't a plan change either:
+	 * the last tier above free was already basic, so the restored choice stays.
+	 *
+	 * Runs after restore_pre_downgrade_settings(), so a snapshot restore can't
+	 * undo it. Both the webhook and sync_subscription() reach this through
+	 * enforce_feature_fallbacks().
+	 *
+	 * @param string      $tier          The effective tier.
+	 * @param string|null $previous_tier Stored tier before this change, if known.
+	 * @return void
+	 */
+	private static function enter_basic_interactive_mode_reset( $tier, $previous_tier ) {
+		if ( self::TIER_BASIC !== $tier || null === $previous_tier || self::TIER_BASIC === $previous_tier ) {
+			return;
+		}
+		if ( self::TIER_BASIC === get_option( self::OPTION_LAST_PLAN_TIER, '' ) ) {
+			return;
+		}
+
+		Settings::create_settings(
+			[
+				'slug'  => Plugin::$settings_group . '_enable_interactive_mode',
+				'value' => '',
+				'group' => Plugin::$settings_group . '_interactive_mode',
+			]
+		);
+		Settings::reset_settings();
+	}
+
+	/**
 	 * Force the Interactive Mode toggle ON for free-plus.
 	 *
 	 * See the dispatcher above for why (ads-subsidized plan) and how the
@@ -2264,9 +2778,11 @@ class GateKeeper {
 	 * preserved — and each premium value maps to its closest free equivalent
 	 * via setting_value_downgrades().
 	 *
+	 * @param string[]|null $only Reset only these features' settings, even while
+	 *                            a promo lends them (see floor_newly_lent_features()).
 	 * @return void
 	 */
-	private static function reset_gated_settings_to_free_floor() {
+	private static function reset_gated_settings_to_free_floor( $only = null ) {
 		$prefix     = Plugin::$settings_group . '_';
 		$downgrades = self::setting_value_downgrades();
 		$snapshot   = self::get_pre_downgrade_snapshot();
@@ -2278,6 +2794,16 @@ class GateKeeper {
 			// free never includes any gated feature, so every mapped setting resets,
 			// but the tier_allows() guard keeps this correct if the matrix changes.
 			if ( self::tier_allows( self::TIER_FREE, $feature ) ) {
+				continue;
+			}
+
+			if ( null !== $only ) {
+				if ( ! in_array( $feature, $only, true ) ) {
+					continue;
+				}
+			} elseif ( null !== self::active_promo_for( $feature ) ) {
+				// A Create Studio promo is lending the feature: keep the publisher's
+				// value. Every sync re-runs this reset, so it applies once the promo ends.
 				continue;
 			}
 

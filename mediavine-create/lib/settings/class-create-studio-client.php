@@ -75,34 +75,100 @@ class Create_Studio_Client {
 	}
 
 	/**
+	 * Consecutive failures that open the circuit breaker.
+	 */
+	const BREAKER_THRESHOLD = 3;
+
+	/**
+	 * Seconds the breaker stays open before one half-open probe is allowed.
+	 */
+	const BREAKER_COOLDOWN = 120;
+
+	/**
+	 * Seconds a half-open probe reserves the single probe slot.
+	 */
+	const BREAKER_PROBE_WINDOW = 30;
+
+	/**
+	 * Transient holding the breaker state.
+	 */
+	const BREAKER_TRANSIENT = 'mv_create_studio_breaker';
+
+	/**
+	 * Hard cap on retries for an idempotent GET, whatever the caller asks for.
+	 */
+	const MAX_RETRIES = 2;
+
+	/**
 	 * Make an HTTP request to Create Studio API.
+	 *
+	 * Every plugin-to-Studio call goes through here so it shares one timeout /
+	 * retry / negative-cache / circuit-breaker policy and one health record.
+	 *
+	 * Supported $options (all optional; defaults keep the historic behaviour):
+	 * - timeout     (int)    Seconds. Default DEFAULT_TIMEOUT.
+	 * - retries     (int)    Extra attempts after a transport failure. GET only
+	 *                        (ignored for any other method), capped at
+	 *                        MAX_RETRIES, with a short linear backoff. Worst
+	 *                        case is timeout * (1 + retries) plus the backoff.
+	 * - failure_ttl (int)    Seconds to remember a failed call (transport error
+	 *                        or 5xx) per method+URL; repeat calls inside the
+	 *                        window return a `studio_unavailable` WP_Error
+	 *                        without touching the network.
+	 * - critical    (bool)   Default true. Non-critical calls are short-circuited
+	 *                        while the circuit breaker is open. Connect,
+	 *                        disconnect, password reset and webhook calls stay
+	 *                        critical and are never short-circuited.
+	 * - auth        (bool)   Default true. False sends no Authorization header
+	 *                        and does not require a site token.
+	 * - headers     (array)  Extra request headers.
+	 * - base_url    (string) Override the API base (tests / scraper override).
+	 * - record_health (bool) Default true. False keeps the call out of the
+	 *                        Studio_Health history (high-volume or reader-
+	 *                        triggered calls: feeds, scraper, unit conversion).
+	 * - trip_breaker (bool)  Default true. False keeps this call's failures from
+	 *                        counting toward the circuit breaker, for endpoints
+	 *                        whose 5xx/timeouts reflect a third party rather than
+	 *                        Studio (the scraper relays the target site's errors).
 	 *
 	 * @param string $method   HTTP method (GET, POST, DELETE).
 	 * @param string $endpoint API endpoint path.
 	 * @param array  $body     Request body data.
 	 * @param string $token    Authorization token. Defaults to site token.
-	 * @param array  $options  Optional request options. Supports 'timeout' key.
-	 * @return array|\WP_Error Response array with 'success', 'data', 'status_code' keys, or \WP_Error.
+	 * @param array  $options  Optional request options, see above.
+	 * @return array|\WP_Error Response array with 'success', 'data', 'status_code', 'headers' keys, or \WP_Error.
 	 */
 	public static function request( $method, $endpoint, $body = [], $token = null, $options = [] ) {
-		$token = $token ?? self::get_site_token();
+		$options = is_array( $options ) ? $options : [];
+		$method  = strtoupper( $method );
+		$auth    = ! isset( $options['auth'] ) || $options['auth'];
 
-		if ( empty( $token ) ) {
-			return new \WP_Error(
-				'no_token',
-				__( 'Site is not connected to Create Studio', 'mediavine-create' ),
-				[ 'status' => 401 ]
-			);
+		$headers = [];
+		if ( $auth ) {
+			$token = $token ?? self::get_site_token();
+
+			if ( empty( $token ) ) {
+				return new \WP_Error(
+					'no_token',
+					__( 'Site is not connected to Create Studio', 'mediavine-create' ),
+					[ 'status' => 401 ]
+				);
+			}
+
+			$headers['Authorization'] = 'Bearer ' . $token;
 		}
 
-		$url = self::get_api_url() . $endpoint;
+		$headers['Content-Type'] = 'application/json';
+		if ( ! empty( $options['headers'] ) && is_array( $options['headers'] ) ) {
+			$headers = array_merge( $headers, $options['headers'] );
+		}
+
+		$base_url = ! empty( $options['base_url'] ) ? $options['base_url'] : self::get_api_url();
+		$url      = $base_url . $endpoint;
 
 		$args = [
-			'method'  => strtoupper( $method ),
-			'headers' => [
-				'Authorization' => 'Bearer ' . $token,
-				'Content-Type'  => 'application/json',
-			],
+			'method'  => $method,
+			'headers' => $headers,
 			'timeout' => ! empty( $options['timeout'] ) ? $options['timeout'] : self::DEFAULT_TIMEOUT,
 		];
 
@@ -111,25 +177,203 @@ class Create_Studio_Client {
 			$args['sslverify'] = false;
 		}
 
-		if ( ! empty( $body ) && in_array( strtoupper( $method ), [ 'POST', 'PUT', 'PATCH' ], true ) ) {
+		if ( ! empty( $body ) && in_array( $method, [ 'POST', 'PUT', 'PATCH' ], true ) ) {
 			$args['body'] = wp_json_encode( $body );
 		}
 
-		$response = wp_remote_request( $url, $args );
+		$critical    = ! isset( $options['critical'] ) || $options['critical'];
+		$record      = ! isset( $options['record_health'] ) || $options['record_health'];
+		$trip        = ! isset( $options['trip_breaker'] ) || $options['trip_breaker'];
+		$failure_ttl = ! empty( $options['failure_ttl'] ) ? (int) $options['failure_ttl'] : 0;
+		$fail_key    = 'mv_create_studio_fail_' . md5( $method . $url );
+
+		// Negative cache: a recent failure for this exact call is not re-paid.
+		if ( $failure_ttl > 0 && get_transient( $fail_key ) ) {
+			return self::unavailable_error( 'recent_failure' );
+		}
+
+		// Circuit breaker: only non-critical calls are ever short-circuited.
+		if ( ! $critical && ! self::breaker_allows_request() ) {
+			return self::unavailable_error( 'circuit_open' );
+		}
+
+		$retries = 'GET' === $method && ! empty( $options['retries'] ) ? min( (int) $options['retries'], self::MAX_RETRIES ) : 0;
+		$attempt = 0;
+
+		do {
+			$started  = microtime( true );
+			$response = wp_remote_request( $url, $args );
+			$latency  = (int) round( ( microtime( true ) - $started ) * 1000 );
+
+			if ( ! is_wp_error( $response ) || $attempt >= $retries ) {
+				break;
+			}
+
+			// Each failed attempt is part of the health record, then back off briefly.
+			if ( $record ) {
+				Studio_Health::record( $endpoint, 'failed', 0, $latency );
+			}
+			++$attempt;
+
+			/**
+			 * Filters the pause (milliseconds) before retrying an idempotent GET.
+			 *
+			 * @param int $milliseconds Default 200 * attempt number.
+			 * @param int $attempt      Retry number, starting at 1.
+			 */
+			$pause = (int) apply_filters( 'cre_create_studio_retry_backoff_ms', 200 * $attempt, $attempt );
+			if ( $pause > 0 ) {
+				usleep( $pause * 1000 );
+			}
+		} while ( true );
 
 		if ( is_wp_error( $response ) ) {
+			self::note_outcome( $endpoint, false, 'failed', 0, $latency, $failure_ttl, $fail_key, $record, $trip );
 			return $response;
 		}
 
-		$status_code = wp_remote_retrieve_response_code( $response );
+		$status_code = (int) wp_remote_retrieve_response_code( $response );
 		$body_raw    = wp_remote_retrieve_body( $response );
 		$data        = json_decode( $body_raw, true );
+
+		// 5xx means Studio itself is struggling; 4xx is a healthy answer.
+		$server_error = $status_code >= 500;
+		self::note_outcome(
+			$endpoint,
+			! $server_error,
+			$server_error ? 'server_error' : ( $status_code >= 400 ? 'http_error' : 'ok' ),
+			$status_code,
+			$latency,
+			$failure_ttl,
+			$fail_key,
+			$record,
+			$trip
+		);
 
 		return [
 			'success'     => $status_code >= 200 && $status_code < 300,
 			'data'        => $data,
 			'status_code' => $status_code,
+			'headers'     => wp_remote_retrieve_headers( $response ),
 		];
+	}
+
+	/**
+	 * Build the WP_Error returned when a call is short-circuited locally.
+	 *
+	 * @param string $reason 'circuit_open' or 'recent_failure'.
+	 * @return \WP_Error
+	 */
+	private static function unavailable_error( $reason ) {
+		return new \WP_Error(
+			'studio_unavailable',
+			__( 'Create Studio is temporarily unreachable.', 'mediavine-create' ),
+			[
+				'status' => 503,
+				'reason' => $reason,
+			]
+		);
+	}
+
+	/**
+	 * Record a finished call: health history, breaker counters, negative cache.
+	 *
+	 * @param string $endpoint    Endpoint path.
+	 * @param bool   $healthy     False for transport failures and 5xx.
+	 * @param string $outcome     Health outcome label.
+	 * @param int    $status_code HTTP status (0 for transport failures).
+	 * @param int    $latency     Milliseconds.
+	 * @param int    $failure_ttl Negative-cache seconds, 0 for none.
+	 * @param string $fail_key    Negative-cache transient name.
+	 * @param bool   $record      Whether to add the call to the health history.
+	 * @param bool   $trip        Whether a failure counts toward the breaker.
+	 * @return void
+	 */
+	private static function note_outcome( $endpoint, $healthy, $outcome, $status_code, $latency, $failure_ttl, $fail_key, $record = true, $trip = true ) {
+		if ( $record ) {
+			Studio_Health::record( $endpoint, $outcome, $status_code, $latency );
+		}
+
+		if ( $healthy ) {
+			delete_transient( self::BREAKER_TRANSIENT );
+			if ( $failure_ttl > 0 ) {
+				delete_transient( $fail_key );
+			}
+			return;
+		}
+
+		if ( $trip ) {
+			$state = self::get_breaker_state();
+			++$state['failures'];
+			$state['probe_until'] = 0;
+			if ( $state['failures'] >= self::BREAKER_THRESHOLD ) {
+				$state['opened_at'] = time();
+			}
+			set_transient( self::BREAKER_TRANSIENT, $state, DAY_IN_SECONDS );
+		}
+
+		if ( $failure_ttl > 0 ) {
+			set_transient( $fail_key, 1, $failure_ttl );
+		}
+	}
+
+	/**
+	 * Current breaker state.
+	 *
+	 * @return array{failures:int,opened_at:int,probe_until:int}
+	 */
+	public static function get_breaker_state() {
+		$state = get_transient( self::BREAKER_TRANSIENT );
+		$state = is_array( $state ) ? $state : [];
+
+		return [
+			'failures'    => isset( $state['failures'] ) ? (int) $state['failures'] : 0,
+			'opened_at'   => isset( $state['opened_at'] ) ? (int) $state['opened_at'] : 0,
+			'probe_until' => isset( $state['probe_until'] ) ? (int) $state['probe_until'] : 0,
+		];
+	}
+
+	/**
+	 * Whether the breaker is currently open (cool-down or probe in flight).
+	 *
+	 * @return bool
+	 */
+	public static function is_breaker_open() {
+		$state = self::get_breaker_state();
+
+		return $state['failures'] >= self::BREAKER_THRESHOLD;
+	}
+
+	/**
+	 * Decide whether a non-critical call may go out.
+	 *
+	 * Closed: always. Open: no until the cool-down passes, then exactly one
+	 * half-open probe at a time (the slot is reserved for BREAKER_PROBE_WINDOW).
+	 * A probe success resets the breaker; a failure re-opens it.
+	 *
+	 * @return bool
+	 */
+	private static function breaker_allows_request() {
+		$state = self::get_breaker_state();
+
+		if ( $state['failures'] < self::BREAKER_THRESHOLD ) {
+			return true;
+		}
+
+		$now = time();
+
+		if ( $now < $state['opened_at'] + self::BREAKER_COOLDOWN ) {
+			return false;
+		}
+
+		if ( $now < $state['probe_until'] ) {
+			return false;
+		}
+
+		$state['probe_until'] = $now + self::BREAKER_PROBE_WINDOW;
+		set_transient( self::BREAKER_TRANSIENT, $state, DAY_IN_SECONDS );
+
+		return true;
 	}
 
 	/**
@@ -224,11 +468,13 @@ class Create_Studio_Client {
 	 * Studio only accepts free and free-plus here; a paid plan or live trial is
 	 * managed through Create Studio billing (Stripe), not this endpoint.
 	 *
-	 * @param string $tier Target tier: 'free' or 'free-plus'.
+	 * @param string $tier    Target tier: 'free' or 'free-plus'.
+	 * @param array  $options Optional request() options; the inline admin sync
+	 *                        passes its short timeout and critical => false.
 	 * @return array|\WP_Error Response array or \WP_Error.
 	 */
-	public static function set_subscription_tier( $tier ) {
-		return self::request( 'POST', '/sites/subscription-tier', [ 'tier' => $tier ] );
+	public static function set_subscription_tier( $tier, $options = [] ) {
+		return self::request( 'POST', '/sites/subscription-tier', [ 'tier' => $tier ], null, $options );
 	}
 
 	/**
@@ -287,13 +533,19 @@ class Create_Studio_Client {
 	 * GET /sites/status
 	 * Uses the site JWT token for authentication.
 	 *
-	 * @param int|null $timeout Optional request timeout in seconds. Defaults to DEFAULT_TIMEOUT.
+	 * @param int|null $timeout  Optional request timeout in seconds. Defaults to DEFAULT_TIMEOUT.
+	 * @param bool     $critical Default true. Only the automatic admin_init pull
+	 *                           passes false, so an open breaker skips it; manual
+	 *                           sync, connect and trial-end checks always go out.
 	 * @return array|false Array with 'connected', 'subscription_tier', 'site_id',
 	 *                     'payment_failed', 'grace_until', 'cancel_at_period_end',
-	 *                     'current_period_end' keys, or false on failure.
+	 *                     'current_period_end', 'promos' keys, or false on failure.
 	 */
-	public static function check_site_status( $timeout = null ) {
-		$options  = is_int( $timeout ) && $timeout > 0 ? [ 'timeout' => $timeout ] : [];
+	public static function check_site_status( $timeout = null, $critical = true ) {
+		$options = [ 'critical' => (bool) $critical ];
+		if ( is_int( $timeout ) && $timeout > 0 ) {
+			$options['timeout'] = $timeout;
+		}
 		// CS-84: Studio moves Sites.url to this address when it differs (same apex
 		// only). Rows registered with site_url() (WP core in a subfolder) otherwise
 		// point every Studio→site REST call at a folder that 404s.
@@ -342,6 +594,9 @@ class Create_Studio_Client {
 			// sends both keys; the period end is null when there is no subscription.
 			'cancel_at_period_end'         => ! empty( $data['cancel_at_period_end'] ),
 			'current_period_end'           => isset( $data['current_period_end'] ) && is_string( $data['current_period_end'] ) ? $data['current_period_end'] : '',
+			// Feature promos lending Pro features to everyone until ends_at
+			// (GateKeeper::sanitize_promos()). An older Studio omits the key: none.
+			'promos'                       => isset( $data['promos'] ) && is_array( $data['promos'] ) ? $data['promos'] : [],
 		];
 	}
 
@@ -377,32 +632,16 @@ class Create_Studio_Client {
 	 * @return array|\WP_Error Response array with 'success', 'data', 'status_code' keys, or \WP_Error.
 	 */
 	public static function auto_connect( $body ) {
-		$url = self::get_api_url() . '/sites/auto-connect';
-
-		$args = [
-			'headers' => [ 'Content-Type' => 'application/json' ],
-			'body'    => wp_json_encode( $body ),
-			'timeout' => self::AUTO_CONNECT_TIMEOUT,
-		];
-
-		// Disable SSL verification for local .test domains (Caddy local CA).
-		if ( str_contains( $url, '.test/' ) ) {
-			$args['sslverify'] = false;
-		}
-
-		$response = wp_remote_post( $url, $args );
-
-		if ( is_wp_error( $response ) ) {
-			return $response;
-		}
-
-		$status_code = wp_remote_retrieve_response_code( $response );
-
-		return [
-			'success'     => $status_code >= 200 && $status_code < 300,
-			'data'        => json_decode( wp_remote_retrieve_body( $response ), true ),
-			'status_code' => $status_code,
-		];
+		return self::request(
+			'POST',
+			'/sites/auto-connect',
+			$body,
+			null,
+			[
+				'auth'    => false,
+				'timeout' => self::AUTO_CONNECT_TIMEOUT,
+			]
+		);
 	}
 
 	/**

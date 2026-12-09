@@ -7,6 +7,7 @@ namespace Mediavine\Create;
  * Provides REST endpoints for managing featured reviews:
  * - PUT /mv-create/v1/reviews/{id}/featured - Toggle featured status
  * - GET /mv-create/v1/creations/{id}/featured-review - Get featured review for a card
+ * - POST /mv-create/v1/posts/{id}/featured-review-placement - Choose where a post shows its featured review
  */
 class Featured_Review_API extends Plugin {
 
@@ -42,11 +43,15 @@ class Featured_Review_API extends Plugin {
 					'methods'             => 'PUT',
 					'callback'            => [ $this, 'update_featured_status' ],
 					'args'                => [
-						'id' => [
+						'id'          => [
 							'required'          => true,
 							'validate_callback' => function( $param ) {
 								return is_numeric( $param );
 							},
+						],
+						'post_id'     => [
+							'required'          => false,
+							'sanitize_callback' => 'absint',
 						],
 						'is_featured' => [
 							'required'          => true,
@@ -62,6 +67,37 @@ class Featured_Review_API extends Plugin {
 						],
 					],
 					'permission_callback' => [ \Mediavine\Permissions::class, 'editor' ],
+				],
+			]
+		);
+
+		// POST /posts/{id}/featured-review-placement - Per-post automatic placement (post meta)
+		register_rest_route(
+			$route_namespace,
+			'/posts/(?P<id>\d+)/featured-review-placement',
+			[
+				[
+					'methods'             => 'POST',
+					'callback'            => [ $this, 'update_post_placement' ],
+					'args'                => [
+						'id'        => [
+							'required'          => true,
+							'validate_callback' => function( $param ) {
+								return is_numeric( $param );
+							},
+						],
+						'placement' => [
+							'required'          => true,
+							'validate_callback' => function( $param ) {
+								return is_string( $param ) && ( '' === $param || in_array( $param, Featured_Review::PLACEMENTS, true ) );
+							},
+						],
+						'card_id'   => [
+							'required'          => false,
+							'sanitize_callback' => 'absint',
+						],
+					],
+					'permission_callback' => [ $this, 'can_set_post_placement' ],
 				],
 			]
 		);
@@ -87,6 +123,78 @@ class Featured_Review_API extends Plugin {
 				],
 			]
 		);
+	}
+
+	/**
+	 * Permission for choosing a post's featured review placement.
+	 *
+	 * Edit rights on that post plus the featured-review feature gate.
+	 *
+	 * @param \WP_REST_Request $request The REST request object.
+	 * @return bool|\WP_Error
+	 */
+	public function can_set_post_placement( \WP_REST_Request $request ) {
+		$post_id = absint( $request->get_param( 'id' ) );
+
+		if ( ! $post_id || ! get_post( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
+			return new \WP_Error(
+				'rest_forbidden',
+				__( 'You are not allowed to change this post.', 'mediavine-create' ),
+				[ 'status' => rest_authorization_required_code() ]
+			);
+		}
+
+		if ( ! GateKeeper::can_access( GateKeeper::FEATURE_REVIEW_FEATURED ) ) {
+			return new \WP_Error(
+				'feature_gated',
+				sprintf(
+					/* translators: %s: list of subscription plans that unlock the feature (e.g. "Pro Guides or Pro Pass"). */
+					__( 'Featured reviews require a %s plan', 'mediavine-create' ),
+					GateKeeper::required_tiers_label( GateKeeper::FEATURE_REVIEW_FEATURED )
+				),
+				[
+					'status'      => 403,
+					'upgrade_url' => GateKeeper::get_upgrade_url(),
+				]
+			);
+		}
+
+		return true;
+	}
+
+	/**
+	 * Handle POST request to set (or clear) a post's featured review placement.
+	 *
+	 * Stored as post meta only; post content is never edited.
+	 *
+	 * @param \WP_REST_Request $request The REST request object.
+	 * @return \WP_REST_Response
+	 */
+	public function update_post_placement( \WP_REST_Request $request ) {
+		$post_id   = absint( $request->get_param( 'id' ) );
+		$placement = Featured_Review::sanitize_placement( $request->get_param( 'placement' ) );
+
+		if ( '' === $placement ) {
+			delete_post_meta( $post_id, Featured_Review::PLACEMENT_META );
+		} else {
+			update_post_meta( $post_id, Featured_Review::PLACEMENT_META, $placement );
+		}
+
+		$data = [
+			'post_id'             => $post_id,
+			'placement'           => $placement,
+			'effective_placement' => Featured_Review::placement_for_post( $post_id ),
+		];
+
+		$card_id = absint( $request->get_param( 'card_id' ) );
+		if ( $card_id ) {
+			$data['shows_on_post'] = Featured_Review::shows_on_post( $card_id, $post_id );
+		}
+
+		return new \WP_REST_Response( [
+			'success' => true,
+			'data'    => $data,
+		], 200 );
 	}
 
 	/**
@@ -163,6 +271,12 @@ class Featured_Review_API extends Plugin {
 		// Include previous featured ID if there was one
 		if ( $previous_featured_id ) {
 			$response_data['data']['previous_featured_id'] = $previous_featured_id;
+		}
+
+		// Tell the front-end action whether the post it was clicked on has a spot for it.
+		$post_id = absint( $request->get_param( 'post_id' ) );
+		if ( $is_featured && $post_id ) {
+			$response_data['data']['shows_on_post'] = Featured_Review::shows_on_post( $review->creation, $post_id );
 		}
 
 		return new \WP_REST_Response( $response_data, 200 );

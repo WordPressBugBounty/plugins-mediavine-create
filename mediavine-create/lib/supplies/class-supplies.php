@@ -19,6 +19,7 @@ class Supplies extends Plugin {
 			'type' => 'bigint(20)',
 			'key'  => true,
 		],
+		'uid'           => 'varchar(16)',
 		'original_text' => 'longtext',
 		'item'          => 'longtext',
 		'note'          => 'longtext',
@@ -33,6 +34,16 @@ class Supplies extends Plugin {
 			'default' => 1,
 		],
 	];
+
+	/**
+	 * Length of generated uids.
+	 */
+	const UID_LENGTH = 8;
+
+	/**
+	 * Characters used for generated uids (lowercase so they are safe in shortcode ids).
+	 */
+	const UID_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 	public static function get_instance() {
 		if ( null === self::$instance ) {
@@ -81,6 +92,7 @@ class Supplies extends Plugin {
 		$this->api = new Supplies_API();
 
 		add_filter( 'mv_custom_schema', [ $this, 'custom_schema' ] );
+		add_filter( 'mv_dbi_before_create_mv_supplies', [ __CLASS__, 'ensure_uid_before_create' ] );
 		add_action( 'rest_api_init', [ $this, 'routes' ] );
 	}
 
@@ -91,6 +103,111 @@ class Supplies extends Plugin {
 			'schema'     => $this->schema,
 		];
 		return $tables;
+	}
+
+	/**
+	 * Whether a value is usable as a supply uid.
+	 *
+	 * Matches the id charset the `[cre_supply]` shortcode accepts.
+	 *
+	 * @param mixed $uid Candidate uid.
+	 * @return bool
+	 */
+	public static function is_valid_uid( $uid ) {
+		return is_string( $uid ) && 1 === preg_match( '/^[A-Za-z0-9_-]{1,16}$/', $uid );
+	}
+
+	/**
+	 * Generate a uid that is not in `$taken`.
+	 *
+	 * @param string[] $taken Uids already used in the card.
+	 * @return string
+	 */
+	public static function generate_uid( array $taken = [] ) {
+		$taken = array_flip( $taken );
+		$max   = strlen( self::UID_ALPHABET ) - 1;
+		do {
+			$uid = '';
+			for ( $i = 0; $i < self::UID_LENGTH; $i++ ) {
+				$uid .= self::UID_ALPHABET[ wp_rand( 0, $max ) ];
+			}
+		} while ( isset( $taken[ $uid ] ) );
+		return $uid;
+	}
+
+	/**
+	 * Uids already used by a card's supplies.
+	 *
+	 * @param int $creation_id Card id.
+	 * @return string[]
+	 */
+	public static function get_creation_uids( $creation_id ) {
+		global $wpdb;
+		$table = self::$models_v2->mv_supplies->table_name;
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- direct $wpdb access on custom/plugin tables; values bound via prepare()
+		$uids = $wpdb->get_col( $wpdb->prepare( "SELECT uid FROM {$table} WHERE creation = %d AND uid IS NOT NULL AND uid <> ''", [ intval( $creation_id ) ] ) );
+		return is_array( $uids ) ? $uids : [];
+	}
+
+	/**
+	 * Filter for `mv_dbi_before_create_mv_supplies`.
+	 *
+	 * Every insert path (REST, restore, duplicate, importers) goes through the
+	 * model, so this one hook guarantees a supply always has a valid uid that is
+	 * unique in its card: a provided uid is kept, a missing/invalid one is filled,
+	 * and a uid already used by another row of the card is regenerated (the first
+	 * row inserted keeps it).
+	 *
+	 * @param array $data Row about to be inserted.
+	 * @return array
+	 */
+	public static function ensure_uid_before_create( $data ) {
+		if ( ! is_array( $data ) ) {
+			return $data;
+		}
+
+		$taken = ! empty( $data['creation'] ) ? self::get_creation_uids( $data['creation'] ) : [];
+		$uid   = isset( $data['uid'] ) ? $data['uid'] : null;
+
+		if ( ! self::is_valid_uid( $uid ) || in_array( $uid, $taken, true ) ) {
+			$uid = self::generate_uid( $taken );
+		}
+
+		$data['uid'] = $uid;
+		return $data;
+	}
+
+	/**
+	 * Match incoming supply texts to previous rows so a re-import keeps uids.
+	 *
+	 * Exact `original_text` only (each previous row used once). Position never
+	 * decides, matching the editor's text view: an edited line gets a new uid.
+	 *
+	 * @param array    $previous Previous rows as objects/arrays with `uid` and `original_text`, in order.
+	 * @param string[] $texts    Incoming original_text values, in order.
+	 * @return array<int,string> Map of incoming index => uid (unmatched indexes are absent).
+	 */
+	public static function match_previous_uids( array $previous, array $texts ) {
+		$previous = array_values( $previous );
+		$used     = [];
+		$map      = [];
+
+		foreach ( $texts as $index => $text ) {
+			foreach ( $previous as $prev_index => $row ) {
+				$row = (array) $row;
+				if ( isset( $used[ $prev_index ] ) || empty( $row['uid'] ) ) {
+					continue;
+				}
+				if ( (string) ( $row['original_text'] ?? '' ) === (string) $text ) {
+					$map[ $index ]       = $row['uid'];
+					$used[ $prev_index ] = true;
+					break;
+				}
+			}
+		}
+
+		return $map;
 	}
 
 	public static function delete_all_supplies( $creation_id, $type ) {

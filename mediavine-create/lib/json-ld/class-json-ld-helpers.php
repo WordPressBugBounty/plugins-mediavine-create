@@ -19,6 +19,8 @@ class JSON_LD_Helpers {
 		$content = str_replace( '</p>', "\n\n", $content );
 		// Remove <p> and lists
 		$content = str_replace( [ '<p>', '<ol>', '<ul>', '<li>' ], '', $content );
+		// Keep the words inside the instruction-step shortcodes (strip_shortcodes() would drop them)
+		$content = Shortcodes::unwrap_step_shortcodes( $content );
 		// Remove shortcodes
 		$content = strip_shortcodes( $content );
 		// Remove remaining HTML

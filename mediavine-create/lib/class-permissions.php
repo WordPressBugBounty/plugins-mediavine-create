@@ -69,6 +69,7 @@ class Permissions {
 		'/mv-create/v1/creations/(?P<id>\\d+)/featured-review' => 'Public featured review for a published creation',
 		'/mv-create/v1/products/debug-amazon-error'      => 'WP_DEBUG-only mock Amazon error (registered only when WP_DEBUG)',
 		'/mv-create/v1/reviews'                          => 'Public review create/list (validated and rate-limited in handlers)',
+		'/mv-create/v1/reviews/comment'                  => 'Public comments-mode rating; posts a WP comment (validated, rate-limited, WP moderation applies)',
 		'/mv-create/v1/reviews/(?P<review_id>\\d+)/responses' => 'Public GET of responses on a review (mutations use editor)',
 	];
 
@@ -84,6 +85,7 @@ class Permissions {
 	const CUSTOM_AUTH_CALLBACKS = [
 		'Mediavine\\Create\\Reviews_API::can_update_single_review',
 		'Mediavine\\Create\\Relations_Sync::rest_permission',
+		'Mediavine\\Create\\Featured_Review_API::can_set_post_placement',
 	];
 
 	/**
@@ -110,21 +112,31 @@ class Permissions {
 	public static function is_user_authorized( $api = null ) {
 		unset( $api );
 
-		$user = wp_get_current_user();
+		return self::user_has_access( get_current_user_id() );
+	}
 
-		$user_role_setting = \Mediavine\Settings::get_settings( 'mv_create_default_access_role' . $user->ID );
+	/**
+	 * Whether a given user may use Create, by the same rule as is_user_authorized().
+	 *
+	 * @param int $user_id User ID; 0 (nobody) never has access.
+	 * @return bool
+	 */
+	public static function user_has_access( $user_id ) {
+		$user_id = (int) $user_id;
+
+		$user_role_setting = \Mediavine\Settings::get_settings( 'mv_create_default_access_role' . $user_id );
 
 		if ( ! empty( $user_role_setting ) ) {
-			return current_user_can( $user_role_setting->value );
+			return user_can( $user_id, $user_role_setting->value );
 		}
 
 		$user_role_setting = \Mediavine\Settings::get_settings( 'mv_create_default_access_role' );
 
 		if ( ! empty( $user_role_setting ) ) {
-			return current_user_can( $user_role_setting->value );
+			return user_can( $user_id, $user_role_setting->value );
 		}
 
-		return current_user_can( 'publish_posts' );
+		return user_can( $user_id, 'publish_posts' );
 	}
 
 	/**

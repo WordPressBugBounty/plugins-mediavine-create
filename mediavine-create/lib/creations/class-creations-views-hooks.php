@@ -299,10 +299,12 @@ class Creations_Views_Hooks extends Creations_Views {
 		}
 
 		if ( empty( $args['print'] ) && $schema_display && ! empty( $args['creation']['json_ld'] ) ) {
-			$json_ld_output = '<script type="application/ld+json">' . JSON_LD_Runtime::strip_invalid_aggregate_rating( $args['creation']['json_ld'] ) . '</script>';
-			$allowed_tags   = [ 'script' => [ 'type' => true ] ];
+			$safe_json_ld = JSON_LD_Runtime::safe_json_for_script( JSON_LD_Runtime::strip_invalid_aggregate_rating( $args['creation']['json_ld'] ) );
+			if ( null !== $safe_json_ld ) {
+				$allowed_tags = [ 'script' => [ 'type' => true ] ];
 
-			echo wp_kses( $json_ld_output, $allowed_tags );
+				echo wp_kses( '<script type="application/ld+json">' . $safe_json_ld . '</script>', $allowed_tags );
+			}
 		}
 	}
 

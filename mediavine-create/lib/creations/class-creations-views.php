@@ -491,6 +491,14 @@ class Creations_Views extends Creations {
 			}
 		}
 
+		// Step name separator. The card stylesheet falls back to ":", so only a
+		// custom one is emitted. Carried on the card itself so renders outside the
+		// theme's wp_head (block editor preview, Interactive Mode) get it too.
+		$separator = Creations_Views_Step_Display::step_name_separator();
+		if ( ':' !== $separator ) {
+			$properties[] = '--cre-step-name-sep: "' . $separator . '";';
+		}
+
 		return implode( ' ', $properties );
 	}
 
@@ -710,6 +718,22 @@ class Creations_Views extends Creations {
 	}
 
 	/**
+	 * Depth of render_author_html() calls in progress: card-only shortcodes check it.
+	 *
+	 * @var int
+	 */
+	private static $author_html_depth = 0;
+
+	/**
+	 * Whether a Create card field is being rendered right now.
+	 *
+	 * @return bool
+	 */
+	public static function is_rendering_author_html() {
+		return self::$author_html_depth > 0;
+	}
+
+	/**
 	 * Expand the shortcodes in author-written card HTML (notes, instructions, the
 	 * video shortcode field) and sanitize the result.
 	 *
@@ -733,7 +757,14 @@ class Creations_Views extends Creations {
 			'data-noptimize' => true,
 		];
 
-		return wp_kses( do_shortcode( $html ), $allowed );
+		self::$author_html_depth++;
+		try {
+			$rendered = do_shortcode( $html );
+		} finally {
+			self::$author_html_depth--;
+		}
+
+		return wp_kses( $rendered, $allowed );
 	}
 
 	/**
@@ -804,7 +835,8 @@ class Creations_Views extends Creations {
 
 		// Rating_Policy owns the thresholds (mode, required level and the legacy
 		// `mv_create_ratings_*_threshold` filters).
-		$review_form_enabled      = Rating_Policy::form_enabled();
+		// In comments mode the CTA stays on; the client routes it to the comment form.
+		$review_form_enabled      = Rating_Policy::form_enabled() || Rating_Policy::comments_enabled();
 		$ratings_submit_threshold = Rating_Policy::submit_threshold();
 		$ratings_prompt_threshold = Rating_Policy::prompt_threshold();
 
@@ -823,6 +855,11 @@ class Creations_Views extends Creations {
 				'__SUBMIT_THRESHOLD__'   => $ratings_submit_threshold,
 				'__PX_BETWEEN_ADS__'     => $px_btwn_ads,
 				'__USER_ID__'            => get_current_user_id(),
+				// The page the reader is on; the comments-mode modal comments there.
+				'__POST_ID__'            => is_singular() ? (int) get_queried_object_id() : 0,
+				// Lets the comments-mode modal post as the logged-in reader. Empty for
+				// visitors, so a cached logged-out page never carries a stale nonce.
+				'__REST_NONCE__'         => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
 				'__REVIEW_LIMITS__'      => [
 					'author_name'    => Reviews_API::MAX_AUTHOR_NAME_LENGTH,
 					'review_title'   => Reviews_API::MAX_REVIEW_TITLE_LENGTH,
@@ -837,10 +874,21 @@ class Creations_Views extends Creations {
 					// The in-card CTA opens the review form, so ratings-only mode hides it.
 					'reviews_ctas'    => (bool) \Mediavine\Settings::get_setting('mv_create_reviews_ctas', false) && GateKeeper::can_access( GateKeeper::FEATURE_REVIEW_COLLECTION ) && $review_form_enabled,
 					'reviewPolicy'    => Rating_Policy::client_settings(),
+					// Site staff (can moderate comments) see read-only stars.
+					'canRate'         => Comment_Ratings::user_can_rate(),
+					// Sites that require login to comment: where logged-out readers sign in.
+					'commentLoginUrl' => ( get_option( 'comment_registration' ) && ! is_user_logged_in() ) ? wp_login_url( (string) get_permalink() ) : '',
 					'jtc_enabled'     => (bool) \Mediavine\Settings::get_setting('mv_create_enable_jump_to_recipe', false),
 					'asset_url'       => Plugin_Context::assets_url(),
 					'wakeLockEnabled' => (bool) \Mediavine\Settings::get_setting('mv_create_enable_hands_free_mode', false),
 					'canReplyToReviews' => \Mediavine\Permissions::is_user_authorized(),
+					// Front-end "Feature" action: same rule as the featured endpoint. Logged-in only.
+					'canFeatureReviews' => Featured_Review::user_can_feature(),
+					// Multi-card posts: the only card whose reviews can be featured here (0 = any).
+					'featureCardId'     => ( is_singular() && Featured_Review::user_can_feature() ) ? Featured_Review::post_card_id( (int) get_queried_object_id() ) : 0,
+					// Front-end "where should it show?" prompt saves per-post placement meta: edit rights on this post + the feature gate.
+					'canSetPostPlacement' => is_singular() && Featured_Review::user_can_set_placement( (int) get_queried_object_id() ),
+					'editPostLink'      => ( is_singular() && current_user_can( 'edit_post', (int) get_queried_object_id() ) ) ? (string) get_edit_post_link( (int) get_queried_object_id(), 'raw' ) : '',
 					'checklistsEnabled' => (bool) \Mediavine\Settings::get_setting('mv_create_enable_checklists', false) && GateKeeper::can_access( GateKeeper::FEATURE_CHECKLISTS ),
 					'checklistSections' => \Mediavine\Settings::get_setting('mv_create_checklist_sections', 'ingredients'),
 					'unitConversionEnabled' => (bool) \Mediavine\Settings::get_setting('mv_create_enable_unit_conversion', false) && GateKeeper::can_access( GateKeeper::FEATURE_UNIT_CONVERSION ),
@@ -943,6 +991,26 @@ class Creations_Views extends Creations {
 		return self::$available_image_sizes;
 	}
 
+	/**
+	 * Whether a post may show the cards it names to the current viewer: its
+	 * author has Create access (so could have published or placed any card),
+	 * and the viewer can read the post and isn't stopped by its password.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	public static function post_shows_its_cards_to_viewer( $post_id ) {
+		$post = $post_id ? get_post( $post_id ) : null;
+		if ( ! $post || post_password_required( $post ) ) {
+			return false;
+		}
+		if ( ! \Mediavine\Permissions::user_has_access( (int) $post->post_author ) ) {
+			return false;
+		}
+
+		return Creations::is_post_open_to_visitors( $post ) || current_user_can( 'read_post', $post->ID );
+	}
+
 	public static function prep_creation_view( $atts ) {
 		$id       = get_current_post_id();
 		$creation = self::$models_v2->mv_creations->find_one( $atts['key'] );
@@ -953,6 +1021,24 @@ class Creations_Views extends Creations {
 		}
 
 		self::maybe_self_heal_post_association( $creation, $id );
+
+		// The key is whatever number the post's author typed, so naming a card
+		// is not proof they may show it. A card renders (and republishes) when
+		// either this viewer could see it through the public routes, or the
+		// post showing it was written by someone with Create access and this
+		// viewer can read that post. The second case covers members reading a
+		// private post, and cards that were never published (legacy and
+		// migrated cards have an empty snapshot and publish on first view).
+		// A Contributor's draft or preview naming another author's card
+		// therefore renders nothing and publishes nothing.
+		$fresh = self::$models_v2->mv_creations->find_one( $creation->id );
+		if ( empty( $fresh->id ) ) {
+			return;
+		}
+		if ( ! self::is_publicly_visible( $fresh ) && ! self::post_shows_its_cards_to_viewer( $id ) ) {
+			return;
+		}
+		$creation = $fresh;
 
 		// This stays forever.
 		// This method checks several factors to decide if the card needs
@@ -1059,9 +1145,8 @@ class Creations_Views extends Creations {
 			// Remove hardcoded ad hints from instructions.
 			$published_creation['instructions'] = str_replace( '<div class="mv-create-target"><div class="mv_slot_target" data-slot="recipe"></div></div>', '', (string) $published_creation['instructions'] );
 
-			// Remove meta span tags from instructions.
-			$mv_schema_meta_regex               = get_shortcode_regex( [ 'mv_schema_meta' ] );
-			$published_creation['instructions'] = preg_replace( '/' . $mv_schema_meta_regex . '/s', '', $published_creation['instructions'] );
+			// Step names ([mv_schema_meta name="…"]) become a visible name span; the Card Appearance setting decides how it shows.
+			$published_creation['instructions'] = Creations_Views_Step_Display::render_step_names( $published_creation['instructions'] );
 
 			// Sanitize empty-ish fields, which may contain nothing but empty p tags.
 			$fields_to_check = [ 'instructions', 'notes' ];
@@ -1094,6 +1179,15 @@ class Creations_Views extends Creations {
 		$associated_posts = [];
 		if ( ! empty( $creation->associated_posts ) ) {
 			$associated_posts = json_decode( $creation->associated_posts ?: '[]' );
+		}
+		if ( ! is_array( $associated_posts ) ) {
+			$associated_posts = [];
+		}
+		// Only a post a visitor can open links a card to itself; a draft or
+		// preview that merely names the card must not.
+		$post = $post_id ? get_post( $post_id ) : null;
+		if ( ! $post || ! Creations::is_post_open_to_visitors( $post ) ) {
+			return;
 		}
 		if ( is_singular() && ! in_array( $post_id, $associated_posts, true ) ) {
 			self::associate_post_with_creation( $creation->id, $post_id );
@@ -1552,6 +1646,7 @@ class Creations_Views extends Creations {
 		<style>
 			:root {
 				--mv-create-radius: <?php echo esc_attr($radius_enabled); ?>;
+				--cre-step-name-sep: "<?php echo Creations_Views_Step_Display::step_name_separator(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- stripped of quotes, backslashes and angle brackets. ?>";
 			}
 		</style>
 	<?php
@@ -1995,6 +2090,76 @@ class Creations_Views extends Creations {
 	}
 
 	/**
+	 * Whether adjust_headings_level() will shift every heading down a level.
+	 *
+	 * @param array|object $creation Current creation data.
+	 *
+	 * @return bool
+	 */
+	public static function headings_are_shifted( $creation ) {
+		$creation = (array) $creation;
+
+		return 'h2' === \Mediavine\Settings::get_setting( self::$settings_group . '_primary_headings', 'h2' )
+			&& empty( $creation['title_hide'] );
+	}
+
+	/**
+	 * Retags the headings inside an author field (instructions, notes) by rank.
+	 *
+	 * The highest heading level present is a "section", every other level is a
+	 * "subsection". The final tags sit one (section) and two (subsection) levels
+	 * below the card's "Instructions" title: h4/h5 with the H2 setting, h3/h4 with
+	 * H1. Because adjust_headings_level() later shifts the whole card view, the
+	 * tags emitted here are pre-compensated for that shift so the result is exact.
+	 *
+	 * @param string       $html     Author HTML.
+	 * @param array|object $creation Current creation data.
+	 *
+	 * @return string
+	 */
+	public static function rank_headings( $html, $creation ) {
+		$html = (string) $html;
+		if ( ! preg_match_all( '#<h([1-6])(?=[\s>/])#i', $html, $found ) ) {
+			return $html;
+		}
+
+		$top = min( array_map( 'intval', $found[1] ) );
+		// Pre-shift tags. The global shift maps h3 to h4 and leaves h4/h5 alone.
+		$shifted = self::headings_are_shifted( $creation );
+		$section = 3;
+		$sub     = $shifted ? 5 : 4;
+
+		$tag_for = function ( $level ) use ( $top, $section, $sub ) {
+			return $level === $top ? $section : $sub;
+		};
+
+		// Opening tags: retag, keep attributes, and add a rank class for the card themes.
+		$html = preg_replace_callback(
+			'#<h([1-6])(?=[\s>/])([^>]*)>#i',
+			function ( $m ) use ( $top, $tag_for ) {
+				$level = (int) $m[1];
+				$class = $level === $top ? 'mv-create-heading-section' : 'mv-create-heading-subsection';
+				$attrs = $m[2];
+				if ( preg_match( '/\sclass\s*=\s*(["\'])(.*?)\1/is', $attrs ) ) {
+					$attrs = preg_replace( '/(\sclass\s*=\s*)(["\'])(.*?)\2/is', '$1$2$3 ' . $class . '$2', $attrs, 1 );
+				} else {
+					$attrs .= ' class="' . $class . '"';
+				}
+				return '<h' . $tag_for( $level ) . $attrs . '>';
+			},
+			$html
+		);
+
+		return preg_replace_callback(
+			'#</h([1-6])>#i',
+			function ( $m ) use ( $tag_for ) {
+				return '</h' . $tag_for( (int) $m[1] ) . '>';
+			},
+			$html
+		);
+	}
+
+	/**
 	 * Reduces headings from h1s to h2s and down if setting is set
 	 *
 	 * @param string $creation_view Current output of creation card
@@ -2004,10 +2169,7 @@ class Creations_Views extends Creations {
 	 */
 	public static function adjust_headings_level( $creation_view, $creation ) {
 		// Only adjust if setting to adjust set to true and title not hidden
-		if (
-			'h2' === \Mediavine\Settings::get_setting(self::$settings_group . '_primary_headings', 'h2') &&
-			empty($creation['title_hide'])
-		) {
+		if ( self::headings_are_shifted( $creation ) ) {
 			$headings = [
 				'<h3'  => '<h4',
 				'</h3' => '</h4',

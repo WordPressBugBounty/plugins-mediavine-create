@@ -414,6 +414,17 @@ class Publish extends Plugin {
 		$associated_posts = [];
 		if ( ! empty( $creation->associated_posts ) ) {
 			$associated_posts = json_decode( $creation->associated_posts ?: '[]', true );
+			// The published snapshot is public: only posts anyone can view get a title.
+			$associated_posts = array_filter(
+				(array) $associated_posts,
+				function ( $post_id ) {
+					$post   = get_post( (int) $post_id );
+					$status = $post ? get_post_status_object( $post->post_status ) : null;
+					$type   = $post ? get_post_type_object( $post->post_type ) : null;
+					return $status && $status->public && $type && $type->public;
+				}
+			);
+			$associated_posts = array_values( $associated_posts );
 			foreach ( $associated_posts as &$post ) {
 				$post = [
 					'id'    => $post,

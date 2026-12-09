@@ -489,7 +489,11 @@ class JSON_LD_Types {
 				continue;
 			}
 			if ( ! empty( $map_info['strip_brackets'] ) ) {
-				$list_data[ $key ] = $this->json_ld_helpers->strip_square_brackets( $list_value );
+				// Rows may hold inline formatting (bold, italic); structured data gets plain text. Only whole tags go, so a
+				// literal "<" ("(<1 cup sifted)", "x<y") stays.
+				$list_value        = preg_replace( '#</?[a-zA-Z][a-zA-Z0-9]*(?:\s[^<>]*)?/?>#', '', $list_value );
+				// The link's [brackets] go; the row's own brackets, saved as &#91; / &#93; in a linked row, are text.
+				$list_data[ $key ] = str_replace( [ '&#91;', '&#93;' ], [ '[', ']' ], $this->json_ld_helpers->strip_square_brackets( $list_value ) );
 			}
 		}
 
@@ -725,23 +729,67 @@ class JSON_LD_Types {
 
 			$step_sections[ $i ] = $section;
 
-			$text = $this->json_ld_helpers->remove_html( $li->textContent );
-			$url  = get_permalink( $creation['canonical_post_id'] );
-			$id   = $creation['id'];
-			$pos  = $i + 1;
+			// Tips ([cre_tip]) are HowToTips, not part of the step's own text or name.
+			$tips = [];
+			$text = null;
+			$tip_nodes = $xpath->query( './/span[contains(concat(" ", normalize-space(@class), " "), " mv-create-step-tip ")]', $li );
+			if ( $tip_nodes && $tip_nodes->length ) {
+				$text_li = $li->cloneNode( true );
+				$text_xp = new \DOMXPath( $text_li->ownerDocument );
+				foreach ( iterator_to_array( $text_xp->query( './/span[contains(concat(" ", normalize-space(@class), " "), " mv-create-step-tip ")]', $text_li ) ) as $tip_node ) {
+					$label = $text_xp->query( './/span[contains(concat(" ", normalize-space(@class), " "), " mv-create-step-tip-label ")]', $tip_node );
+					foreach ( iterator_to_array( $label ) as $label_node ) {
+						$label_node->parentNode->removeChild( $label_node );
+					}
+					$tip_text = trim( $this->json_ld_helpers->remove_html( $tip_node->textContent ) );
+					if ( '' !== $tip_text ) {
+						$tips[] = $tip_text;
+					}
+					$tip_node->parentNode->removeChild( $tip_node );
+				}
+				$text = trim( $this->json_ld_helpers->remove_html( $text_li->textContent ) );
+			}
+			if ( null === $text ) {
+				$text = $this->json_ld_helpers->remove_html( $li->textContent );
+			}
+			// A step that is only a tip has no text of its own: the tip becomes the step's text
+			// (HowToStep needs text) instead of leaving an empty text, name and HowToDirection.
+			if ( '' === $text && ! empty( $tips ) ) {
+				$text = array_shift( $tips );
+			}
+
+			$url = get_permalink( $creation['canonical_post_id'] );
+			$id  = $creation['id'];
+			$pos = $i + 1;
 
 			$steps[ $i ] = [
 				'@type' => 'HowToStep',
 				'text'  => $text,
 			];
 
+			if ( ! empty( $tips ) ) {
+				$steps[ $i ]['itemListElement'] = [
+					[
+						'@type' => 'HowToDirection',
+						'text'  => $text,
+					],
+				];
+				foreach ( $tips as $tip_text ) {
+					$steps[ $i ]['itemListElement'][] = [
+						'@type' => 'HowToTip',
+						'text'  => $tip_text,
+					];
+				}
+			}
+
 			if ( ( 'diy' === $creation['type'] ) || ( 'recipe' === $creation['type'] ) ) {
 				$steps[ $i ]['position'] = $pos;
 				$steps[ $i ]['name']     = wp_trim_words( $text, 8, '...' );
 				$steps[ $i ]['url']      = "$url#mv_create_{$id}_$pos";
 
-				$name_span = $li->getElementsByTagName( 'span' );
-				if ( $name_span->length && $name_span->item( 0 )->hasAttribute( 'data-schema-name' ) ) {
+				// The name span may follow a tip span, so look for it by attribute.
+				$name_span = $xpath->query( './/span[@data-schema-name][1]', $li );
+				if ( $name_span && $name_span->length ) {
 					$name_text = $name_span->item( 0 )->getAttribute( 'data-schema-name' );
 					if ( ! empty( $name_text ) ) {
 						$steps[ $i ]['name'] = $name_text;

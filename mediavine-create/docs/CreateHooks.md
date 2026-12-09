@@ -717,7 +717,7 @@ apply_filters( 'mv_create_review_mode', $mode ) : string $mode
 
 Applied in `lib/reviews/class-rating-policy.php`
 
-Overrides how readers leave feedback. `'reviews'` opens a review form after a rating; `'ratings'` saves every rating on click with no form. Any other value falls back to `'reviews'`.
+Overrides how readers leave feedback. `'reviews'` opens a review form after a rating; `'ratings'` saves every rating on click with no form; `'comments'` collects ratings through the native WordPress comment form (Pro Guides / Pro, `GateKeeper::FEATURE_REVIEW_COMMENTS`; sites without the tier fall back to `'reviews'`). Any other value falls back to `'reviews'`.
 
 **Parameters**
 
@@ -725,7 +725,7 @@ Overrides how readers leave feedback. `'reviews'` opens a review form after a ra
 
 **Returns**
 
-- `string` `'reviews'` or `'ratings'`
+- `string` `'reviews'`, `'ratings'` or `'comments'`
 
 ## Filter: mv_create_ratings_prompt_threshold
 
@@ -744,6 +744,97 @@ Allows developers to override Create's default ratings prompt threshold: ratings
 **Returns**
 
 - `float` Ratings prompt threshold
+
+## Filter: cre_create_user_can_rate
+
+```php
+apply_filters( 'cre_create_user_can_rate', $can, $user_id ) : bool $can
+```
+
+Applied in `lib/reviews/class-comment-ratings.php` (`Comment_Ratings::user_can_rate()`), used by the card script, the comment form and the comment-rating endpoint
+
+Whether a user may leave star ratings on cards. Site staff (users who can moderate comments) can still comment and reply, but don't rate, so their own ratings don't skew their cards. Return true to let staff rate.
+
+**Parameters**
+
+- `$can` Default: false for users with `moderate_comments`, true otherwise (including visitors)
+- `$user_id` User ID (0 for visitors)
+
+**Returns**
+
+- `bool` Whether the user may rate
+
+## Filter: cre_create_step_name_separator
+
+```php
+apply_filters( 'cre_create_step_name_separator', $separator, $key ) : string $separator
+```
+
+Applied in `lib/creations/class-creations-views-step-display.php` (`Creations_Views_Step_Display::step_name_separator()`)
+
+The text shown after a run-in step name ("Mix: Stir the…"). Publishers choose from a few options in Settings; use this filter for anything else. The result is printed inside a CSS string, so quotes, backslashes, `<`, `>`, braces, semicolons and control characters are removed and it is cut to 5 characters.
+
+**Parameters**
+
+- `$separator` Text for the chosen option: `:`, `.`, ` –` or empty
+- `$key` Chosen option: `colon`, `period`, `dash` or `none`
+
+**Returns**
+
+- `string` Text after the step name
+
+**Example**
+
+```php
+add_filter( 'cre_create_step_name_separator', function ( $separator, $key ) {
+	return 'dash' === $key ? ' —' : $separator;
+}, 10, 2 );
+```
+
+## Filter: cre_create_step_supplies_label
+
+```php
+apply_filters( 'cre_create_step_supplies_label', $label, $key ) : string $label
+```
+
+Applied in `lib/creations/class-creations-views-step-display.php` (`Creations_Views_Step_Display::ingredient_line_label()`)
+
+The label before a step's supply line, when Linked Supplies is "Supply line under the step". Publishers choose from a few options in Settings; use this filter for anything else. Return an empty string for no label. The label is escaped when printed.
+
+**Parameters**
+
+- `$label` Translated text for the chosen option: "For this step", "You'll need", "Uses" or empty
+- `$key` Chosen option: `for_step`, `need`, `uses` or `none`
+
+**Returns**
+
+- `string` Label text
+
+**Example**
+
+```php
+add_filter( 'cre_create_step_supplies_label', function ( $label, $key ) {
+	return 'for_step' === $key ? 'Ingredients for this step' : $label;
+}, 10, 2 );
+```
+
+## Filter: cre_create_comment_system
+
+```php
+apply_filters( 'cre_create_comment_system', $system ) : string $system
+```
+
+Applied in `lib/reviews/class-comments-setup.php` (`Comments_Setup::detect_system()`), used by the WordPress-comments setup wizard
+
+The comment system the wizard detected. `native` and `trellis` are supported; `wpdiscuz`, `jetpack`, `disqus` and `closed` block switching to comments mode. Override it when detection is wrong, e.g. a comment plugin Create doesn't recognize, or one you've switched off on recipe posts.
+
+**Parameters**
+
+- `$system` One of `native`, `trellis`, `wpdiscuz`, `jetpack`, `disqus`, `closed`
+
+**Returns**
+
+- `string` Comment system ID
 
 ## Filter: mv_create_ratings_submit_threshold
 

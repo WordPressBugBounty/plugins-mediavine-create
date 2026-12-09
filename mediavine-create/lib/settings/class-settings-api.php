@@ -421,15 +421,15 @@ if ( class_exists( 'Mediavine\Settings' ) ) {
 			}
 
 			// Call the Services API to request password reset
-			$response = wp_remote_post(
-				\Mediavine\Create\Plugin::$services_api_url . '/auth/request-password-reset',
+			// Unauthenticated and critical (user-initiated): never short-circuited.
+			$response = \Mediavine\Create\Create_Studio_Client::request(
+				'POST',
+				'/auth/request-password-reset',
+				[ 'email' => $email ],
+				null,
 				[
-					'headers'     => [
-						'Content-Type' => 'application/json',
-					],
-					'body'        => wp_json_encode( [ 'email' => $email ] ),
-					'timeout'     => 10,
-					'sslverify'   => true,
+					'auth'    => false,
+					'timeout' => 10,
 				]
 			);
 
@@ -444,9 +444,8 @@ if ( class_exists( 'Mediavine\Settings' ) ) {
 				);
 			}
 
-			$status_code = wp_remote_retrieve_response_code( $response );
-			$body        = wp_remote_retrieve_body( $response );
-			$data        = json_decode( $body, true );
+			$status_code = $response['status_code'];
+			$data        = $response['data'];
 
 			// If successful, set transient to enforce 5-minute wait before resend
 		if ( $status_code >= 200 && $status_code < 300 ) {

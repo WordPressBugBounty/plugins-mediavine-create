@@ -107,9 +107,21 @@ class Ingredient_Parse {
 			}
 			$ingredient['name'] = $split_string[0];
 		}
-		if ( preg_match( '/href=["\']?([^"\'>]+)["\']?/', $original_text, $match ) ) {
-			$ingredient['link'] = $match[1];
-			// grab just the text and wrap it in markdown format
+		// Read the href from the first real <a> tag; the processor is quote-aware, so
+		// `>` inside attribute values and "href=" appearing in plain text are handled.
+		$link_href = null;
+		$anchors   = new \WP_HTML_Tag_Processor( $original_text );
+		while ( null === $link_href && $anchors->next_tag( 'a' ) ) {
+			$href = $anchors->get_attribute( 'href' );
+			if ( is_string( $href ) && '' !== $href ) {
+				$link_href = $href;
+			}
+		}
+
+		if ( null !== $link_href ) {
+			$ingredient['link'] = $link_href;
+			// Replacing <a ...> with "[" swaps a tag for text, which WP_HTML_Tag_Processor
+			// cannot do (it only edits attributes), so this part stays regex.
 			$original_text = preg_replace( '/<a.+>/iU', '[', $original_text );
 			$original_text = str_replace( '</a>', ']', $original_text );
 		}

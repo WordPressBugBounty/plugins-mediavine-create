@@ -79,6 +79,12 @@ class Importers {
 	 * Handle migration from standalone plugin
 	 */
 	public function handle_standalone_migration() {
+		// admin_init also fires for logged-out admin-ajax.php and admin-post.php
+		// requests; deactivating a plugin is for a signed-in site admin only.
+		if ( ! current_user_can( 'activate_plugins' ) ) {
+			return;
+		}
+
 		// Check if standalone plugin is active
 		if ( ! function_exists( 'is_plugin_active' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';

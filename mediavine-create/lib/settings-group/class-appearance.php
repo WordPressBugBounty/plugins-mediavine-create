@@ -206,6 +206,321 @@ class Appearance implements Settings_Group {
 					'subgroup'      => 'card_display',
 				],
 			],
+			// Instruction steps (Card Display panel): how step names, tips and linked words show. One card class per setting (Creations_Views_Step_Display).
+			[
+				'slug'  => Plugin::$settings_group . '_step_names',
+				'value' => 'runin',
+				'group' => Plugin::$settings_group . '_appearance',
+				'order' => 80,
+				'data'  => [
+					'type'          => 'select',
+					'label'         => __( 'Step Names', 'mediavine-create' ),
+					'instructions'  => __( 'How a step\'s name shows with its text.', 'mediavine-create' ),
+					'default_label' => __( 'Bold, before the step', 'mediavine-create' ),
+					'subgroup'      => 'card_display',
+					'gated'         => GateKeeper::FEATURE_ADVANCED_STEPS,
+					'options'       => [
+						[
+							'label' => __( 'Hidden', 'mediavine-create' ),
+							'short' => __( 'Hidden', 'mediavine-create' ),
+							'value' => 'hidden',
+						],
+						[
+							'label' => __( 'Bold, before the step', 'mediavine-create' ),
+							'short' => __( 'Bold before', 'mediavine-create' ),
+							'value' => 'runin',
+						],
+						[
+							'label' => __( 'Small label above the step', 'mediavine-create' ),
+							'short' => __( 'Label above', 'mediavine-create' ),
+							'value' => 'eyebrow',
+						],
+						[
+							'label' => __( 'Bold line above the step', 'mediavine-create' ),
+							'short' => __( 'Bold line above', 'mediavine-create' ),
+							'value' => 'line',
+						],
+					],
+				],
+			],
+			[
+				'slug'  => Plugin::$settings_group . '_step_name_separator',
+				'value' => 'colon',
+				'group' => Plugin::$settings_group . '_appearance',
+				'order' => 81,
+				'data'  => [
+					'type'               => 'select',
+					'label'              => __( 'Step Name Separator', 'mediavine-create' ),
+					'instructions'       => __( 'Shown after a step\'s name when Step Names is "Bold, before the step".', 'mediavine-create' ),
+					'default_label'      => __( 'Colon', 'mediavine-create' ),
+					'subgroup'           => 'card_display',
+					'gated'              => GateKeeper::FEATURE_ADVANCED_STEPS,
+					'dependent_on_value' => [
+						'slug'  => Plugin::$settings_group . '_step_names',
+						'oneOf' => [ 'runin' ],
+					],
+					'options'            => [
+						[
+							'label' => __( 'Colon', 'mediavine-create' ),
+							'short' => ':',
+							'value' => 'colon',
+						],
+						[
+							'label' => __( 'Period', 'mediavine-create' ),
+							'short' => '.',
+							'value' => 'period',
+						],
+						[
+							'label' => __( 'Dash', 'mediavine-create' ),
+							'short' => '–',
+							'value' => 'dash',
+						],
+						[
+							'label' => __( 'Nothing after the name', 'mediavine-create' ),
+							'short' => __( 'None', 'mediavine-create' ),
+							'value' => 'none',
+						],
+					],
+				],
+			],
+			[
+				'slug'  => Plugin::$settings_group . '_step_tips',
+				'value' => 'rule',
+				'group' => Plugin::$settings_group . '_appearance',
+				'order' => 82,
+				'data'  => [
+					'type'          => 'select',
+					'label'         => __( 'Step Tips', 'mediavine-create' ),
+					'instructions'  => __( 'How a tip shows under its step.', 'mediavine-create' ),
+					'default_label' => __( 'Line at the side', 'mediavine-create' ),
+					'subgroup'      => 'card_display',
+					'gated'         => GateKeeper::FEATURE_ADVANCED_STEPS,
+					'options'       => [
+						[
+							'label' => __( 'Hidden', 'mediavine-create' ),
+							'short' => __( 'Hidden', 'mediavine-create' ),
+							'value' => 'hidden',
+						],
+						[
+							'label' => __( 'Small muted text', 'mediavine-create' ),
+							'short' => __( 'Muted', 'mediavine-create' ),
+							'value' => 'muted',
+						],
+						[
+							'label' => __( 'Line at the side', 'mediavine-create' ),
+							'short' => __( 'Side line', 'mediavine-create' ),
+							'value' => 'rule',
+						],
+						[
+							'label' => __( 'Shaded box', 'mediavine-create' ),
+							'short' => __( 'Shaded box', 'mediavine-create' ),
+							'value' => 'box',
+						],
+						[
+							'label' => __( 'Italic', 'mediavine-create' ),
+							'short' => __( 'Italic', 'mediavine-create' ),
+							'value' => 'italic',
+						],
+					],
+				],
+			],
+			[
+				'slug'  => Plugin::$settings_group . '_step_tips_color',
+				'value' => 'neutral',
+				'group' => Plugin::$settings_group . '_appearance',
+				'order' => 83,
+				'data'  => [
+					'type'               => 'select',
+					'label'              => __( 'Tip Accent Color', 'mediavine-create' ),
+					'instructions'       => __( 'Color of the side line, shaded box and bulb on a step tip.', 'mediavine-create' ),
+					'default_label'      => __( 'Neutral', 'mediavine-create' ),
+					'subgroup'           => 'card_display',
+					'gated'              => GateKeeper::FEATURE_ADVANCED_STEPS,
+					'options'            => [
+						[
+							'label' => __( 'Neutral', 'mediavine-create' ),
+							'short' => __( 'Neutral', 'mediavine-create' ),
+							'value' => 'neutral',
+						],
+						[
+							'label' => __( 'Primary color', 'mediavine-create' ),
+							'short' => __( 'Primary', 'mediavine-create' ),
+							'value' => 'primary',
+						],
+						[
+							'label' => __( 'Secondary color', 'mediavine-create' ),
+							'short' => __( 'Secondary', 'mediavine-create' ),
+							'value' => 'secondary',
+						],
+					],
+					'dependent_on_value' => [
+						'slug'  => Plugin::$settings_group . '_step_tips',
+						'oneOf' => [ 'rule', 'box' ],
+					],
+				],
+			],
+			[
+				'slug'  => Plugin::$settings_group . '_step_products',
+				'value' => 'ext',
+				'group' => Plugin::$settings_group . '_appearance',
+				'order' => 84,
+				'data'  => [
+					'type'          => 'select',
+					'label'         => __( 'Linked Products', 'mediavine-create' ),
+					'instructions'  => __( 'How words linked to one of the card\'s products show in the instructions.', 'mediavine-create' ),
+					'default_label' => __( 'Underline with arrow', 'mediavine-create' ),
+					'subgroup'      => 'card_display',
+					'gated'         => GateKeeper::FEATURE_ADVANCED_STEPS,
+					'options'       => [
+						[
+							'label' => __( 'Hidden', 'mediavine-create' ),
+							'short' => __( 'Hidden', 'mediavine-create' ),
+							'value' => 'hidden',
+						],
+						[
+							'label' => __( 'Underline', 'mediavine-create' ),
+							'short' => __( 'Underline', 'mediavine-create' ),
+							'value' => 'underline',
+						],
+						[
+							'label' => __( 'Underline with arrow', 'mediavine-create' ),
+							'short' => __( 'Underline + arrow', 'mediavine-create' ),
+							'value' => 'ext',
+						],
+						[
+							'label' => __( 'Tag icon', 'mediavine-create' ),
+							'short' => __( 'Tag icon', 'mediavine-create' ),
+							'value' => 'tag',
+						],
+					],
+				],
+			],
+			[
+				'slug'  => Plugin::$settings_group . '_step_supplies',
+				'value' => 'pill',
+				'group' => Plugin::$settings_group . '_appearance',
+				'order' => 85,
+				'data'  => [
+					'type'          => 'select',
+					'label'         => __( 'Linked Supplies', 'mediavine-create' ),
+					'instructions'  => __( 'How words linked to an ingredient, tool or material show in the instructions.', 'mediavine-create' ),
+					'default_label' => __( 'Amount before the word', 'mediavine-create' ),
+					'subgroup'      => 'card_display',
+					'gated'         => GateKeeper::FEATURE_ADVANCED_STEPS,
+					'options'       => [
+						[
+							'label' => __( 'Hidden', 'mediavine-create' ),
+							'short' => __( 'Hidden', 'mediavine-create' ),
+							'value' => 'hidden',
+						],
+						[
+							'label' => __( 'Bold', 'mediavine-create' ),
+							'short' => __( 'Bold', 'mediavine-create' ),
+							'value' => 'bold',
+						],
+						[
+							'label' => __( 'Amount on hover or tap', 'mediavine-create' ),
+							'short' => __( 'On hover', 'mediavine-create' ),
+							'value' => 'hover',
+						],
+						[
+							'label' => __( 'Amount after the word', 'mediavine-create' ),
+							'short' => __( 'After word', 'mediavine-create' ),
+							'value' => 'paren',
+						],
+						[
+							'label' => __( 'Amount before the word', 'mediavine-create' ),
+							'short' => __( 'Before word', 'mediavine-create' ),
+							'value' => 'pill',
+						],
+						[
+							'label' => __( 'Highlighted; tap to find it in the ingredients', 'mediavine-create' ),
+							'short' => __( 'Highlighted', 'mediavine-create' ),
+							'value' => 'mark',
+						],
+						[
+							'label' => __( 'Supply line under the step', 'mediavine-create' ),
+							'short' => __( 'Line below', 'mediavine-create' ),
+							'value' => 'uses',
+						],
+					],
+				],
+			],
+			[
+				'slug'  => Plugin::$settings_group . '_step_supplies_color',
+				'value' => 'primary',
+				'group' => Plugin::$settings_group . '_appearance',
+				'order' => 86,
+				'data'  => [
+					'type'               => 'select',
+					'label'              => __( 'Highlight Color', 'mediavine-create' ),
+					'instructions'       => __( 'Color of the highlight behind a linked word.', 'mediavine-create' ),
+					'default_label'      => __( 'Primary color', 'mediavine-create' ),
+					'subgroup'           => 'card_display',
+					'gated'              => GateKeeper::FEATURE_ADVANCED_STEPS,
+					'options'            => [
+						[
+							'label' => __( 'Gold', 'mediavine-create' ),
+							'short' => __( 'Gold', 'mediavine-create' ),
+							'value' => 'gold',
+						],
+						[
+							'label' => __( 'Primary color', 'mediavine-create' ),
+							'short' => __( 'Primary', 'mediavine-create' ),
+							'value' => 'primary',
+						],
+						[
+							'label' => __( 'Secondary color', 'mediavine-create' ),
+							'short' => __( 'Secondary', 'mediavine-create' ),
+							'value' => 'secondary',
+						],
+					],
+					'dependent_on_value' => [
+						'slug'  => Plugin::$settings_group . '_step_supplies',
+						'oneOf' => [ 'mark' ],
+					],
+				],
+			],
+			[
+				'slug'  => Plugin::$settings_group . '_step_supplies_label',
+				'value' => 'for_step',
+				'group' => Plugin::$settings_group . '_appearance',
+				'order' => 87,
+				'data'  => [
+					'type'               => 'select',
+					'label'              => __( 'Supply Line Label', 'mediavine-create' ),
+					'instructions'       => __( 'Shown before the supply line when Linked Supplies is set to "Supply line under the step".', 'mediavine-create' ),
+					'default_label'      => __( 'For this step', 'mediavine-create' ),
+					'subgroup'           => 'card_display',
+					'gated'              => GateKeeper::FEATURE_ADVANCED_STEPS,
+					'dependent_on_value' => [
+						'slug'  => Plugin::$settings_group . '_step_supplies',
+						'oneOf' => [ 'uses' ],
+					],
+					'options'            => [
+						[
+							'label' => __( 'For this step', 'mediavine-create' ),
+							'short' => __( 'For this step', 'mediavine-create' ),
+							'value' => 'for_step',
+						],
+						[
+							'label' => __( 'You\'ll need', 'mediavine-create' ),
+							'short' => __( 'You\'ll need', 'mediavine-create' ),
+							'value' => 'need',
+						],
+						[
+							'label' => __( 'Uses', 'mediavine-create' ),
+							'short' => __( 'Uses', 'mediavine-create' ),
+							'value' => 'uses',
+						],
+						[
+							'label' => __( 'No label', 'mediavine-create' ),
+							'short' => __( 'None', 'mediavine-create' ),
+							'value' => 'none',
+						],
+					],
+				],
+			],
 			// CSS Overrides subgroup
 			[
 				'slug'  => Plugin::$settings_group . '_aggressive_lists',

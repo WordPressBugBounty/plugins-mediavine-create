@@ -373,6 +373,23 @@ class EasyRecipeDocument extends EasyRecipeDOMDocument {
 	}
 
 	/**
+	 * Whether any <img> in $html already has the "photo" class
+	 *
+	 * @param string $html The html to search
+	 *
+	 * @return bool
+	 */
+	private function hasImgWithPhotoClass( $html ) {
+		$processor = new \WP_HTML_Tag_Processor( (string) $html );
+		while ( $processor->next_tag( 'img' ) ) {
+			if ( $processor->has_class( 'photo' ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Find the first <img> in $html and add the class name "photo" to it
 	 *
 	 * If no <img> is found, returns false
@@ -383,25 +400,23 @@ class EasyRecipeDocument extends EasyRecipeDOMDocument {
 	 * @return boolean/string The adjusted html if an <img> was found, else false
 	 */
 	private function makePhotoClass( $html ) {
-		if ( ! @preg_match( '/^(.*?)<img ([^>]+>)(.*)$/si', $html, $regs ) ) {
+		$processor = new \WP_HTML_Tag_Processor( $html );
+		if ( ! $processor->next_tag( 'img' ) ) {
 			return false;
 		}
-		$preamble   = $regs[1];
-		$imgTag     = $regs[2];
-		$postscript = $regs[3];
+
 		/*
 		* If there's no "class", add one else add "photo" to the existing one
 		* Don't bother checking if "photo" already exists if there's an existing class
 		*/
-		if ( @preg_match( '/^(.*)class="([^"]*".*)$/si', $imgTag, $regs ) ) {
-			$imgTag = '<img ' . $regs[1] . 'class="photo ' . $regs[2];
+		$class = $processor->get_attribute( 'class' );
+		if ( is_string( $class ) && '' !== $class ) {
+			$processor->set_attribute( 'class', 'photo ' . $class );
 		} else {
-			$imgTag = '<img class="photo" ' . $imgTag;
+			$processor->set_attribute( 'class', 'photo' );
 		}
-		/*
-		* Re-assemble the content
-		*/
-		return "$preamble$imgTag$postscript";
+
+		return $processor->get_updated_html();
 	}
 
 	/**
@@ -412,18 +427,8 @@ class EasyRecipeDocument extends EasyRecipeDOMDocument {
 		/*
 		* Check to see if there's an image anywhere in the post that already has a photo class
 		*/
-		@preg_match_all( self::regexImg, $this->preEasyRecipe, $result, PREG_PATTERN_ORDER );
-		foreach ( $result[1] as $img ) {
-			if ( preg_match( self::regexPhotoClass, $img ) ) {
-				return;
-			}
-		}
-
-		@preg_match_all( self::regexImg, $this->postEasyRecipe, $result, PREG_PATTERN_ORDER );
-		foreach ( $result[1] as $img ) {
-			if ( preg_match( self::regexPhotoClass, $img ) ) {
-				return;
-			}
+		if ( $this->hasImgWithPhotoClass( $this->preEasyRecipe ) || $this->hasImgWithPhotoClass( $this->postEasyRecipe ) ) {
+			return;
 		}
 
 		// if (@preg_match(self::regexPhotoClass, $this->preEasyRecipe)) {

@@ -49,6 +49,17 @@ class Feedback_API {
 			'php_version'     => PHP_VERSION,
 		];
 
+		// What kind of report this is (e.g. "beta-feedback:continuous"), so Studio
+		// can tell feedback notes from errors. Optional, short, slug-like.
+		$context = strtolower( (string) $request->get_param( 'context' ) );
+		if ( '' !== $context && preg_match( '/^[a-z0-9:_-]{1,64}$/', $context ) ) {
+			$body['context'] = $context;
+		}
+		$severity = (string) $request->get_param( 'severity' );
+		if ( in_array( $severity, [ 'info', 'warning', 'error' ], true ) ) {
+			$body['severity'] = $severity;
+		}
+
 		$screenshot = $request->get_param( 'screenshot_base64' );
 		if ( ! empty( $screenshot ) ) {
 			$body['screenshot_base64'] = $screenshot;

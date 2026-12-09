@@ -27,6 +27,120 @@ class Dashboard_API {
 	 */
 	public function init() {
 		add_action( 'rest_api_init', [ $this, 'register_routes' ] );
+		add_action( Plugin::PLUGIN_DOMAIN . '_plugin_updated', [ __CLASS__, 'record_updated_from' ], 20 );
+	}
+
+	/**
+	 * Option holding the version the site last updated from. Unset on a fresh
+	 * install, so the release notes never open on their own there.
+	 */
+	const OPTION_UPDATED_FROM = 'mv_create_release_notes_updated_from';
+
+	/**
+	 * User meta holding the plugin version whose release notes this user last saw.
+	 */
+	const USER_META_RELEASE_NOTES_SEEN = 'mv_create_release_notes_seen';
+
+	/**
+	 * User meta holding the newest minor ("3.2") whose Settings "What's New"
+	 * page this user was landed on, so Settings opens there only once.
+	 */
+	const USER_META_SETTINGS_LANDED = 'cre_create_settings_landed';
+
+	/**
+	 * User meta holding the minor ("3.2") whose header "What's new" pill this
+	 * user dismissed. Only hides the pill; the notes stay unseen.
+	 */
+	const USER_META_PILL_DISMISSED = 'cre_create_whats_new_pill_dismissed';
+
+	/**
+	 * Remember the version an update came from, so the dashboard can open the
+	 * release notes once for each user after it. Only an update into a new
+	 * minor replaces it: a later patch (3.2.0 → 3.2.1) must not overwrite
+	 * 3.1.5 with 3.2.0, or users who haven't visited yet would never see the
+	 * 3.2 notes open.
+	 *
+	 * @param string $last_version The previously installed version. Equals the
+	 *                             current version on a fresh install.
+	 * @return void
+	 */
+	public static function record_updated_from( $last_version ) {
+		$last_version = (string) $last_version;
+		if ( '' === $last_version || version_compare( $last_version, Plugin::VERSION, '>=' ) ) {
+			return;
+		}
+		if ( self::minor_of( $last_version ) === self::minor_of( Plugin::VERSION ) ) {
+			return;
+		}
+		update_option( self::OPTION_UPDATED_FROM, $last_version, false );
+	}
+
+	/**
+	 * "3.2.1" → "3.2".
+	 *
+	 * @param string $version Dotted version.
+	 * @return string
+	 */
+	private static function minor_of( $version ) {
+		return implode( '.', array_slice( explode( '.', (string) $version ), 0, 2 ) );
+	}
+
+	/**
+	 * Release-notes state for the current user, localized for the admin.
+	 *
+	 * @return array{seen: string, updated_from: string, manage: bool, settings_landed: string, pill_dismissed: string}
+	 */
+	public static function release_notes_state() {
+		return [
+			'seen'            => (string) get_user_meta( get_current_user_id(), self::USER_META_RELEASE_NOTES_SEEN, true ),
+			'updated_from'    => (string) get_option( self::OPTION_UPDATED_FROM, '' ),
+			// Feature links go to Settings, which needs manage_options.
+			'manage'          => current_user_can( 'manage_options' ),
+			'settings_landed' => (string) get_user_meta( get_current_user_id(), self::USER_META_SETTINGS_LANDED, true ),
+			'pill_dismissed'  => (string) get_user_meta( get_current_user_id(), self::USER_META_PILL_DISMISSED, true ),
+		];
+	}
+
+	/**
+	 * Mark the current version's release notes as seen by the current user.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public function mark_release_notes_seen() {
+		update_user_meta( get_current_user_id(), self::USER_META_RELEASE_NOTES_SEEN, Plugin::VERSION );
+		return new \WP_REST_Response( [ 'seen' => Plugin::VERSION ], 200 );
+	}
+
+	/**
+	 * Remember that the current user was landed on Settings' "What's New" page
+	 * for a minor (e.g. "3.2"), so it happens once.
+	 *
+	 * @param \WP_REST_Request $request Request with `minor`.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function mark_settings_landed( $request ) {
+		$minor = (string) $request->get_param( 'minor' );
+		if ( ! preg_match( '/^\d+\.\d+$/', $minor ) ) {
+			return new \WP_Error( 'cre_invalid_minor', __( 'Invalid version.', 'mediavine-create' ), [ 'status' => 400 ] );
+		}
+		update_user_meta( get_current_user_id(), self::USER_META_SETTINGS_LANDED, $minor );
+		return new \WP_REST_Response( [ 'settings_landed' => $minor ], 200 );
+	}
+
+	/**
+	 * Remember that the current user dismissed the header "What's new" pill for
+	 * a minor (e.g. "3.2"). The release notes stay unseen.
+	 *
+	 * @param \WP_REST_Request $request Request with `minor`.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function dismiss_whats_new_pill( $request ) {
+		$minor = (string) $request->get_param( 'minor' );
+		if ( ! preg_match( '/^\d+\.\d+$/', $minor ) ) {
+			return new \WP_Error( 'cre_invalid_minor', __( 'Invalid version.', 'mediavine-create' ), [ 'status' => 400 ] );
+		}
+		update_user_meta( get_current_user_id(), self::USER_META_PILL_DISMISSED, $minor );
+		return new \WP_REST_Response( [ 'pill_dismissed' => $minor ], 200 );
 	}
 
 	/**
@@ -85,6 +199,36 @@ class Dashboard_API {
 				[
 					'methods'             => 'POST',
 					'callback'            => [ $this, 'dismiss_tip' ],
+					'permission_callback' => [ \Mediavine\Permissions::class, 'editor' ],
+				],
+			]
+		);
+
+		register_rest_route(
+			$namespace, '/dashboard/release-notes/seen', [
+				[
+					'methods'             => 'POST',
+					'callback'            => [ $this, 'mark_release_notes_seen' ],
+					'permission_callback' => [ \Mediavine\Permissions::class, 'editor' ],
+				],
+			]
+		);
+
+		register_rest_route(
+			$namespace, '/dashboard/release-notes/settings-landed', [
+				[
+					'methods'             => 'POST',
+					'callback'            => [ $this, 'mark_settings_landed' ],
+					'permission_callback' => [ \Mediavine\Permissions::class, 'admin' ],
+				],
+			]
+		);
+
+		register_rest_route(
+			$namespace, '/dashboard/release-notes/pill-dismissed', [
+				[
+					'methods'             => 'POST',
+					'callback'            => [ $this, 'dismiss_whats_new_pill' ],
 					'permission_callback' => [ \Mediavine\Permissions::class, 'editor' ],
 				],
 			]
@@ -653,7 +797,7 @@ class Dashboard_API {
 	 * @return \WP_REST_Response
 	 */
 	public function get_tips( $request ) {
-		$cached = false || get_transient( 'mv_create_dashboard_tips' );
+		$cached = get_transient( 'mv_create_dashboard_tips' );
 		if ( false !== $cached ) {
 			$tips = json_decode( $cached, true );
 			if ( is_array( $tips ) ) {
@@ -661,28 +805,11 @@ class Dashboard_API {
 			}
 		}
 
-		// Fetch from Create Studio (use $services_api_url which resolves correctly inside Docker).
-		$feed_url = rtrim( \Mediavine\Create\Plugin::$services_api_url, '/' ) . '/plugin/tips';
-		$response = wp_remote_get( $feed_url, [
-			'timeout' => 5,
-			'headers' => [ 'Accept' => 'application/json' ],
-		] );
+		$tips = self::fetch_feed( '/plugin/tips', 'mv_create_dashboard_tips', HOUR_IN_SECONDS );
 
-		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
-			// return new \WP_REST_Response( $this->prepare_tips( $this->get_fallback_tips() ), 200 );
-			return new \WP_REST_Response( [ 'error' => 'Remote fetch failed' ], 200 );
+		if ( is_wp_error( $tips ) ) {
+			return new \WP_REST_Response( [ 'error' => $tips->get_error_message() ], 200 );
 		}
-
-		$body = wp_remote_retrieve_body( $response );
-		$tips = json_decode( $body, true );
-
-		if ( ! is_array( $tips ) ) {
-			// return new \WP_REST_Response( $this->prepare_tips( $this->get_fallback_tips() ), 200 );
-			return new \WP_REST_Response( [ 'error' => 'Invalid response body' ], 200 );
-		}
-
-		// Cache for 1 hour.
-		set_transient( 'mv_create_dashboard_tips', $body, HOUR_IN_SECONDS );
 
 		return new \WP_REST_Response( $this->prepare_tips( $tips ), 200 );
 	}
@@ -874,25 +1001,11 @@ class Dashboard_API {
 			}
 		}
 
-		$feed_url = rtrim( Plugin::$services_api_url, '/' ) . '/plugin/broadcasts?tier=' . GateKeeper::tier_for_broadcasts() . '&create_version=' . Plugin::VERSION;
-		$response = wp_remote_get( $feed_url, [
-			'timeout' => 5,
-			'headers' => [ 'Accept' => 'application/json' ],
-		] );
+		$broadcasts = self::fetch_broadcasts();
 
-		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
-			return new \WP_REST_Response( [ 'error' => 'Remote fetch failed' ], 200 );
+		if ( is_wp_error( $broadcasts ) ) {
+			return new \WP_REST_Response( [ 'error' => $broadcasts->get_error_message() ], 200 );
 		}
-
-		$body       = wp_remote_retrieve_body( $response );
-		$broadcasts = json_decode( $body, true );
-
-		if ( ! is_array( $broadcasts ) ) {
-			return new \WP_REST_Response( [ 'error' => 'Invalid response body' ], 200 );
-		}
-
-		$ttl = Plugin_Context::is_dev_mode() ? 3 * MINUTE_IN_SECONDS : DAY_IN_SECONDS;
-		set_transient( 'mv_create_broadcasts', $body, $ttl );
 
 		return new \WP_REST_Response( $this->prepare_broadcasts( $broadcasts ), 200 );
 	}
@@ -957,6 +1070,77 @@ class Dashboard_API {
 	}
 
 	/**
+	 * Seconds a failed feed fetch is remembered, so an unreachable Studio costs
+	 * one short timeout per window instead of one per admin page load.
+	 */
+	const FEED_FAILURE_TTL = 10 * MINUTE_IN_SECONDS;
+
+	/**
+	 * Timeout in seconds for the unauthenticated tips/broadcast feeds. These run
+	 * ahead of admin page renders, so they must fail fast.
+	 */
+	const FEED_TIMEOUT = 3;
+
+	/**
+	 * Fetch a Studio feed through the shared client and cache the good result.
+	 *
+	 * Unauthenticated and non-critical: an open circuit breaker or a recent
+	 * failure (FEED_FAILURE_TTL) short-circuits with no network call. The URL is
+	 * resolved by the client from Plugin::$services_api_url, so the Docker-
+	 * internal base URL used locally is preserved.
+	 *
+	 * @param string $endpoint  Feed path plus query, relative to the API base.
+	 * @param string $cache_key Transient to store the raw JSON under.
+	 * @param int    $ttl       Seconds to cache a good response.
+	 * @return array|\WP_Error Decoded feed, or a WP_Error whose message is the
+	 *                         REST error string ('Remote fetch failed' or
+	 *                         'Invalid response body').
+	 */
+	private static function fetch_feed( $endpoint, $cache_key, $ttl ) {
+		$response = Create_Studio_Client::request(
+			'GET',
+			$endpoint,
+			[],
+			null,
+			[
+				'auth'          => false,
+				'critical'      => false,
+				'record_health' => false,
+				'timeout'       => self::FEED_TIMEOUT,
+				'failure_ttl'   => self::FEED_FAILURE_TTL,
+				'headers'       => [ 'Accept' => 'application/json' ],
+			]
+		);
+
+		if ( is_wp_error( $response ) || 200 !== $response['status_code'] ) {
+			return new \WP_Error( 'feed_fetch_failed', 'Remote fetch failed' );
+		}
+
+		if ( ! is_array( $response['data'] ) ) {
+			return new \WP_Error( 'feed_invalid_body', 'Invalid response body' );
+		}
+
+		set_transient( $cache_key, wp_json_encode( $response['data'] ), $ttl );
+
+		return $response['data'];
+	}
+
+	/**
+	 * Fetch the broadcasts feed for this site's tier and plugin version.
+	 *
+	 * @return array|\WP_Error See fetch_feed().
+	 */
+	private static function fetch_broadcasts() {
+		$ttl = Plugin_Context::is_dev_mode() ? 3 * MINUTE_IN_SECONDS : DAY_IN_SECONDS;
+
+		return self::fetch_feed(
+			'/plugin/broadcasts?tier=' . GateKeeper::tier_for_broadcasts() . '&create_version=' . Plugin::VERSION,
+			'mv_create_broadcasts',
+			$ttl
+		);
+	}
+
+	/**
 	 * Get the single highest-priority active broadcast for the current user.
 	 *
 	 * Used by Broadcast_Notice for the admin banner (no REST context needed).
@@ -984,25 +1168,11 @@ class Dashboard_API {
 		}
 
 		if ( empty( $broadcasts ) || ! is_array( $broadcasts ) ) {
-			$feed_url = rtrim( Plugin::$services_api_url, '/' ) . '/plugin/broadcasts?tier=' . GateKeeper::tier_for_broadcasts() . '&create_version=' . Plugin::VERSION;
-			$response = wp_remote_get( $feed_url, [
-				'timeout' => 5,
-				'headers' => [ 'Accept' => 'application/json' ],
-			] );
+			$broadcasts = self::fetch_broadcasts();
 
-			if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
+			if ( is_wp_error( $broadcasts ) ) {
 				return null;
 			}
-
-			$body       = wp_remote_retrieve_body( $response );
-			$broadcasts = json_decode( $body, true );
-
-			if ( ! is_array( $broadcasts ) ) {
-				return null;
-			}
-
-			$ttl = Plugin_Context::is_dev_mode() ? 3 * MINUTE_IN_SECONDS : DAY_IN_SECONDS;
-			set_transient( 'mv_create_broadcasts', $body, $ttl );
 		}
 
 		// Filter expired.

@@ -18,7 +18,7 @@
 					// Force object to array
 					$material = (array) $material;
 					?>
-					<li>
+					<li<?php if ( ! empty( $material['id'] ) ) : ?> data-ingredient-id="<?php echo esc_attr( $material['id'] ); ?>"<?php endif; ?>>
 						<?php
 						if ( ! empty( $material['original_text'] ) ) {
 							if ( ! empty( $material['link'] ) ) {
@@ -56,7 +56,7 @@ if ( ! empty( $args['creation']['tools'] ) ) {
 					// Force object to array
 					$tool = (array) $tool;
 					?>
-					<li>
+					<li<?php if ( ! empty( $tool['id'] ) ) : ?> data-ingredient-id="<?php echo esc_attr( $tool['id'] ); ?>"<?php endif; ?>>
 						<?php
 						if ( ! empty( $tool['original_text'] ) ) {
 							if ( ! empty( $tool['link'] ) ) {

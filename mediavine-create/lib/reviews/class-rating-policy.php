@@ -8,8 +8,8 @@ use Mediavine\Settings;
  *
  * Every consumer asks this class instead of doing its own threshold math: the
  * REST handler (does this rating save without a review?), the card script
- * localization (when should the form open?), and the admin preview. Phase 2
- * (CRE-326 follow-up) adds a WordPress-comments mode that plugs in here too.
+ * localization (when should the form open?), and the admin preview. The
+ * WordPress-comments mode (CRE-332) plugs in here too.
  */
 class Rating_Policy {
 
@@ -19,7 +19,7 @@ class Rating_Policy {
 	/** A review form follows the rating; low ratings need a written review. */
 	const MODE_REVIEWS = 'reviews';
 
-	/** Reserved for the WordPress-comments mode (not selectable yet). */
+	/** Feedback happens in WordPress comments (Pro Guides / Pro; see GateKeeper::FEATURE_REVIEW_COMMENTS). */
 	const MODE_COMMENTS = 'comments';
 
 	const SETTING_MODE     = 'mv_create_review_mode';
@@ -37,14 +37,16 @@ class Rating_Policy {
 	 * @return string[]
 	 */
 	public static function selectable_modes() {
-		return [ self::MODE_REVIEWS, self::MODE_RATINGS ];
+		return [ self::MODE_REVIEWS, self::MODE_RATINGS, self::MODE_COMMENTS ];
 	}
 
 	/**
 	 * The active feedback mode.
 	 *
-	 * Anything that isn't selectable yet (including 'comments') falls back to
-	 * reviews, the long-standing behavior.
+	 * Anything that isn't selectable falls back to reviews, the long-standing
+	 * behavior. So does 'comments' when the site lacks
+	 * GateKeeper::FEATURE_REVIEW_COMMENTS (the stored setting is left untouched,
+	 * so regaining the tier restores comments mode).
 	 *
 	 * @return string
 	 */
@@ -52,16 +54,62 @@ class Rating_Policy {
 		$mode = (string) Settings::get_setting( self::SETTING_MODE, self::MODE_REVIEWS );
 		$mode = apply_filters( 'mv_create_review_mode', $mode );
 
-		return in_array( $mode, self::selectable_modes(), true ) ? $mode : self::MODE_REVIEWS;
+		if ( ! in_array( $mode, self::selectable_modes(), true ) ) {
+			return self::MODE_REVIEWS;
+		}
+
+		if ( self::MODE_COMMENTS === $mode && ! GateKeeper::can_access( GateKeeper::FEATURE_REVIEW_COMMENTS ) ) {
+			return self::MODE_REVIEWS;
+		}
+
+		return $mode;
+	}
+
+	/**
+	 * Whether feedback is collected through WordPress comments (gate-aware).
+	 *
+	 * @return bool
+	 */
+	public static function comments_enabled() {
+		return self::MODE_COMMENTS === self::mode();
+	}
+
+	/**
+	 * Whether new comment ratings are being collected: comments mode, and the
+	 * publisher hasn't turned reviews off ("Allow Reviews"). Gates intake only
+	 * (the comment-form field, saving posted ratings, the modal endpoint);
+	 * syncing already-rated comments uses comments_enabled()-independent paths
+	 * and keeps working either way.
+	 *
+	 * @return bool
+	 */
+	public static function comment_intake_enabled() {
+		if ( ! self::comments_enabled() ) {
+			return false;
+		}
+
+		return filter_var( Settings::get_setting( Plugin::$settings_group . '_allow_reviews', true ), FILTER_VALIDATE_BOOLEAN );
 	}
 
 	/**
 	 * Whether a review form follows a rating.
 	 *
+	 * Reviews mode only. In comments mode the comment form is the review form,
+	 * so this is false; thresholds still match reviews mode (see uses_thresholds()).
+	 *
 	 * @return bool
 	 */
 	public static function form_enabled() {
 		return self::MODE_REVIEWS === self::mode();
+	}
+
+	/**
+	 * Whether the required-at-or-below thresholds apply (reviews and comments modes).
+	 *
+	 * @return bool
+	 */
+	private static function uses_thresholds() {
+		return self::form_enabled() || self::comments_enabled();
 	}
 
 	/**
@@ -98,7 +146,7 @@ class Rating_Policy {
 	 * @return float
 	 */
 	public static function submit_threshold() {
-		$default = self::form_enabled() ? self::required_at_or_below() + 0.5 : 0.5;
+		$default = self::uses_thresholds() ? self::required_at_or_below() + 0.5 : 0.5;
 
 		return (float) apply_filters( 'mv_create_ratings_submit_threshold', $default );
 	}
@@ -106,13 +154,13 @@ class Rating_Policy {
 	/**
 	 * Lowest rating that skips the review form entirely (the legacy "prompt threshold").
 	 *
-	 * In reviews mode the form always opens (optional above the threshold), so
+	 * In reviews and comments modes the form always opens (optional above the threshold), so
 	 * the default is above 5★. Filterable through `mv_create_ratings_prompt_threshold`.
 	 *
 	 * @return float
 	 */
 	public static function prompt_threshold() {
-		$default = self::form_enabled() ? 5.5 : 0.5;
+		$default = self::uses_thresholds() ? 5.5 : 0.5;
 
 		return (float) apply_filters( 'mv_create_ratings_prompt_threshold', $default );
 	}

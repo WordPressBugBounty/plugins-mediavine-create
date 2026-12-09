@@ -133,6 +133,18 @@ class Reviews extends Plugin {
 		);
 
 		register_rest_route(
+			$route_namespace, '/reviews/comment', [
+				[
+					// Public by design: comments mode turns a card submission into a WP comment.
+					// Rate-limited and validated in create_comment_rating; WP moderation applies.
+					'methods'             => 'POST',
+					'callback'            => [ $this->reviews_api, 'create_comment_rating' ],
+					'permission_callback' => [ \Mediavine\Permissions::class, 'allow_public' ],
+				],
+			]
+		);
+
+		register_rest_route(
 			$route_namespace, '/reviews/(?P<id>\d+)', [
 				[
 					'methods'             => 'GET',
