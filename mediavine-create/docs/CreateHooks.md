@@ -60,7 +60,7 @@ Defined at lib/creations/class-creations-views.php:1616 (Create 1.7)
 
 ## `mv_create_print_head`
 
-Allow developers to add markup to the print view's `<head>`. Fires after default meta data, but before `wp_head()`
+Allow developers to add markup to the print view's `<head>`. Fires after default meta data, but before `wp_head()`. On the new print layouts it also fires (no `wp_head()` there); see `cre_create_print_head`
 
 Defined at lib/creations/class-creations-views.php:1628 (Create 1.7)
 
@@ -151,6 +151,32 @@ do_action(
       'type'       => $default_type,
    ]
 );
+```
+
+## `cre_create_print_head`, `cre_create_print_before`, `cre_create_print_after`
+
+Fire on the print page when it renders one of the new print layouts (anything but Classic). `cre_create_print_head` fires in `<head>` (after the default meta, before the layout stylesheet is printed), `cre_create_print_before` before the layout root, `cre_create_print_after` after the print script.
+
+On the new layouts, only the recipe and what these `*_before` / `*_after` hooks print appear on paper; anything else on the page (ads, consent bars) is screen only.
+
+New layouts run `wp_head()` / `wp_footer()` so analytics, consent and ad scripts load, but every theme and plugin stylesheet is stripped so theme CSS can't break the paper layout (see `cre_create_print_load_head`, `cre_create_print_keep_style` and `cre_create_print_block_ads`). `mv_create_print_head`, `mv_create_print_before` and `mv_create_print_after` still fire on these pages too (each just before its `cre_create_` twin, with the original `$args`), and still fire on Classic. Robots meta printed by `*_print_head` hooks is rewritten to `noindex`, as on Classic.
+
+Applied in `lib/creations/class-creations-views.php` (`render_print_document()`)
+
+### Parameters
+
+- `$args (array)` Everything the `mv_create_print_*` actions get, plus:
+  - `$layout (string)` Layout slug being rendered, e.g. `two-column`
+  - `$payload (array)` The print payload (see `cre_create_print_payload`)
+
+### Examples
+
+```php
+add_action( 'cre_create_print_head', function ( $args ) {
+	if ( 'large-print' === $args['layout'] ) {
+		echo '<style>.cre-print-large-print h1 { letter-spacing: .02em; }</style>';
+	}
+} );
 ```
 
 ## Creations API Modification Actions
@@ -835,6 +861,188 @@ The comment system the wizard detected. `native` and `trellis` are supported; `w
 **Returns**
 
 - `string` Comment system ID
+
+## Filter: cre_create_print_layouts
+
+```php
+apply_filters( 'cre_create_print_layouts', $layouts ) : array $layouts
+```
+
+Applied in `lib/print/class-print-layouts.php` (`Print_Layouts::get_layouts()`), used by Settings → Print, the print page and the reader Print Picker
+
+The print layout registry. Relabel or describe layouts, or remove ones you never want offered. Plan gates can't be changed here: each layout's gate comes from your plan (unknown slugs count as premium), and `classic` is always kept. Slugs must be `sanitize_key()`-safe.
+
+**Parameters**
+
+- `$layouts` Slug => `{label, reader_label (the short name readers see in the Print Picker; defaults to label), description, orientation (portrait|landscape), group (quick|binder|pdf), image_size, photo (whether it has a photo slot; defaults to whether it sets image_size)}`
+
+**Returns**
+
+- `array` The registry
+
+## Filter: cre_create_print_layout
+
+```php
+apply_filters( 'cre_create_print_layout', $result, $params, $creation_payload, $bypass_gates ) : array $result
+```
+
+Applied in `lib/print/class-print-layouts.php` (`Print_Layouts::resolve()`), used by the print page
+
+The layout a print request resolved to. Return a different registered `layout` to override it; an unknown slug falls back to Classic, and `orientation` always follows the layout.
+
+**Parameters**
+
+- `$result` `{layout, orientation, why, requested, downgraded, suggestion}`
+- `$params` Allowlisted request params (`layout`, `embed`, `image`, `preview`)
+- `$creation_payload` The card (array, object or null)
+- `$bypass_gates` Whether plan gating was bypassed (admin preview)
+
+**Returns**
+
+- `array` The resolved layout
+
+## Filter: cre_create_print_payload
+
+```php
+apply_filters( 'cre_create_print_payload', $payload, $creation, $resolved ) : array $payload
+```
+
+Applied in `lib/print/class-print-payload.php` (`Print_Payload::build()`), used by the print page for every layout but Classic
+
+The data a print layout renders from: the card (from its published version only), branding, QR code, translated strings and page flags. It reaches the page as JSON; text is escaped and HTML fields are re-sanitized to inline-only markup by the print script, so keep any HTML you add simple.
+
+**Parameters**
+
+- `$payload` Print payload (`card`, `layout`, `orientation`, `group`, `brand`, `qr`, `strings`, `embed`, `preview`, `toolbar`, `autoprint`, `picker`, …)
+- `$creation` The card row
+- `$resolved` Result of `cre_create_print_layout`
+
+**Returns**
+
+- `array` Print payload
+
+## Filter: cre_create_print_load_head
+
+```php
+apply_filters( 'cre_create_print_load_head', $load, $layout, $payload ) : bool $load
+```
+
+Applied in `lib/creations/class-creations-views.php` (`print_loads_head()`), used by the print page for every layout but Classic
+
+Whether the print layout page runs the theme's `wp_head()` / `wp_footer()`. Stylesheets from them are always stripped. Default true, false for the admin settings preview.
+
+**Parameters**
+
+- `$load` Default true
+- `$layout` Layout slug
+- `$payload` Print payload
+
+**Returns**
+
+- `bool` Whether to run `wp_head()` / `wp_footer()`
+
+## Filter: cre_create_print_block_ads
+
+```php
+apply_filters( 'cre_create_print_block_ads', $block, $layout, $payload ) : bool $block
+```
+
+Applied in `lib/creations/class-creations-views.php` (`print_blocks_ads()`), used by the print page for every layout but Classic when it runs `wp_head()` / `wp_footer()`
+
+Whether ad scripts are kept off the print page. Ads are allowed by default: the Print Picker moves clear of sticky ads, and ads never appear on the printed page or in a saved PDF. When true, scripts from known ad networks are dequeued and removed from the `wp_head()` / `wp_footer()` output: Mediavine, Raptive (AdThrive), Ezoic, Monumetric, Journey (Grow), Google AdSense and Ad Manager, Freestar, Sortable and Playwire. A script matches by its address, its handle, or an inline loader that names one of those addresses. Analytics and consent scripts are kept.
+
+**Parameters**
+
+- `$block` Default false
+- `$layout` Layout slug
+- `$payload` Print payload
+
+**Returns**
+
+- `bool` Whether to drop ad scripts
+
+```php
+// No ads on print pages.
+add_filter( 'cre_create_print_block_ads', '__return_true' );
+```
+
+## Filter: cre_create_print_keep_style
+
+```php
+apply_filters( 'cre_create_print_keep_style', $keep, $handle_or_tag, $layout ) : bool $keep
+```
+
+Applied in `lib/creations/class-creations-views.php`, used by the print page for every layout but Classic
+
+Whether a stylesheet stays on a print layout page. Called once with the style's handle when it is dequeued, and once with the full `<link>` / `<style>` tag when it is stripped from `wp_head()` / `wp_footer()` output, so match on either.
+
+**Parameters**
+
+- `$keep` Default false
+- `$handle_or_tag` Style handle, or the tag's markup
+- `$layout` Layout slug
+
+**Returns**
+
+- `bool` Whether to keep the style
+
+## Filter: cre_create_print_brand
+
+```php
+apply_filters( 'cre_create_print_brand', $brand ) : array $brand
+```
+
+Applied in `lib/print/class-print-payload.php` (`Print_Payload::brand()`), used when branding is on (Pro Pass)
+
+Branding on the new print layouts and PDFs. A blank Accent Color uses the card theme color when it shows on white paper (at least 3:1 contrast), otherwise `#333333`; a blank Heading Color uses `#242424`. Colors that aren't hex values are dropped back to these.
+
+**Parameters**
+
+- `$brand` `{name, url, mark (logo URL), colors: {accent, heading}}`
+
+**Returns**
+
+- `array` Branding
+
+## Filter: cre_create_print_qr_url
+
+```php
+apply_filters( 'cre_create_print_qr_url', $url, $permalink, $is_pdf ) : string $url
+```
+
+Applied in `lib/print/class-print-payload.php` (`Print_Payload::qr()`)
+
+Where the printout's QR code points. Not called when the card's post isn't public (no QR code prints).
+
+**Parameters**
+
+- `$url` Card post URL with `utm_source=print` (or `pdf`) and `utm_medium=qr`
+- `$permalink` Card post URL
+- `$is_pdf` Whether the layout is in the Best as PDF group
+
+**Returns**
+
+- `string` QR code URL
+
+## Filter: cre_create_print_image_size
+
+```php
+apply_filters( 'cre_create_print_image_size', $size, $attachment_id, $layout ) : string $size
+```
+
+Applied in `lib/print/class-print-payload.php`, used for the card photo on the new print layouts
+
+Each layout asks for the size that fits its photo slot (the registry's `image_size`): small slots use Create's pre-cropped sizes (`mv_create_4x3_high_res`, `mv_create_1x1_high_res`), large slots use `2048x2048`, then `1536x1536`, `large` and `full`. If the attachment doesn't have the size, the next one that exists is used, so a photo is never upscaled.
+
+**Parameters**
+
+- `$size` Registered image size. Default is the layout's preferred size (e.g. `2048x2048`, `mv_create_4x3_high_res`)
+- `$attachment_id` Attachment ID
+- `$layout` Layout slug (e.g. `pdf-cookbook`)
+
+**Returns**
+
+- `string` Image size name
 
 ## Filter: mv_create_ratings_submit_threshold
 

@@ -23,6 +23,17 @@ class Site_Verification {
 	const SETTING_KEY = 'site_verification_code';
 
 	/**
+	 * Option holding the Unix time the pending verification code expires.
+	 * A code with no expiry (generated before this existed) counts as expired.
+	 */
+	const OPTION_CODE_EXPIRES = 'mv_create_site_verification_code_expires';
+
+	/**
+	 * How long a generated verification code stays valid.
+	 */
+	const CODE_TTL = HOUR_IN_SECONDS;
+
+	/**
 	 * Option holding the email of the Create Studio account this site was
 	 * connected under, so the admin can be told which account to sign in to.
 	 */
@@ -685,11 +696,16 @@ class Site_Verification {
 	public static function get_verification_code() {
 		$setting = Settings::get_settings( self::SETTING_KEY );
 
-		if ( $setting && isset( $setting->value ) ) {
-			return $setting->value;
+		if ( ! $setting || ! isset( $setting->value ) || ! is_string( $setting->value ) || '' === $setting->value ) {
+			return null;
 		}
 
-		return null;
+		$expires = (int) get_option( self::OPTION_CODE_EXPIRES, 0 );
+		if ( $expires <= time() ) {
+			return null;
+		}
+
+		return $setting->value;
 	}
 
 	/**
@@ -709,6 +725,8 @@ class Site_Verification {
 				'group' => 'hidden',
 			]
 		);
+
+		update_option( self::OPTION_CODE_EXPIRES, time() + self::CODE_TTL, false );
 
 		// Reset cached settings to ensure the new value is available
 		Settings::reset_settings();
@@ -838,6 +856,7 @@ class Site_Verification {
 				'group' => 'hidden',
 			]
 		);
+		delete_option( self::OPTION_CODE_EXPIRES );
 
 		// Studio put every linked user back to pending when the site
 		// disconnected, so each user's local link is now a lie: it would show
@@ -941,19 +960,19 @@ class Site_Verification {
 		$user_id        = $request->get_param( 'user_id' );
 		$stored_code    = self::get_verification_code();
 
-		// No code configured
+		// No code configured, or it expired
 		if ( empty( $stored_code ) ) {
 			return new \WP_REST_Response(
 				[
 					'valid' => false,
-					'error' => 'Site verification code not configured. Please generate a code in the Create plugin settings.',
+					'error' => 'Site verification code not configured or expired. Please generate a new code in the Create plugin settings.',
 				],
 				400
 			);
 		}
 
 		// Verify code using timing-safe comparison
-		if ( ! hash_equals( $stored_code, $submitted_code ) ) {
+		if ( ! is_string( $submitted_code ) || ! hash_equals( $stored_code, $submitted_code ) ) {
 			return new \WP_REST_Response(
 				[
 					'valid' => false,
@@ -991,6 +1010,7 @@ class Site_Verification {
 				'group' => 'hidden',
 			]
 		);
+		delete_option( self::OPTION_CODE_EXPIRES );
 
 		// Clear the password reset transient since verification via Create Studio
 		// means the user has already set up their account properly

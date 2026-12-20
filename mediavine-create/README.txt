@@ -5,7 +5,7 @@ Tags: recipe, recipe card, how to, schema, nutrition
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.2.1
+Stable tag: 3.3.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,6 +49,7 @@ Create is free to use, with optional plans through [Create Studio](https://creat
 
 * **Free** — Recipe, How-to, and List cards with full schema, manual nutrition, Recommended Products, the Amazon Creators API integration, the built-in importers, and the five standard card themes. Reviews you've already collected keep displaying.
 * **Free+ (free, ad-supported)** — Everything in Free, plus automatic nutrition calculation, automatic product and list-item scraping, new reader ratings and reviews, Interactive Mode, Adjustable Servings, and Unit Conversion. Interactive Mode is always on for Recipe and How-to cards on Free+: it opens in a new tab on create.studio, which is the only place Create shows its ads. Your site's own ads and pages are untouched.
+* **Basic** — Everything in Free+, without Create ads. Interactive Mode is optional and opens on your own site.
 * **Pro Guides** — Everything in Free+, plus Interactive Mode on your own site with no Create ads, Interactive Checklists, review management (edit, respond to, and feature reviews, plus the Featured Review block), the Editorial and Modern Elegant themes, premium Recommended Products display options, and Custom CSS.
 * **Pro Lists** — Everything in Free, plus automatic nutrition, scraping, and new reviews; the premium Editorial, Leaderboard, and Ranked list layouts; Bulk List Import; list items that stay in sync with your cards; and Custom CSS. Pro Lists does not include Interactive Mode, Adjustable Servings, or Unit Conversion.
 * **Pro Pass** — Every Pro Guides and Pro Lists feature, plus 50% off additional sites.
@@ -91,7 +92,9 @@ Create is free for everyone. Recipe, How-to, and List cards, schema, manual nutr
 
 The **Free+** plan is also free: it adds automatic nutrition calculation, link scraping, new reader reviews, Interactive Mode, Adjustable Servings, and Unit Conversion, supported by ads that appear only inside Interactive Mode on create.studio, never on your own site.
 
-Paid plans (Pro Guides, Pro Lists, and Pro Pass) are available through [Create Studio](https://create.studio). See "Plans" above for what each includes.
+The **Basic** plan has everything in Free+ without Create ads, for $5/month or $50/year.
+
+Paid plans (Basic, Pro Guides, Pro Lists, and Pro Pass) are available through [Create Studio](https://create.studio). See "Plans" above for what each includes.
 
 = How do I import my existing recipes? =
 
@@ -140,7 +143,7 @@ Please report security bugs found in the source code of the Create plugin throug
 6. New! Searchable settings with intuitive previews for layout and theming options.
 7. New! Position and layout options for Recommended Products.
 8. New! Bulk import links into list items in seconds.
-9. Redesigned reviews section with bulk actions makes spam management a beeze.
+9. Redesigned reviews section with bulk actions makes spam management a breeze.
 10. New! Dashboard, Achievements, and app-wide Keyboard Shortcuts (try confetti!).
 11. A published Recipe card in the New Modern Elegant style.
 12. A published Recipe card in the New Editorial style.
@@ -167,6 +170,46 @@ If a card references a Mediavine-hosted video, Create requests that video's meta
 [Privacy Policy](https://www.mediavine.com/privacy-policy/)
 
 == Changelog ==
+
+= 3.3.0 =
+
+The new editor (Beta) is included with Free+, Basic, Pro Guides, Pro Lists and Pro Pass. Turn it on in Settings. Many of these changes came from customer feedback. Thank you!
+
+**What's new in the new editor**
+
+* See what every ingredient converts to in the new Convert & scale table, set an amount yourself, or keep an ingredient out of unit conversion or servings scaling (Free+, Basic, Pro Guides and Pro Pass)
+* Edit your card's text as HTML with the </> button, or edit ingredients, materials and tools as plain text
+* Turn on the Compact Editor setting for smaller text and tighter spacing, so more of your card fits on screen
+
+**What's improved in the new editor**
+
+* Click into a link to see, edit, copy or remove it, choose how ingredient, material and tool links open, and group or link several instructions at once (linking needs Pro Guides or Pro Pass)
+
+**What's fixed in the new editor**
+
+* Lists, sections and steps now change exactly the lines you pick, and typing ! at the start of a line makes a heading in ingredients and now in instructions too
+
+**What's new everywhere else**
+
+* Choose how ingredients convert with four styles (Home cook, Baker, Precise and Classic volumes) and Fine-tune options, or turn unit conversion or servings adjustment on or off for a single recipe (Free+, Basic, Pro Guides and Pro Pass)
+* Print layouts that fit most recipes on one page, in three groups: Quick Prints, Quality Prints and Best as PDF (Two-column on Free+, Basic, Pro Guides, Pro Lists and Pro Pass; the rest on Pro Guides and Pro Pass)
+* Let readers switch layouts and turn the photo on or off with the Print Picker, right on the print page (Pro Guides and Pro Pass)
+* Brand your printouts with your logo, your name and your colors (Pro Pass)
+
+**What's improved everywhere else**
+
+* Home cook is the new default conversion style, so converted amounts on your existing cards can change: numbers are rounder and spoons under 1 tbsp stay as written. Choose another style any time in Settings
+* Unit conversion recognizes more measurements, including sticks of butter, litres, and shorthands like T, t, gal and tbs, and knows the weight of more spices, herbs and baking ingredients
+
+**What's fixed everywhere else**
+
+* Unit conversion now uses the amount readers see, so wrong metric amounts on older cards will change to the right ones. It also weighs ingredients with bold or linked names, keeps working after you edit ingredients, and rounds scaled amounts once, after scaling. Recipe pages stay fast if Create Studio is slow to answer
+* Logged-in admins and editors can rate cards again, unless you collect ratings in WordPress comments, and card tools work again on sites that minify JavaScript with WP Rocket
+* Printouts keep the servings and units the reader picked. Printing works again for cards in draft posts, ads and pop-ups no longer print over the recipe, the print page's tab shows the published title, and Premium tooltips in Settings are readable again
+
+**Security**
+
+* Create's admin screens only load for users allowed to open them, and Create Studio connection codes are no longer in page source and expire after an hour
 
 = 3.2.1 =
 

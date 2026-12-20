@@ -46,15 +46,54 @@ class Publish extends Plugin {
 	 * @return bool True when the current request may perform the write.
 	 */
 	public static function can_republish_at_render() {
-		$is_rest_request = function_exists( 'wp_is_rest_endpoint' )
-			? wp_is_rest_endpoint()
-			: ( defined( 'REST_REQUEST' ) && REST_REQUEST );
-
-		if ( ! $is_rest_request ) {
+		if ( ! self::is_rest_request() ) {
 			return true;
 		}
 
 		return \Mediavine\Permissions::is_user_authorized();
+	}
+
+	/**
+	 * Whether the current request is a REST request.
+	 *
+	 * @return bool
+	 */
+	private static function is_rest_request() {
+		return function_exists( 'wp_is_rest_endpoint' )
+			? wp_is_rest_endpoint()
+			: ( defined( 'REST_REQUEST' ) && REST_REQUEST );
+	}
+
+	/**
+	 * The card to show on the print view, without publishing it.
+	 *
+	 * Opening a print view only looks at a card, so it must never publish one
+	 * or drain a queue. For viewers with Create access, a card that has never
+	 * been published gets its snapshot built for this response only (which may
+	 * still refresh the card's derived image-size rows). Anyone else gets the
+	 * row untouched.
+	 *
+	 * @param object $creation Creation DB object.
+	 * @return object Creation with a `published` snapshot.
+	 */
+	public static function for_print( $creation ) {
+		if ( ! self::is_rest_request() ) {
+			return self::maybe_republish( $creation );
+		}
+
+		if ( ! self::can_republish_at_render() ) {
+			return $creation;
+		}
+
+		if ( empty( $creation->published ) || ! is_array( json_decode( $creation->published, true ) ) ) {
+			$prepared = \Mediavine\Create\Creations::prep_publish_creation( $creation->id );
+			if ( $prepared ) {
+				$prepared            = apply_filters( 'mv_create_card_pre_publish_data', $prepared );
+				$creation->published = wp_json_encode( $prepared );
+			}
+		}
+
+		return $creation;
 	}
 
 	/**

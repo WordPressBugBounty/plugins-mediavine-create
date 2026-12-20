@@ -107,6 +107,9 @@ class Creations extends Plugin {
 			'type'    => 'tinyint(1)',
 			'default' => 0,
 		],
+		// '' / null follow the site setting; 'on' or 'off' decide for this card.
+		'unit_conversion_mode'         => 'varchar(8)',
+		'servings_adjustment_mode'     => 'varchar(8)',
 		'products_display_mode'   => 'varchar(50)',
 		'products_section_title'  => 'varchar(255)',
 		'products_position'       => 'varchar(50)',
@@ -981,6 +984,21 @@ class Creations extends Plugin {
 	}
 
 	/**
+	 * Per-card unit conversion and servings adjustment modes are '' (use the site setting), 'on' or 'off'.
+	 *
+	 * @param array $data Row being written.
+	 * @return array
+	 */
+	public static function normalize_feature_modes( $data ) {
+		foreach ( [ 'unit_conversion_mode', 'servings_adjustment_mode' ] as $key ) {
+			if ( is_array( $data ) && array_key_exists( $key, $data ) ) {
+				$data[ $key ] = in_array( $data[ $key ], [ 'on', 'off' ], true ) ? $data[ $key ] : '';
+			}
+		}
+		return $data;
+	}
+
+	/**
 	 * Lifecycle hook to manage pre DB write Operations
 	 *
 	 * @param object $data  Associative Array with data to be stored
@@ -988,6 +1006,7 @@ class Creations extends Plugin {
 	 */
 	function before_create( $data ) {
 		$data = self::reconcile_total_time( $data );
+		$data = self::normalize_feature_modes( $data );
 
 		$original_data = $data;
 		$user          = \wp_get_current_user();
@@ -1037,6 +1056,7 @@ class Creations extends Plugin {
 	 */
 	function before_update( $data ) {
 		$data = self::reconcile_total_time( $data );
+		$data = self::normalize_feature_modes( $data );
 
 		// If there is no object id, there's nothing we can do!
 		if ( ! empty($data['object_id']) ) {
@@ -1561,6 +1581,35 @@ class Creations extends Plugin {
 
 		// The token only ever lifts password locks, never draft/private hiding.
 		return self::is_password_only( $creation ) && self::is_valid_card_access_token( $access_token, $creation->id );
+	}
+
+	/**
+	 * The REST nonce a print link needs for the current viewer, or '' for none.
+	 *
+	 * The print view opens as a plain browser navigation, and WordPress treats a
+	 * REST request with no nonce as logged out. An editor previewing a card that
+	 * isn't public yet would get a 404, so their link carries a nonce. Links to
+	 * cards a visitor can already open never do, which keeps nonces out of
+	 * page-cached markup.
+	 *
+	 * @param int $creation_id Card ID.
+	 * @return string
+	 */
+	public static function print_nonce( $creation_id ) {
+		if ( ! \Mediavine\Permissions::is_user_authorized() ) {
+			return '';
+		}
+
+		$creation = self::$models_v2->mv_creations->find_one( (int) $creation_id );
+		if ( empty( $creation ) || is_wp_error( $creation ) ) {
+			return '';
+		}
+
+		if ( ! empty( $creation->published ) && self::has_post_viewable_by_visitor( $creation ) ) {
+			return '';
+		}
+
+		return wp_create_nonce( 'wp_rest' );
 	}
 
 	/**

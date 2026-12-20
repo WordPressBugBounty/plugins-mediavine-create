@@ -19,6 +19,31 @@ class Wp_Rocket extends Rascal_Plugin {
 		add_filter( 'rocket_delay_js_exclusions', [ $this, 'exclude_studio_embed' ] );
 		add_filter( 'rocket_exclude_defer_js', [ $this, 'exclude_studio_embed' ] );
 		add_filter( 'rocket_exclude_js', [ $this, 'exclude_studio_embed' ] );
+		add_filter( 'rocket_exclude_js', [ $this, 'exclude_client_bundle' ] );
+	}
+
+	/**
+	 * Keep Create's client bundle out of WP Rocket's minify/combine.
+	 *
+	 * The bundle is a Vite ES module that lazy-loads its features (reviews,
+	 * print, pin, hands-free, checklists) with imports relative to its own
+	 * URL. Minify copies the bundle to `wp-content/cache/min/...` without
+	 * those chunks, so every import 404s and the card loads with no rating
+	 * stars or review form.
+	 *
+	 * @param array $excluded Script paths WP Rocket must not minify or combine.
+	 * @return array
+	 */
+	public function exclude_client_bundle( $excluded ) {
+		if ( ! is_array( $excluded ) ) {
+			$excluded = [];
+		}
+		$build_path = wp_parse_url( Plugin_Context::assets_url() . 'client/build/', PHP_URL_PATH );
+		if ( $build_path ) {
+			$excluded[] = $build_path . '(.*).js';
+		}
+
+		return array_values( array_unique( $excluded ) );
 	}
 
 	/**

@@ -37,7 +37,13 @@ class Sensitive_Settings {
 		 */
 		return apply_filters(
 			'mv_create_presence_only_settings',
-			[ 'mv_create_api_token' ]
+			[
+				'mv_create_api_token',
+				// The pending site verification code is the only secret the
+				// public verify-site-code route checks. Admins fetch it over a
+				// manage_options AJAX call; it never belongs in a page payload.
+				'site_verification_code',
+			]
 		);
 	}
 

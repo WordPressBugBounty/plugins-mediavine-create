@@ -743,12 +743,23 @@ class Creations_API extends Creations {
 		unset( $creation->json_ld );
 
 		// Add unit conversion data if feature is enabled
-		if (
-			'recipe' === $creation->type &&
-			GateKeeper::can_access( GateKeeper::FEATURE_UNIT_CONVERSION ) &&
-			Settings::get_setting( 'mv_create_enable_unit_conversion', false )
-		) {
+		// Editors always get the automatic amounts (the editor shows them next to a card set to Off, and
+		// reads them while the site setting is off). Everyone else, Create Studio included, gets them
+		// only when unit conversion is actually on for this card.
+		if ( 'recipe' === $creation->type && (
+			\Mediavine\Permissions::is_user_authorized()
+				? (
+					GateKeeper::can_access( GateKeeper::FEATURE_UNIT_CONVERSION ) &&
+					! Settings::get_setting( 'mv_create_unit_conversion_force_off', false ) &&
+					( Settings::get_setting( 'mv_create_enable_unit_conversion', false ) || in_array( $creation->unit_conversion_mode ?? '', [ 'on', 'off' ], true ) )
+				)
+				: Creations_Views::feature_active_for_card( $creation, 'unit_conversion' )
+		) ) {
 			$conversion_data = Creations_Views::get_unit_conversion_data( intval( $creation->id ) );
+			$conversion_data = Unit_Conversion::get_instance()->apply_overrides(
+				$conversion_data,
+				(array) Supplies::get_creation_supplies( intval( $creation->id ), 'ingredients' )
+			);
 			if ( ! empty( $conversion_data ) ) {
 				$creation->unit_conversions = $conversion_data;
 			}

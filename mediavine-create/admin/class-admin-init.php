@@ -235,33 +235,117 @@ class Admin_Init extends Plugin {
 	}
 
 	/**
-	 * Whether the current URL matches a Create-owned admin param string.
+	 * Whether the current URL is a Create-owned admin page.
 	 *
 	 * Shared by is_create_admin_url() and is_create_spa_url() so the
-	 * mv_create_url_params filter + strpos loop lives in one place.
+	 * mv_create_url_params filter lives in one place.
+	 *
+	 * Each `key=value` entry must match a real query arg exactly. A substring
+	 * match on the raw URI let any admin page count as a Create page
+	 * (e.g. `profile.php?x=page=mv_settings`), which handed the admin payload
+	 * to users who cannot open Create at all. Entries without `=` (legacy
+	 * filter additions) are treated as a `page` slug.
 	 *
 	 * @return bool
 	 */
 	private static function url_matches_create_params() {
-		$current_url = static::get_current_url();
-		if ( ! is_string( $current_url ) || '' === $current_url ) {
+		$query_args = self::current_query_args();
+		if ( empty( $query_args ) ) {
 			return false;
 		}
 
 		/**
 		 * Filters the Create admin URL strings checked against
 		 *
-		 * @param array $mv_create_url_params List of URL strings to check
+		 * @param array $mv_create_url_params List of `key=value` query args (or bare page slugs)
 		 */
 		$mv_create_url_params = apply_filters( 'mv_create_url_params', self::$mv_create_url_params );
 
-		foreach ( $mv_create_url_params as $url_param_to_check ) {
-			if ( strpos( $current_url, $url_param_to_check ) !== false ) {
+		foreach ( (array) $mv_create_url_params as $url_param_to_check ) {
+			if ( ! is_string( $url_param_to_check ) || '' === $url_param_to_check ) {
+				continue;
+			}
+
+			if ( false !== strpos( $url_param_to_check, '=' ) ) {
+				list( $key, $value ) = explode( '=', $url_param_to_check, 2 );
+			} else {
+				$key   = 'page';
+				$value = $url_param_to_check;
+			}
+
+			if ( isset( $query_args[ $key ] ) && is_string( $query_args[ $key ] ) && $query_args[ $key ] === $value ) {
 				return true;
 			}
 		}
 
 		return false;
+	}
+
+	/**
+	 * Query args of the current request URI.
+	 *
+	 * @return array
+	 */
+	private static function current_query_args() {
+		$current_url = static::get_current_url();
+		if ( ! is_string( $current_url ) || '' === $current_url ) {
+			return [];
+		}
+
+		$query_start = strpos( $current_url, '?' );
+		if ( false === $query_start ) {
+			return [];
+		}
+
+		$query = (string) substr( $current_url, $query_start + 1 );
+		$hash  = strpos( $query, '#' );
+		if ( false !== $hash ) {
+			$query = substr( $query, 0, $hash );
+		}
+
+		$args = [];
+		wp_parse_str( $query, $args );
+		return is_array( $args ) ? $args : [];
+	}
+
+	/**
+	 * Capability the current user needs before Create admin scripts (and the
+	 * localized admin payload) load on this request.
+	 *
+	 * Create SPA pages require the capability their submenu was registered
+	 * with; everything else (content editors, the card list) needs edit_posts.
+	 *
+	 * @return string
+	 */
+	public static function required_capability() {
+		$query_args = self::current_query_args();
+		$page       = isset( $query_args['page'] ) && is_string( $query_args['page'] ) ? $query_args['page'] : '';
+
+		if ( '' !== $page ) {
+			global $submenu, $_wp_submenu_nopriv;
+
+			// WP's menu.php removes entries the user can't open from $submenu
+			// and records them here, so the registered capability is gone.
+			if ( is_array( $_wp_submenu_nopriv ) ) {
+				foreach ( $_wp_submenu_nopriv as $nopriv_pages ) {
+					if ( is_array( $nopriv_pages ) && isset( $nopriv_pages[ $page ] ) ) {
+						return 'do_not_allow';
+					}
+				}
+			}
+
+			if ( is_array( $submenu ) ) {
+				foreach ( $submenu as $items ) {
+					foreach ( (array) $items as $item ) {
+						if ( isset( $item[1], $item[2] ) && $item[2] === $page && is_string( $item[1] ) && '' !== $item[1] ) {
+							return $item[1];
+						}
+					}
+				}
+			}
+		}
+
+		return 'edit_posts';
 	}
 
 	/**
@@ -443,6 +527,12 @@ class Admin_Init extends Plugin {
 	 */
 	function admin_enqueue_scripts() {
 		if ( ! $this::is_create_admin_url() ) {
+			return;
+		}
+
+		// The admin payload carries site settings: never localize it for a
+		// user who could not open the Create page they appear to be on.
+		if ( ! current_user_can( 'edit_posts' ) || ! current_user_can( self::required_capability() ) ) {
 			return;
 		}
 

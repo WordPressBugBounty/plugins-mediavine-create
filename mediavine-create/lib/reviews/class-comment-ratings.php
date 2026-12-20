@@ -138,21 +138,25 @@ class Comment_Ratings {
 	}
 
 	/**
-	 * Whether a user may rate cards. Site staff (anyone who can moderate
-	 * comments) can still comment and reply, but their stars would skew their
-	 * own recipe's rating.
+	 * Whether a user may rate cards.
+	 *
+	 * In comments mode, site staff (anyone who can moderate comments) can still
+	 * comment and reply, but don't rate: their stars would land on their own
+	 * comments and skew their own recipe's rating. In reviews and ratings modes
+	 * staff rate like anyone else, as they could before comments mode existed
+	 * (publishers often leave a card's first rating themselves).
 	 *
 	 * @param int|null $user_id User ID; defaults to the current user.
 	 * @return bool
 	 */
 	public static function user_can_rate( $user_id = null ) {
 		$user_id = null === $user_id ? get_current_user_id() : (int) $user_id;
-		$can     = ! $user_id || ! user_can( $user_id, 'moderate_comments' );
+		$can     = ! $user_id || ! Rating_Policy::comments_enabled() || ! user_can( $user_id, 'moderate_comments' );
 
 		/**
 		 * Filters whether a user may leave star ratings on cards.
 		 *
-		 * @param bool $can     Default: false for users who can moderate comments.
+		 * @param bool $can     Default: false in comments mode for users who can moderate comments.
 		 * @param int  $user_id User ID (0 for visitors).
 		 */
 		return (bool) apply_filters( 'cre_create_user_can_rate', $can, $user_id );

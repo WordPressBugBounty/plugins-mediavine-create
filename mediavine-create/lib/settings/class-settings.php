@@ -168,6 +168,7 @@ class Settings {
 	 * - list ad HTML: div/span markup with class/id/data-* preserved (render re-sanitizes)
 	 * - known textareas: sanitize_textarea_field so newlines survive
 	 * - social footer body WYSIWYGs: inline links/bold/italic preserved
+	 * - print settings: Print_Settings::sanitize() (allowlists, layout lists, IDs, colors)
 	 *
 	 * @param array $setting Setting fields.
 	 * @return array Sanitized setting.
@@ -218,6 +219,11 @@ class Settings {
 			$allowed      = \Mediavine\Create\Creations_Views_Social_Footer::allowed_body_html();
 			$allowed['p'] = [];
 			return wp_kses( (string) $value, $allowed );
+		}
+
+		// Print settings: allowlists, layout lists, attachment IDs and colors (CRE-408).
+		if ( \Mediavine\Create\Settings\Print_Settings::handles( $slug ) ) {
+			return \Mediavine\Create\Settings\Print_Settings::sanitize( $slug, $value );
 		}
 
 		// Review feedback settings only accept their selectable values.
@@ -668,6 +674,12 @@ class Settings {
 	 */
 	const RETIRED_SETTINGS = [
 		'mv_create_enable_anonymous_ratings',
+		// The separate "Save as PDF" feature (never released): its layouts are
+		// regular print layouts in the "Best as PDF" group now.
+		'mv_create_print_pdf',
+		'mv_create_print_pdf_style',
+		'mv_create_print_pdf_button',
+		'mv_create_print_pdf_button_text',
 	];
 
 	/**

@@ -8,6 +8,7 @@ use Mediavine\Create\Settings\Control_Panel;
 use Mediavine\Create\Settings\Dev;
 use Mediavine\Create\Settings\Appearance;
 use Mediavine\Create\Settings\List_Ads;
+use Mediavine\Create\Settings\Print_Settings;
 use Mediavine\Create\Settings\Lists;
 use Mediavine\Create\Settings\Reader_Experience;
 use Mediavine\Create\Settings\Recipes;
@@ -59,6 +60,7 @@ class Settings_Registration {
 			Appearance::settings(),
 			Recipes::settings(),
 			Lists::settings(),
+			Print_Settings::settings(),
 			List_Ads::settings(),
 			Reader_Experience::settings(),
 			Affiliates::settings(),

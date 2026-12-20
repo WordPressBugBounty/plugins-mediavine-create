@@ -776,8 +776,14 @@ class Creations_Views extends Creations {
 	 * @return string script tag to be outputted
 	 */
 	public function add_async_attribute( $tag, $handle ) {
-		$prefix = Plugin::PLUGIN_DOMAIN . '/client.js';
-		if ( substr($handle, 0, strlen($prefix)) !== $prefix ) {
+		$is_module = false;
+		foreach ( [ Plugin::PLUGIN_DOMAIN . '/client.js', self::PRINT_SCRIPT_HANDLE ] as $prefix ) {
+			if ( substr($handle, 0, strlen($prefix)) === $prefix ) {
+				$is_module = true;
+				break;
+			}
+		}
+		if ( ! $is_module ) {
 			return $tag;
 		}
 
@@ -874,7 +880,7 @@ class Creations_Views extends Creations {
 					// The in-card CTA opens the review form, so ratings-only mode hides it.
 					'reviews_ctas'    => (bool) \Mediavine\Settings::get_setting('mv_create_reviews_ctas', false) && GateKeeper::can_access( GateKeeper::FEATURE_REVIEW_COLLECTION ) && $review_form_enabled,
 					'reviewPolicy'    => Rating_Policy::client_settings(),
-					// Site staff (can moderate comments) see read-only stars.
+					// In comments mode, site staff (can moderate comments) see read-only stars.
 					'canRate'         => Comment_Ratings::user_can_rate(),
 					// Sites that require login to comment: where logged-out readers sign in.
 					'commentLoginUrl' => ( get_option( 'comment_registration' ) && ! is_user_logged_in() ) ? wp_login_url( (string) get_permalink() ) : '',
@@ -1044,7 +1050,9 @@ class Creations_Views extends Creations {
 		// This method checks several factors to decide if the card needs
 		// to be republished before being displayed. It allows us to add cards
 		// to a `republish_queue` when things need to be fixed en masse.
-		$creation = \Mediavine\Create\Publish::maybe_republish( $creation );
+		$creation = empty( $atts['print'] )
+			? \Mediavine\Create\Publish::maybe_republish( $creation )
+			: \Mediavine\Create\Publish::for_print( $creation );
 
 		$published_creation = json_decode( $creation->published ?: '{}', true );
 
@@ -1132,11 +1140,13 @@ class Creations_Views extends Creations {
 
 			// Add unit conversion data if feature is enabled and card is a recipe.
 			$uc_is_recipe  = 'recipe' === $atts['type'];
-			$uc_gatekeeper = GateKeeper::can_access( GateKeeper::FEATURE_UNIT_CONVERSION );
-			$uc_setting    = Settings::get_setting( 'mv_create_enable_unit_conversion', false );
 
-			if ( $uc_is_recipe && $uc_gatekeeper && $uc_setting ) {
-				$conversion_data = self::get_unit_conversion_data( $creation->id );
+			if ( $uc_is_recipe && self::feature_active_for_card( $published_creation, 'unit_conversion' ) ) {
+				$conversion_data = self::get_unit_conversion_data( $creation->id, $published_creation['ingredients'] ?? null );
+				$conversion_data = Unit_Conversion::get_instance()->apply_overrides(
+					$conversion_data,
+					self::flatten_ingredient_rows( $published_creation['ingredients'] ?? null )
+				);
 				if ( ! empty( $conversion_data ) ) {
 					$published_creation['unit_conversions'] = $conversion_data;
 				}
@@ -1387,16 +1397,21 @@ class Creations_Views extends Creations {
 	 * Checks for cached conversions in metadata. If not cached and the feature
 	 * is enabled, triggers lazy computation via the Unit_Conversion service.
 	 *
-	 * @param int $creation_id The creation ID.
+	 * When the published ingredients are passed (the card render), the live
+	 * conversions are re-keyed onto the published row ids so they line up with
+	 * the markup's data-ingredient-id values even before a republish.
+	 *
+	 * @param int        $creation_id           The creation ID.
+	 * @param array|null $published_ingredients Published ingredients, grouped (group => rows).
 	 * @return array|null Conversion data for frontend, or null if unavailable.
 	 */
-	public static function get_unit_conversion_data( $creation_id ) {
+	public static function get_unit_conversion_data( $creation_id, $published_ingredients = null ) {
 		$converter = Unit_Conversion::get_instance();
 		$cached    = Plugin_Context::is_dev_mode() ? null : $converter->get_cached_conversions( $creation_id );
 
 		// Lazy compute on first frontend request if not cached (or dev mode)
 		if ( empty( $cached ) ) {
-			$result = $converter->convert_creation( $creation_id );
+			$result = $converter->convert_creation( $creation_id, false, Unit_Conversion::READER_REQUEST );
 			if ( is_wp_error( $result ) ) {
 				return null;
 			}
@@ -1410,6 +1425,10 @@ class Creations_Views extends Creations {
 			return null;
 		}
 
+		if ( is_array( $published_ingredients ) && ! empty( $published_ingredients ) ) {
+			$cached['ingredients'] = self::rekey_conversions_to_published( $creation_id, $cached['ingredients'], $published_ingredients );
+		}
+
 		$default_system = Settings::get_setting( 'mv_create_unit_conversion_default_system', 'auto' );
 		$label          = Settings::get_setting( 'mv_create_unit_conversion_label', 'Unit Conversion' );
 
@@ -1419,6 +1438,8 @@ class Creations_Views extends Creations {
 			'source_system'  => $cached['source_system'] ?? 'us_customary',
 			'label'          => $label,
 			'conversions'    => $cached['ingredients'],
+			// How this site converts (empty until the publisher saves a style); the widget sends it with its own requests.
+			'rules'          => Unit_Conversion::config_rules(),
 			// Emitted into data-cs-config so the widget can compare against its
 			// own expected schema version and run a fresh fetch when the markup
 			// trails it. We emit the version stored alongside the cached blob
@@ -1427,6 +1448,172 @@ class Creations_Views extends Creations {
 			// the widget without waiting for a plugin code update.
 			'version'        => isset( $cached['version'] ) ? (int) $cached['version'] : Unit_Conversion::VERSION,
 		];
+	}
+
+	/**
+	 * Whether unit conversion or servings adjustment is on for a card.
+	 *
+	 * The plan must include the feature. "Turn off on every recipe" (the force-off setting) beats a card
+	 * set to On. Otherwise the card's mode wins: 'on' or 'off', and '' follows the site-wide setting.
+	 *
+	 * @param array|object $creation Card (published data or a row).
+	 * @param string       $feature  'unit_conversion' or 'servings_adjustment'.
+	 * @return bool
+	 */
+	public static function feature_active_for_card( $creation, $feature ) {
+		$gates = [
+			'unit_conversion'     => GateKeeper::FEATURE_UNIT_CONVERSION,
+			'servings_adjustment' => GateKeeper::FEATURE_SERVINGS_ADJUSTMENT,
+		];
+		if ( ! isset( $gates[ $feature ] ) || ! GateKeeper::can_access( $gates[ $feature ] ) ) {
+			return false;
+		}
+		if ( Settings::get_setting( 'mv_create_' . $feature . '_force_off', false ) ) {
+			return false;
+		}
+		$creation = (array) $creation;
+		$mode     = $creation[ $feature . '_mode' ] ?? '';
+		if ( 'on' === $mode ) {
+			return true;
+		}
+		if ( 'off' === $mode ) {
+			return false;
+		}
+		return (bool) Settings::get_setting( 'mv_create_enable_' . $feature, false );
+	}
+
+	/**
+	 * Flatten grouped ingredients (group => rows) into one list of rows.
+	 *
+	 * @param array|null $ingredients Grouped ingredients.
+	 * @return array
+	 */
+	private static function flatten_ingredient_rows( $ingredients ) {
+		$rows = [];
+		if ( ! is_array( $ingredients ) ) {
+			return $rows;
+		}
+		foreach ( $ingredients as $group_rows ) {
+			if ( ! is_array( $group_rows ) ) {
+				continue;
+			}
+			foreach ( $group_rows as $row ) {
+				$rows[] = (array) $row;
+			}
+		}
+		return $rows;
+	}
+
+	/**
+	 * Normalize ingredient text for comparing live and published rows.
+	 *
+	 * @param mixed $text Raw text.
+	 * @return string
+	 */
+	private static function normalize_ingredient_text( $text ) {
+		return trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) $text ) ) );
+	}
+
+	/**
+	 * Re-key live conversions onto the published ingredient rows.
+	 *
+	 * Saving ingredients gives every row a new id, so until the card is
+	 * republished the published ids no longer match the live conversion keys.
+	 * Each published row is matched to a live row by uid (fallback: exact
+	 * normalized text, each live row used once). The conversion is emitted
+	 * under the published id only when the live text equals the published
+	 * text; otherwise it is omitted and the widget's fallback handles it.
+	 *
+	 * @param int   $creation_id  Creation ID.
+	 * @param array $conversions  Live conversions keyed by live supply id.
+	 * @param array $published    Published ingredients grouped (group => rows).
+	 * @return array Conversions keyed by published ids.
+	 */
+	public static function rekey_conversions_to_published( $creation_id, $conversions, $published ) {
+		$rows = [];
+		foreach ( $published as $group_rows ) {
+			if ( ! is_array( $group_rows ) ) {
+				continue;
+			}
+			foreach ( $group_rows as $row ) {
+				$rows[] = (array) $row;
+			}
+		}
+
+		$live = [];
+		foreach ( (array) Supplies::get_creation_supplies( $creation_id, 'ingredients' ) as $supply ) {
+			$live[ (string) $supply->id ] = $supply;
+		}
+
+		// Fast path: published ids all still exist live, so the keys already match.
+		$all_match = true;
+		foreach ( $rows as $row ) {
+			if ( empty( $row['id'] ) || ! isset( $live[ (string) $row['id'] ] ) ) {
+				$all_match = false;
+				break;
+			}
+		}
+		if ( $all_match ) {
+			return $conversions;
+		}
+
+		$by_uid = [];
+		foreach ( $live as $id => $supply ) {
+			if ( ! empty( $supply->uid ) ) {
+				$by_uid[ (string) $supply->uid ] = (string) $id;
+			}
+		}
+
+		$used    = [];
+		$result  = [];
+		$pending = [];
+
+		// First pass: match by uid.
+		foreach ( $rows as $i => $row ) {
+			$uid = ! empty( $row['uid'] ) ? (string) $row['uid'] : '';
+			if ( '' !== $uid && isset( $by_uid[ $uid ] ) && ! isset( $used[ $by_uid[ $uid ] ] ) ) {
+				$used[ $by_uid[ $uid ] ] = true;
+				self::maybe_assign_conversion( $result, $conversions, $row, $live[ $by_uid[ $uid ] ], $by_uid[ $uid ] );
+			} else {
+				$pending[] = $i;
+			}
+		}
+
+		// Second pass: exact normalized text among unused live rows.
+		foreach ( $pending as $i ) {
+			$row  = $rows[ $i ];
+			$text = self::normalize_ingredient_text( $row['original_text'] ?? '' );
+			foreach ( $live as $id => $supply ) {
+				$id = (string) $id;
+				if ( isset( $used[ $id ] ) || self::normalize_ingredient_text( $supply->original_text ) !== $text ) {
+					continue;
+				}
+				$used[ $id ] = true;
+				self::maybe_assign_conversion( $result, $conversions, $row, $supply, $id );
+				break;
+			}
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Copy a live conversion under the published row id when the texts agree.
+	 *
+	 * @param array  $result      Output map, by reference.
+	 * @param array  $conversions Live conversions by live id.
+	 * @param array  $row         Published row.
+	 * @param object $supply      Live supply row.
+	 * @param string $live_id     Live row id.
+	 */
+	private static function maybe_assign_conversion( &$result, $conversions, $row, $supply, $live_id ) {
+		if ( empty( $row['id'] ) || ! isset( $conversions[ $live_id ] ) ) {
+			return;
+		}
+		if ( self::normalize_ingredient_text( $supply->original_text ) !== self::normalize_ingredient_text( $row['original_text'] ?? '' ) ) {
+			return;
+		}
+		$result[ (string) $row['id'] ] = $conversions[ $live_id ];
 	}
 
 	/**
@@ -1512,6 +1699,22 @@ class Creations_Views extends Creations {
 	}
 
 	/**
+	 * Whether a supply's link opens in a new tab: the author's choice (`new_tab` 1 or 0), else automatic
+	 * (links to other sites do, the site's own links don't).
+	 *
+	 * @param array $supply Supply data with link and optional new_tab.
+	 * @return bool
+	 */
+	public static function supply_link_opens_new_tab( $supply ) {
+		$choice = Supplies::normalize_new_tab( isset( $supply['new_tab'] ) ? $supply['new_tab'] : null );
+		if ( null !== $choice ) {
+			return 1 === $choice;
+		}
+		// automatic: links to other sites open in a new tab, the site's own links don't
+		return strpos( (string) $supply['link'], get_site_url() ) !== 0;
+	}
+
+	/**
 	 * Renders the anchor markup for a linked supply (ingredient, material, or tool).
 	 *
 	 * Supplies use a square-bracket convention to mark the linked portion of the
@@ -1523,7 +1726,7 @@ class Creations_Views extends Creations {
 	 * Callers are expected to have already checked that original_text and link
 	 * are non-empty.
 	 *
-	 * @param array $supply Supply data with original_text, link, and optional nofollow keys.
+	 * @param array $supply Supply data with original_text, link, and optional nofollow / sponsored / new_tab keys.
 	 * @return void
 	 */
 	public static function render_supply_link( $supply ) {
@@ -1540,11 +1743,17 @@ class Creations_Views extends Creations {
 
 		echo wp_kses_post( $before );
 		echo '<a href="' . esc_url( $supply['link'] ) . '"';
+		$rel = [];
 		if ( ! empty( $supply['nofollow'] ) ) {
-			echo ' rel="nofollow"';
+			$rel[] = 'nofollow';
 		}
-		// Check for internal links
-		if ( strpos( $supply['link'], get_site_url() ) !== 0 ) {
+		if ( ! empty( $supply['sponsored'] ) ) {
+			$rel[] = 'sponsored';
+		}
+		if ( $rel ) {
+			echo ' rel="' . esc_attr( implode( ' ', $rel ) ) . '"';
+		}
+		if ( self::supply_link_opens_new_tab( $supply ) ) {
 			echo ' target="_blank"';
 		}
 		echo '>';
@@ -2274,37 +2483,154 @@ class Creations_Views extends Creations {
 		// Replaces the REST server's plain `noindex`; belt and braces alongside the
 		// robots meta emitted at the end of <head>.
 		header('X-Robots-Tag: noindex, nofollow');
+
+		$response = $this->print_response( $request );
+		if ( 404 === $response['status'] ) {
+			header('HTTP/1.0 404 Not Found');
+		} elseif ( $response['private'] ) {
+			// This callback exits before the REST server adds its own no-cache headers.
+			nocache_headers();
+		}
+
+		echo $response['body']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built and escaped by print_response().
+		exit();
+	}
+
+	/**
+	 * The print route's status and HTML, without sending anything.
+	 *
+	 * @param \WP_REST_Request $request Print request.
+	 * `private` responses must not be stored: a signed-in viewer can be shown a
+	 * draft, and a visitor who entered a post password its locked card.
+	 *
+	 * @return array{status:int,body:string,private:bool}
+	 */
+	public function print_response( \WP_REST_Request $request ) {
 		$api_services = new \Mediavine\Create\API_Services();
 		$params       = $api_services->process_inbound($request);
-		$creation     = self::find_public( $params['id'] );
-
-		add_action('wp_enqueue_scripts', [ $this, 'print_inline_script' ]);
-
-		add_action(
-			'mv_create_card_footer',
-			function ( $args ) {
-				if ( empty($args['creation']['canonical_post_id']) ) {
-					return;
-				}
-				$permalink = get_the_permalink($args['creation']['canonical_post_id']);
-				if ( empty($permalink) ) {
-					return;
-				}
-				echo '<span class="mv-create-canonical-link">' . esc_url($permalink) . '</span>';
-			},
-			100
-		);
 
 		// CVE-2026-16992: find_public() has to run above the render path, which
 		// reaches Publish::maybe_republish(). Without it, one anonymous GET both
 		// disclosed a draft's content and flipped the draft to published.
+		$creation = self::find_public( $params['id'] );
 		if ( empty($creation) ) {
-			header('HTTP/1.0 404 Not Found');
-			esc_html_e('No Card with ID found', 'mediavine-create');
-			exit();
+			return [
+				'status'  => 404,
+				'body'    => esc_html__('No Card with ID found', 'mediavine-create'),
+				'private' => false,
+			];
 		}
 
-		$print_title = apply_filters('mv_create_print_title', esc_html($creation->title . ' - ' . get_bloginfo('name')));
+		$query = [];
+		foreach ( self::PRINT_PARAMS as $key ) {
+			$query[ $key ] = $request->get_param( $key );
+		}
+
+		return [
+			'status'  => 200,
+			// An editor's never-published card gets a snapshot for this response only.
+			'body'    => $this->render_print_document( \Mediavine\Create\Publish::for_print( $creation ), $query ),
+			'private' => is_user_logged_in() || self::is_password_only( $creation ),
+		];
+	}
+
+	/**
+	 * Query params the print route reads. Everything else (including the
+	 * legacy `ajax`) is ignored.
+	 */
+	const PRINT_PARAMS = [ 'layout', 'embed', 'image', 'preview', '_wpnonce' ];
+
+	/**
+	 * Reduce raw print query params to the allowlisted flags.
+	 *
+	 * `preview` (gating bypass for the admin live preview) needs a valid
+	 * `wp_rest` nonce and the capability that guards Create's settings.
+	 * Values are never echoed: `layout` is only ever compared against the
+	 * registry by Print_Layouts::resolve().
+	 *
+	 * @param array $params Raw params.
+	 * `image` is true (show the recipe photo) unless the param is exactly `0`.
+	 *
+	 * @return array{layout?:string,embed:bool,image:bool,preview:bool}
+	 */
+	public static function sanitize_print_params( array $params ) {
+		$flag = function ( $key ) use ( $params ) {
+			return isset( $params[ $key ] ) && is_scalar( $params[ $key ] ) && '1' === (string) $params[ $key ];
+		};
+
+		$clean = [
+			'embed'   => $flag( 'embed' ),
+			'image'   => ! ( isset( $params['image'] ) && is_scalar( $params['image'] ) && '0' === (string) $params['image'] ),
+			'preview' => false,
+		];
+
+		if ( isset( $params['layout'] ) && is_string( $params['layout'] ) && '' !== $params['layout'] ) {
+			$clean['layout'] = $params['layout'];
+		}
+
+		if ( $flag( 'preview' ) ) {
+			$nonce            = isset( $params['_wpnonce'] ) && is_string( $params['_wpnonce'] ) ? $params['_wpnonce'] : '';
+			$clean['preview'] = '' !== $nonce
+				&& false !== wp_verify_nonce( $nonce, 'wp_rest' )
+				&& true === \Mediavine\Permissions::admin();
+		}
+
+		return $clean;
+	}
+
+	/**
+	 * Render the print document for a card the caller may see.
+	 *
+	 * The caller must have passed the card through find_public() first.
+	 * Classic (today's page, the fallback for every non-recipe card and any
+	 * card without a published snapshot) renders the card shortcode inside
+	 * the theme's wp_head()/wp_footer(); every other layout gets a minimal
+	 * document the print app renders from an embedded JSON payload.
+	 *
+	 * @param object $creation Card row.
+	 * @param array  $params   Raw query params (see PRINT_PARAMS).
+	 * @return string HTML.
+	 */
+	public function render_print_document( $creation, array $params ) {
+		$flags   = self::sanitize_print_params( $params );
+		$payload = null;
+
+		// Layouts render the published snapshot only; a card without one
+		// (an editor viewing a never-published card) stays on Classic.
+		$card = Print_Payload::card( $creation );
+		if ( null !== $card ) {
+			$resolve_input = $card;
+			if ( ! empty( $creation->type ) ) {
+				$resolve_input['type'] = $creation->type;
+			}
+			$resolve_input['image_url'] = ! empty( $card['image']['url'] ) ? $card['image']['url'] : '';
+
+			$resolved = Print_Layouts::resolve( $flags, $resolve_input, $flags['preview'] );
+			if ( Print_Layouts::CLASSIC !== $resolved['layout'] ) {
+				$payload = Print_Payload::build( $creation, $resolved, $flags, $card );
+			}
+		}
+
+		$context = $this->print_context( $creation );
+
+		if ( null === $payload ) {
+			return $this->render_classic_print( $creation, $context, $flags, Print_Payload::classic_toolbar( $creation, $card, $flags ) );
+		}
+
+		return $this->render_layout_print( $creation, $context, $payload );
+	}
+
+	/**
+	 * Title, canonical and hook args shared by every print document.
+	 *
+	 * @param object $creation Card row.
+	 * @return array{title:string,canonical:string,args:array}
+	 */
+	private function print_context( $creation ) {
+		// The row's title can be an autosaved edit that isn't published yet.
+		$published   = json_decode( $creation->published ?: '{}', true );
+		$card_title  = isset( $published['title'] ) && is_string( $published['title'] ) ? $published['title'] : $creation->title;
+		$print_title = apply_filters('mv_create_print_title', esc_html($card_title . ' - ' . get_bloginfo('name')));
 
 		// An orphaned card (no canonical post, e.g. the publisher moved to another
 		// card plugin) has no permalink. Emitting an empty canonical/og:url makes the
@@ -2326,6 +2652,114 @@ class Creations_Views extends Creations {
 		$card_style = apply_filters('mv_create_print_card_style', 'square');
 		$card_style = apply_filters('mv_create_' . $default_type . '_print_card_style', $card_style);
 
+		return [
+			'title'     => (string) $print_title,
+			'canonical' => $canonical,
+			'args'      => [
+				'creation'   => $creation,
+				'card_style' => $card_style,
+				'type'       => $default_type,
+			],
+		];
+	}
+
+	/**
+	 * Classic print page: only the recipe and the print hooks' output go on
+	 * paper. Ads, consent bars and pop-ups that scripts add stay on screen, and
+	 * so do the ad containers the big networks put inside the card. Sticky ads pad
+	 * the body, which would add a blank page.
+	 */
+	const CLASSIC_PRINT_CSS = '.cre-print-content{display:contents}'
+		. '@media print{body{padding-bottom:0!important}body>:not(.cre-print-content),'
+		. '.cre-print-content :is(.mv-ad-box,.adthrive-ad,.ezoic-ad,[id^="ezoic-pub-ad"],ins.adsbygoogle,[id^="div-gpt-ad"],[id^="google_ads_iframe"])'
+		. '{display:none!important}}';
+
+	/**
+	 * Whether a reader can change this card's servings or units, so its
+	 * printout may need the amounts they picked.
+	 *
+	 * @param object $creation Card row.
+	 * @return bool
+	 */
+	private static function can_reader_change_amounts( $creation ) {
+		$published = json_decode( ! empty( $creation->published ) ? $creation->published : '{}', true );
+		$card      = is_array( $published ) && $published ? $published : $creation;
+
+		return self::feature_active_for_card( $card, 'servings_adjustment' )
+			|| self::feature_active_for_card( $card, 'unit_conversion' );
+	}
+
+	/**
+	 * Load the print app on Classic with its data.
+	 *
+	 * @param array $payload Print_Payload::classic_toolbar() or classic_amounts().
+	 * @return void
+	 */
+	private function enqueue_classic_print_app( array $payload ) {
+		$assets = self::print_assets( Print_Layouts::CLASSIC );
+		add_action(
+			'wp_enqueue_scripts',
+			function () use ( $assets ) {
+				wp_enqueue_script( $assets['script_handle'], $assets['script_url'], [], $assets['script_ver'], true );
+			}
+		);
+		add_action(
+			'wp_footer',
+			function () use ( $payload ) {
+				echo '<script type="application/json" id="cre-print-data">' . Print_Payload::to_json( $payload ) . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON with JSON_HEX_TAG|AMP|APOS|QUOT: cannot close the tag.
+			},
+			1
+		);
+	}
+
+	/**
+	 * Today's print page: the card shortcode inside the theme's head and footer.
+	 *
+	 * @param object     $creation Card row.
+	 * @param array      $context  print_context().
+	 * @param array      $flags    sanitize_print_params().
+	 * @param array|null $toolbar  Print_Payload::classic_toolbar(): the Print Picker
+	 *                             toolbar data, or null for none.
+	 * @return string
+	 */
+	private function render_classic_print( $creation, array $context, array $flags, $toolbar = null ) {
+		if ( null === $toolbar && empty( $flags['embed'] ) && empty( $flags['preview'] ) && self::can_reader_change_amounts( $creation ) ) {
+			// No toolbar, but the print app still puts the servings and units the
+			// reader picked on the card on the printout (CRE-427). It runs before
+			// the window's load event, which the print dialog below waits for.
+			$this->enqueue_classic_print_app( Print_Payload::classic_amounts( $creation ) );
+		}
+
+		if ( null !== $toolbar ) {
+			// The reader is choosing a layout: the print app builds the Print
+			// Picker toolbar here too (so they can switch back), and the print
+			// dialog waits for their Print click.
+			$this->enqueue_classic_print_app( $toolbar );
+		} elseif ( empty( $flags['embed'] ) && empty( $flags['preview'] ) ) {
+			// Embedded (admin preview) pages must not open the print dialog.
+			add_action('wp_enqueue_scripts', [ $this, 'print_inline_script' ]);
+		}
+
+		add_action(
+			'mv_create_card_footer',
+			function ( $args ) {
+				if ( empty($args['creation']['canonical_post_id']) ) {
+					return;
+				}
+				$permalink = get_the_permalink($args['creation']['canonical_post_id']);
+				if ( empty($permalink) ) {
+					return;
+				}
+				echo '<span class="mv-create-canonical-link">' . esc_url($permalink) . '</span>';
+			},
+			100
+		);
+
+		$print_title  = $context['title'];
+		$canonical    = $context['canonical'];
+		$card_style   = $context['args']['card_style'];
+		$default_type = $context['args']['type'];
+
 		// Do not async styles when in print view
 		remove_filter('style_loader_tag', [ $this, 'add_async_styles' ], 10, 3);
 
@@ -2333,6 +2767,8 @@ class Creations_Views extends Creations {
 		 * last chance to add/remove things before output
 		 */
 		do_action('mv_create_card_before_print_render');
+
+		ob_start();
 	?>
 		<!DOCTYPE html>
 		<html>
@@ -2363,11 +2799,13 @@ class Creations_Views extends Creations {
 			echo self::neutralize_robots_meta( ob_get_clean() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_head() output.
 			?>
 			<meta name="robots" content="noindex, nofollow">
+			<style id="cre-print-recipe-only"><?php echo self::CLASSIC_PRINT_CSS; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Constant. ?></style>
 
 		</head>
 
 		<body>
 
+			<div class="cre-print-content">
 			<?php
 			/**
 			 * mv_create_print_before hook.
@@ -2402,6 +2840,7 @@ class Creations_Views extends Creations {
 				]
 			);
 			?>
+			</div>
 
 			<?php wp_footer(); ?>
 		</body>
@@ -2409,8 +2848,498 @@ class Creations_Views extends Creations {
 		</html>
 
 <?php
-		exit();
+		return (string) ob_get_clean();
 	}
+
+	/**
+	 * A print layout document: no theme head/footer (theme CSS breaks the
+	 * paper layout), the layout's stylesheet, the JSON payload and the print
+	 * app. The mv_create_print_* hooks fire as on Classic, plus the
+	 * cre_create_print_* ones, which also get the layout and payload.
+	 *
+	 * @param object $creation Card row.
+	 * @param array  $context  print_context().
+	 * @param array  $payload  Print_Payload::build().
+	 * @return string
+	 */
+	private function render_layout_print( $creation, array $context, array $payload ) {
+		$layout   = $payload['layout'];
+		$args     = $context['args'];
+		$cre_args = array_merge(
+			$args,
+			[
+				'layout'  => $layout,
+				'payload' => $payload,
+			]
+		);
+
+		/** This action is documented in render_classic_print(). */
+		do_action('mv_create_card_before_print_render');
+
+		$assets    = self::print_assets( $layout );
+		$load_head = self::print_loads_head( $layout, $payload );
+		$block_ads = $load_head && self::print_blocks_ads( $layout, $payload );
+		$restore   = $load_head ? self::suppress_print_styles( $layout, $assets['style_handle'], $block_ads ) : null;
+		wp_register_style( $assets['style_handle'], $assets['style_url'], [], $assets['style_ver'] );
+		wp_register_script( $assets['script_handle'], $assets['script_url'], [], $assets['script_ver'], true );
+		// This document is the whole response: print our tags even if an
+		// earlier render in the same request already did.
+		wp_styles()->done  = array_diff( wp_styles()->done, [ $assets['style_handle'] ] );
+		wp_scripts()->done = array_diff( wp_scripts()->done, [ $assets['script_handle'] ] );
+
+		$html_classes = [ 'cre-print', 'cre-print-' . sanitize_html_class( $layout ) ];
+		if ( ! empty( $payload['embed'] ) ) {
+			$html_classes[] = 'cre-print-embed';
+		}
+		if ( ! empty( $payload['toolbar'] ) ) {
+			$html_classes[] = 'cre-pp-' . sanitize_html_class( $payload['toolbar'] );
+		}
+
+		ob_start();
+		?>
+<!DOCTYPE html>
+<html <?php echo get_language_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Core escapes it. ?> class="<?php echo esc_attr( implode( ' ', $html_classes ) ); ?>">
+<head>
+<meta charset="<?php echo esc_attr( get_option( 'blog_charset' ) ); ?>">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?php echo esc_html( $context['title'] ); ?></title>
+<meta name="pinterest" content="nopin" description="Sorry, you can't pin print pages." />
+		<?php if ( ! empty( $context['canonical'] ) ) : ?>
+<meta property="og:url" content="<?php echo esc_url( $context['canonical'] ); ?>" />
+<link rel="canonical" href="<?php echo esc_url( $context['canonical'] ); ?>">
+		<?php endif; ?>
+		<?php
+		// Hook output gets the same robots rewrite as Classic's wp_head().
+		ob_start();
+		do_action( 'mv_create_print_head', $args );
+		/**
+		 * Fires in the head of a print layout document (not Classic).
+		 *
+		 * @param array $args {creation, card_style, type, layout, payload}.
+		 */
+		do_action( 'cre_create_print_head', $cre_args );
+		$hooks_html = ob_get_clean();
+
+		// wp_head(): scripts (analytics, consent) only. Theme and plugin styles
+		// are stripped; see print_head_html().
+		$head_html = $load_head ? self::print_head_html( $layout, 'wp_head', $assets['style_handle'], $block_ads ) : '';
+
+		echo self::neutralize_robots_meta( $hooks_html . $head_html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Hook and wp_head() output.
+		wp_print_styles( [ $assets['style_handle'] ] );
+		?>
+<meta name="robots" content="noindex, nofollow">
+</head>
+<body>
+<noscript><p class="cre-print-noscript"><a href="<?php echo esc_url( $payload['classic_url'] ); ?>"><?php esc_html_e( 'Open the printable recipe', 'mediavine-create' ); ?></a></p></noscript>
+		<?php
+		ob_start();
+		do_action( 'mv_create_print_before', $args );
+		/**
+		 * Fires before the print layout root (not Classic).
+		 *
+		 * @param array $args {creation, card_style, type, layout, payload}.
+		 */
+		do_action( 'cre_create_print_before', $cre_args );
+		echo self::print_hook_html( (string) ob_get_clean() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Hook output.
+		?>
+<main id="print-root"></main>
+<script type="application/json" id="cre-print-data"><?php echo Print_Payload::to_json( $payload ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON with JSON_HEX_TAG|AMP|APOS|QUOT: cannot close the tag. ?></script>
+		<?php
+		wp_print_scripts( [ $assets['script_handle'] ] );
+		ob_start();
+		do_action( 'mv_create_print_after', $args );
+		/**
+		 * Fires after the print layout root (not Classic).
+		 *
+		 * @param array $args {creation, card_style, type, layout, payload}.
+		 */
+		do_action( 'cre_create_print_after', $cre_args );
+		echo self::print_hook_html( (string) ob_get_clean() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Hook output.
+
+		if ( $load_head ) {
+			echo self::neutralize_robots_meta( self::print_head_html( $layout, 'wp_footer', $assets['style_handle'], $block_ads ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_footer() output.
+		}
+		?>
+</body>
+</html>
+		<?php
+		$html = (string) ob_get_clean();
+		if ( null !== $restore ) {
+			$restore();
+		}
+
+		return $html;
+	}
+
+	/**
+	 * Wrap print action hook output so it still prints: the layout stylesheets
+	 * hide everything else outside `#print-root` on paper (ads, consent bars).
+	 *
+	 * @param string $html Captured hook output.
+	 * @return string
+	 */
+	private static function print_hook_html( $html ) {
+		return '' === trim( $html ) ? '' : '<div class="cre-print-hook">' . $html . '</div>';
+	}
+
+	/**
+	 * Whether a print layout document runs the theme's `wp_head()` / `wp_footer()`.
+	 *
+	 * Default yes (analytics and consent scripts load; styles are stripped, see
+	 * suppress_print_styles()). Returning false restores the old behavior of
+	 * skipping both entirely.
+	 *
+	 * @param string $layout  Layout slug.
+	 * @param array  $payload Print_Payload::build().
+	 * @return bool
+	 */
+	private static function print_loads_head( $layout, array $payload ) {
+		// The admin preview needs no theme scripts (analytics, ads); it also
+		// loads every layout in the background, so skipping them keeps it fast.
+		$default = empty( $payload['preview'] );
+
+		/**
+		 * Filters whether print layout documents (not Classic) run `wp_head()`
+		 * and `wp_footer()`.
+		 *
+		 * @param bool   $load    Default true; false for the admin settings preview.
+		 * @param string $layout  Layout slug.
+		 * @param array  $payload Print payload.
+		 */
+
+		return (bool) apply_filters( 'cre_create_print_load_head', $default, $layout, $payload );
+	}
+
+	/**
+	 * Whether a print layout document drops known ad network scripts.
+	 *
+	 * Default no: ads are allowed. The print app keeps the toolbar clear of
+	 * sticky ads and the layout stylesheets keep ads off paper
+	 * (client/src/Print/core/ads.js, style/_base.scss).
+	 *
+	 * @param string $layout  Layout slug.
+	 * @param array  $payload Print_Payload::build().
+	 * @return bool
+	 */
+	private static function print_blocks_ads( $layout, array $payload ) {
+		/**
+		 * Filters whether print layout documents (not Classic) drop ad scripts.
+		 *
+		 * When true, scripts from known ad networks (Mediavine, Raptive,
+		 * Ezoic, Monumetric, Journey, Google AdSense / Ad Manager, Freestar,
+		 * Sortable, Playwire) are dequeued and stripped from the `wp_head()` /
+		 * `wp_footer()` output. Analytics and consent scripts are kept.
+		 *
+		 * @param bool   $block   Default false: ads are allowed.
+		 * @param string $layout  Layout slug.
+		 * @param array  $payload Print payload.
+		 */
+		return (bool) apply_filters( 'cre_create_print_block_ads', false, $layout, $payload );
+	}
+
+	/**
+	 * Hosts that serve ad network scripts. A script whose `src` is on one of
+	 * these (or a subdomain), or an inline loader that names one, is an ad script.
+	 */
+	const PRINT_AD_HOSTS = [
+		'scripts.mediavine.com',
+		'adthrive.com',
+		'raptive.com',
+		'ezoic.net',
+		'ezojs.com',
+		'ezoic.com',
+		'monumetric.com',
+		'monu.delivery',
+		'scripts.journeymv.com',
+		'grow.me',
+		'pagead2.googlesyndication.com',
+		'securepubads.g.doubleclick.net',
+		'freestar.com',
+		'pub.network',
+		'deployads.com',
+		'sortable.com',
+		'playwire.com',
+		'intergient.com',
+		'intergi.com',
+	];
+
+	/**
+	 * Script handles (and `id="{handle}-js"` attributes) of ad network plugins.
+	 */
+	const PRINT_AD_HANDLE_PATTERN = '/(?:^|[-_.\/])(?:mediavine|mv-?ads|adthrive|raptive|ezoic|monumetric|journey-?mv|journey-?by-?mediavine|grow-?me|adsense|google-?publisher-?tag|freestar|sortable|playwire)(?:$|[-_.\/])/i';
+
+	/**
+	 * Whether a script (handle, `src`, or full `<script>` tag) belongs to a
+	 * known ad network.
+	 *
+	 * @param string $handle Script handle, or ''.
+	 * @param string $src    Script URL, or ''.
+	 * @param string $body   Inline script text, or ''.
+	 * @return bool
+	 */
+	public static function is_ad_script( $handle, $src = '', $body = '' ) {
+		if ( '' !== $handle && 0 !== strpos( $handle, Plugin::PLUGIN_DOMAIN ) && preg_match( self::PRINT_AD_HANDLE_PATTERN, $handle ) ) {
+			return true;
+		}
+
+		$host = '' !== $src ? strtolower( (string) wp_parse_url( ( 0 === strpos( $src, '//' ) ? 'https:' : '' ) . $src, PHP_URL_HOST ) ) : '';
+		foreach ( self::PRINT_AD_HOSTS as $ad_host ) {
+			if ( '' !== $host && ( $host === $ad_host || substr( $host, -strlen( '.' . $ad_host ) ) === '.' . $ad_host ) ) {
+				return true;
+			}
+			if ( '' !== $body && false !== stripos( $body, '//' . $ad_host ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether a `<script>…</script>` tag loads a known ad network.
+	 *
+	 * @param string $tag Script markup.
+	 * @return bool
+	 */
+	private static function is_ad_script_tag( $tag ) {
+		$processor = new \WP_HTML_Tag_Processor( $tag );
+		if ( ! $processor->next_tag( 'script' ) ) {
+			return false;
+		}
+		$id     = (string) $processor->get_attribute( 'id' );
+		$handle = (string) preg_replace( '/-js(?:-(?:before|after|extra|translations))?$/', '', $id );
+		$src    = (string) $processor->get_attribute( 'src' );
+		$body   = '' === $src ? (string) preg_replace( '#^<script\b[^>]*>|</script\s*>$#i', '', $tag ) : '';
+
+		return self::is_ad_script( $handle, $src, $body );
+	}
+
+	/**
+	 * Core callbacks that inject CSS: [ hook, function ]. Removed while a print
+	 * layout runs wp_head()/wp_footer(); missing ones are skipped.
+	 */
+	const PRINT_STYLE_CALLBACKS = [
+		[ 'wp_enqueue_scripts', 'wp_enqueue_global_styles' ],
+		[ 'wp_enqueue_scripts', 'wp_enqueue_global_styles_css_custom_properties' ],
+		[ 'wp_enqueue_scripts', 'wp_enqueue_classic_theme_styles' ],
+		[ 'wp_enqueue_scripts', 'wp_enqueue_stored_styles' ],
+		[ 'wp_enqueue_scripts', 'wp_enqueue_block_style' ],
+		[ 'wp_head', 'wp_enqueue_global_styles' ],
+		[ 'wp_head', 'wp_print_font_faces' ],
+		[ 'wp_head', 'wp_print_font_faces_from_style_variations' ],
+		[ 'wp_head', 'print_emoji_styles' ],
+		[ 'wp_head', 'wp_custom_css_cb' ],
+		[ 'wp_head', '_wp_render_title_tag' ],
+		[ 'wp_footer', 'wp_enqueue_global_styles' ],
+		[ 'wp_footer', 'wp_enqueue_stored_styles' ],
+		[ 'wp_footer', 'wp_enqueue_block_template_skip_link' ],
+	];
+
+	/**
+	 * Keep theme and plugin CSS out of a print layout document that runs
+	 * wp_head()/wp_footer(): dequeues every style except the layout's own (and
+	 * any `cre_create_print_keep_style` keeps) when styles print, and unhooks
+	 * core's CSS injectors. print_head_html() strips whatever still gets through.
+	 *
+	 * @param string $layout       Layout slug.
+	 * @param string $style_handle The layout stylesheet's handle.
+	 * @param bool   $block_ads    Also dequeue ad network scripts (print_blocks_ads()).
+	 * @return callable Undoes everything (call once the document is built).
+	 */
+	private static function suppress_print_styles( $layout, $style_handle, $block_ads = false ) {
+		$removed = [];
+		foreach ( self::PRINT_STYLE_CALLBACKS as list( $hook, $callback ) ) {
+			$priority = has_action( $hook, $callback );
+			if ( false !== $priority ) {
+				remove_action( $hook, $callback, $priority );
+				$removed[] = [ $hook, $callback, $priority ];
+			}
+		}
+
+		$dequeue = function () use ( $layout, $style_handle ) {
+			$styles = wp_styles();
+			foreach ( (array) $styles->queue as $handle ) {
+				if ( $handle === $style_handle || self::print_keeps_style( $handle, $layout ) ) {
+					continue;
+				}
+				wp_dequeue_style( $handle );
+			}
+		};
+		add_action( 'wp_print_styles', $dequeue, PHP_INT_MAX );
+		add_action( 'wp_print_footer_scripts', $dequeue, 1 );
+
+		$dequeue_ads = function () {
+			$scripts = wp_scripts();
+			foreach ( (array) $scripts->queue as $handle ) {
+				$src = isset( $scripts->registered[ $handle ] ) && is_string( $scripts->registered[ $handle ]->src ) ? $scripts->registered[ $handle ]->src : '';
+				if ( self::is_ad_script( (string) $handle, $src ) ) {
+					wp_dequeue_script( $handle );
+				}
+			}
+		};
+		if ( $block_ads ) {
+			add_action( 'wp_print_scripts', $dequeue_ads, PHP_INT_MAX );
+			add_action( 'wp_print_footer_scripts', $dequeue_ads, 1 );
+		}
+
+		return function () use ( $removed, $dequeue, $dequeue_ads ) {
+			remove_action( 'wp_print_styles', $dequeue, PHP_INT_MAX );
+			remove_action( 'wp_print_footer_scripts', $dequeue, 1 );
+			remove_action( 'wp_print_scripts', $dequeue_ads, PHP_INT_MAX );
+			remove_action( 'wp_print_footer_scripts', $dequeue_ads, 1 );
+			foreach ( $removed as list( $hook, $callback, $priority ) ) {
+				add_action( $hook, $callback, $priority );
+			}
+		};
+	}
+
+	/**
+	 * Whether a publisher keeps a style (handle) or a tag of markup in a print layout.
+	 *
+	 * @param string $handle_or_tag Style handle, or the `<link>` / `<style>` markup.
+	 * @param string $layout        Layout slug.
+	 * @return bool
+	 */
+	private static function print_keeps_style( $handle_or_tag, $layout ) {
+		/**
+		 * Filters whether a stylesheet stays on a print layout document.
+		 *
+		 * Print layouts drop every theme and plugin style (they break the paper
+		 * layout). Called once with the style's handle when it is dequeued, and
+		 * once with the full `<link>` / `<style>` tag when it is stripped from
+		 * `wp_head()` / `wp_footer()` output, so match on either.
+		 *
+		 * @param bool   $keep          Default false.
+		 * @param string $handle_or_tag Style handle, or the tag's markup.
+		 * @param string $layout        Layout slug.
+		 */
+		return (bool) apply_filters( 'cre_create_print_keep_style', false, $handle_or_tag, $layout );
+	}
+
+	/**
+	 * Output of wp_head() or wp_footer() with stylesheets removed.
+	 *
+	 * `<link rel="stylesheet">`, style preloads and `<style>` blocks go, except
+	 * the layout's own stylesheet and anything `cre_create_print_keep_style`
+	 * keeps. Scripts are left untouched, except ad network scripts when
+	 * `$block_ads` (see is_ad_script()).
+	 *
+	 * @param string $layout       Layout slug.
+	 * @param string $hook         `wp_head` or `wp_footer`.
+	 * @param string $style_handle The layout stylesheet's handle.
+	 * @param bool   $block_ads    Strip ad network scripts.
+	 * @return string
+	 */
+	private static function print_head_html( $layout, $hook, $style_handle, $block_ads = false ) {
+		ob_start();
+		do_action( $hook );
+		$html = (string) ob_get_clean();
+
+		// Split around scripts and comments so only markup outside them is touched.
+		$parts = preg_split( '#(<script\b.*?</script\s*>|<!--.*?-->)#is', $html, -1, PREG_SPLIT_DELIM_CAPTURE );
+		if ( ! is_array( $parts ) ) {
+			return '';
+		}
+
+		$ours = 'id=[\'"]' . preg_quote( $style_handle, '#' ) . '-css[\'"]';
+		foreach ( $parts as $i => $part ) {
+			if ( 1 === $i % 2 ) {
+				// A script or comment.
+				if ( $block_ads && 0 === stripos( $part, '<script' ) && self::is_ad_script_tag( $part ) ) {
+					$parts[ $i ] = '';
+				}
+				continue;
+			}
+			$parts[ $i ] = preg_replace_callback(
+				'#<style\b[^>]*>.*?</style\s*>|<link\b[^>]*>#is',
+				function ( $m ) use ( $layout, $ours ) {
+					$tag = $m[0];
+					if ( 0 === stripos( $tag, '<link' ) && ! self::is_style_link( $tag ) ) {
+						return $tag;
+					}
+					if ( preg_match( '#' . $ours . '#i', $tag ) || self::print_keeps_style( $tag, $layout ) ) {
+						return $tag;
+					}
+
+					return '';
+				},
+				$part
+			);
+		}
+
+		return implode( '', $parts );
+	}
+
+	/**
+	 * Whether a `<link>` tag loads CSS (stylesheet, or a preload/prefetch of a style).
+	 *
+	 * @param string $tag `<link ...>` markup.
+	 * @return bool
+	 */
+	private static function is_style_link( $tag ) {
+		$processor = new \WP_HTML_Tag_Processor( $tag );
+		if ( ! $processor->next_tag() ) {
+			return false;
+		}
+		$rel = strtolower( (string) $processor->get_attribute( 'rel' ) );
+		$as  = strtolower( (string) $processor->get_attribute( 'as' ) );
+
+		return in_array( 'stylesheet', preg_split( '/\s+/', $rel ), true ) || ( 'style' === $as && 1 === preg_match( '/\b(preload|prefetch)\b/', $rel ) );
+	}
+
+	/**
+	 * Script and stylesheet for a print layout: built, versioned files, or the
+	 * client dev server in dev mode.
+	 *
+	 * @param string $layout Layout slug.
+	 * @return array{script_handle:string,script_url:string,script_ver:string|null,style_handle:string,style_url:string,style_ver:string|null}
+	 */
+	public static function print_assets( $layout ) {
+		$layout     = sanitize_key( $layout );
+		$build      = Plugin_Context::assets_url() . 'client/build/';
+		$script_url = $build . 'print.' . Plugin::VERSION . '.js';
+		$style_url  = $build . 'print-' . $layout . '.' . Plugin::VERSION . '.css';
+
+		// The file names only carry the release version, so a rebuild within a
+		// release would be served from browser caches. Version by build time.
+		$dir        = MV_CREATE_DIR . '/client/build/';
+		$script_ver = self::print_asset_version( $dir . 'print.' . Plugin::VERSION . '.js' );
+		$style_ver  = self::print_asset_version( $dir . 'print-' . $layout . '.' . Plugin::VERSION . '.css' );
+
+		$dev_origin = Plugin_Context::dev_asset_origin( 'client' );
+		if ( '' !== $dev_origin ) {
+			$script_url = $dev_origin . '/print.js';
+			$style_url  = $dev_origin . '/src/Print/layouts/' . $layout . '.scss';
+			$script_ver = null;
+			$style_ver  = null;
+		}
+
+		return [
+			'script_handle' => self::PRINT_SCRIPT_HANDLE,
+			'script_url'    => $script_url,
+			'script_ver'    => $script_ver,
+			'style_handle'  => 'mv-create-print-' . $layout,
+			'style_url'     => $style_url,
+			'style_ver'     => $style_ver,
+		];
+	}
+
+	/**
+	 * `ver` for a built print asset: the release plus the file's build time.
+	 *
+	 * @param string $path Absolute path to the built file.
+	 * @return string
+	 */
+	private static function print_asset_version( $path ) {
+		$mtime = file_exists( $path ) ? filemtime( $path ) : false;
+
+		return $mtime ? Plugin::VERSION . '.' . $mtime : Plugin::VERSION;
+	}
+
+	/**
+	 * Script handle of the print app.
+	 */
+	const PRINT_SCRIPT_HANDLE = Plugin::PLUGIN_DOMAIN . '/print.js';
 
 	/**
 	 * Accessible name for a list item's "Read More" link.

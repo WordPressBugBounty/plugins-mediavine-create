@@ -28,6 +28,21 @@ class Recipes implements Settings_Group {
 				],
 			],
 			[
+				'slug'  => Plugin::$settings_group . '_unit_conversion_force_off',
+				'value' => false,
+				'group' => Plugin::$settings_group . '_recipes',
+				'order' => 88,
+				'data'  => [
+					'type'             => 'checkbox',
+					'subgroup'         => 'premium_features',
+					'label'            => __( 'Turn Off Unit Conversion on Every Recipe', 'mediavine-create' ),
+					'instructions'     => __( 'Unit conversion is off site-wide, but you can turn it on for single recipes. Check this to turn it off on every recipe, including those set to On.', 'mediavine-create' ),
+					'default_label'    => __( 'Disabled', 'mediavine-create' ),
+					'gated'            => GateKeeper::FEATURE_UNIT_CONVERSION,
+					'dependent_on_off' => Plugin::$settings_group . '_enable_unit_conversion',
+				],
+			],
+			[
 				'slug'  => Plugin::$settings_group . '_unit_conversion_default_system',
 				'value' => 'auto',
 				'group' => Plugin::$settings_group . '_recipes',
@@ -72,6 +87,21 @@ class Recipes implements Settings_Group {
 				],
 			],
 			[
+				// JSON: {"preset":"home_cook","rules":{...changes from the preset}}. Edited in the Conversion style panel.
+				'slug'  => Plugin::$settings_group . '_unit_conversion_style',
+				'value' => '',
+				'group' => Plugin::$settings_group . '_recipes',
+				'order' => 89,
+				'data'  => [
+					'type'          => 'text',
+					'subgroup'      => 'conversion_style',
+					'label'         => __( 'Conversion Style', 'mediavine-create' ),
+					'instructions'  => __( 'How ingredients convert between US and metric for every recipe.', 'mediavine-create' ),
+					'default_label' => __( 'Not set', 'mediavine-create' ),
+					'gated'         => GateKeeper::FEATURE_UNIT_CONVERSION,
+				],
+			],
+			[
 				'slug'  => Plugin::$settings_group . '_enable_servings_adjustment',
 				'value' => false,
 				'group' => Plugin::$settings_group . '_recipes',
@@ -83,6 +113,21 @@ class Recipes implements Settings_Group {
 					'instructions'  => __( 'Allows readers to scale recipe ingredient amounts by selecting serving multipliers (1x, 2x, 3x).', 'mediavine-create' ),
 					'default_label' => __( 'Disabled', 'mediavine-create' ),
 					'gated'         => GateKeeper::FEATURE_SERVINGS_ADJUSTMENT,
+				],
+			],
+			[
+				'slug'  => Plugin::$settings_group . '_servings_adjustment_force_off',
+				'value' => false,
+				'group' => Plugin::$settings_group . '_recipes',
+				'order' => 94,
+				'data'  => [
+					'type'             => 'checkbox',
+					'subgroup'         => 'premium_features',
+					'label'            => __( 'Turn Off Servings Adjustment on Every Recipe', 'mediavine-create' ),
+					'instructions'     => __( 'Servings adjustment is off site-wide, but you can turn it on for single recipes. Check this to turn it off on every recipe, including those set to On.', 'mediavine-create' ),
+					'default_label'    => __( 'Disabled', 'mediavine-create' ),
+					'gated'            => GateKeeper::FEATURE_SERVINGS_ADJUSTMENT,
+					'dependent_on_off' => Plugin::$settings_group . '_enable_servings_adjustment',
 				],
 			],
 			[

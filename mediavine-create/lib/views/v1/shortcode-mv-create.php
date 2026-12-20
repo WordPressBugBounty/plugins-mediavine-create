@@ -9,8 +9,7 @@ if ( $args['creation'] ) {
 	// Servings adjustment config
 	if (
 		'recipe' === $args['creation']['type'] &&
-		\Mediavine\Settings::get_setting( 'mv_create_enable_servings_adjustment', false ) &&
-		\Mediavine\Create\GateKeeper::can_access( \Mediavine\Create\GateKeeper::FEATURE_SERVINGS_ADJUSTMENT )
+		\Mediavine\Create\Creations_Views::feature_active_for_card( $args['creation'], 'servings_adjustment' )
 	) {
 		$servings_label           = \Mediavine\Settings::get_setting( 'mv_create_servings_adjustment_label', 'Adjust Servings' );
 		$cs_config['servingsAdjustment'] = [
@@ -23,8 +22,7 @@ if ( $args['creation'] ) {
 	// Unit conversion config
 	if (
 		'recipe' === $args['creation']['type'] &&
-		\Mediavine\Settings::get_setting( 'mv_create_enable_unit_conversion', false ) &&
-		\Mediavine\Create\GateKeeper::can_access( \Mediavine\Create\GateKeeper::FEATURE_UNIT_CONVERSION )
+		\Mediavine\Create\Creations_Views::feature_active_for_card( $args['creation'], 'unit_conversion' )
 	) {
 		$uc_label = \Mediavine\Settings::get_setting( 'mv_create_unit_conversion_label', 'Unit Conversion' );
 		$uc_default_system = \Mediavine\Settings::get_setting( 'mv_create_unit_conversion_default_system', 'auto' );
@@ -34,6 +32,7 @@ if ( $args['creation'] ) {
 			'default_system' => $uc_default_system,
 			'source_system'  => 'us_customary',
 			'conversions'    => new \stdClass(),
+			'rules'          => \Mediavine\Create\Unit_Conversion::config_rules(),
 		];
 		// Merge in pre-computed conversion data if available
 		if ( ! empty( $args['creation']['unit_conversions'] ) ) {
@@ -47,9 +46,10 @@ if ( $args['creation'] ) {
 	// Interactive Mode config. Emitted for both card types it can render on so
 	// the widget honors the publisher's card-type choice instead of falling back
 	// to its own recipe-only default (which is what older plugin markup means).
+	// The print view never gets it: its CTA would end up on paper.
 	if ( in_array( $args['creation']['type'], [ 'recipe', 'diy' ], true ) ) {
 		$cs_config['interactiveMode'] = [
-			'enabled' => \Mediavine\Create\GateKeeper::is_interactive_mode_enabled_for_type( $args['creation']['type'] ),
+			'enabled' => empty( $args['print'] ) && \Mediavine\Create\GateKeeper::is_interactive_mode_enabled_for_type( $args['creation']['type'] ),
 		];
 
 		// Interactive Mode loads the card through Create Studio, which can't send the

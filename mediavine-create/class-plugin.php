@@ -9,9 +9,9 @@ use Mediavine\Create\Importers\Importers;
  * Plugin bootstrap class
  */
 class Plugin {
-	const VERSION = '3.2.1';
+	const VERSION = '3.3.0';
 
-	const DB_VERSION = '2.7.1';
+	const DB_VERSION = '2.8.0';
 
 	const TEXT_DOMAIN = 'mediavine-create';
 

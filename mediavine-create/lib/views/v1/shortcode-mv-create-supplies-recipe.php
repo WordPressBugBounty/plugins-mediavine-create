@@ -29,7 +29,7 @@ if ( ! empty( $args['creation']['ingredients'] ) ) {
 						// Force object to array
 						$ingredient = (array) $ingredient;
 						?>
-						<li data-ingredient-index="<?php echo esc_attr( $ingredient_index ); ?>"<?php if ( ! empty( $ingredient['id'] ) ) : ?> data-ingredient-id="<?php echo esc_attr( $ingredient['id'] ); ?>"<?php endif; ?>>
+						<li data-ingredient-index="<?php echo esc_attr( $ingredient_index ); ?>"<?php if ( ! empty( $ingredient['id'] ) ) : ?> data-ingredient-id="<?php echo esc_attr( $ingredient['id'] ); ?>"<?php endif; ?><?php echo \Mediavine\Create\Unit_Conversion::get_instance()->row_attributes( $ingredient ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed attribute names only. ?>>
 							<?php
 							if ( ! empty( $ingredient['original_text'] ) ) {
 								if ( ! empty( $ingredient['link'] ) ) {

@@ -207,6 +207,19 @@ class Advanced implements Settings_Group {
 				],
 			],
 			[
+				'slug'  => Plugin::$settings_group . '_compact_editor',
+				'value' => false,
+				'group' => Plugin::$settings_group . '_advanced',
+				'order' => 88,
+				'data'  => [
+					'type'          => 'checkbox',
+					'subgroup'      => 'editor_behavior',
+					'label'         => __( 'Compact Editor', 'mediavine-create' ),
+					'instructions'  => __( 'Use smaller text and tighter spacing in the new editor, so more of your card fits on screen while you edit.', 'mediavine-create' ),
+					'default_label' => __( 'Disabled', 'mediavine-create' ),
+				],
+			],
+			[
 				'slug'  => Plugin::$settings_group . '_continuous_editor',
 				'value' => false,
 				'group' => Plugin::$settings_group . '_advanced',

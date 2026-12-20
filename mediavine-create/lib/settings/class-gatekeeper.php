@@ -135,6 +135,15 @@ class GateKeeper {
 	];
 
 	/**
+	 * Tier set: Pro Pass only.
+	 *
+	 * @var array
+	 */
+	const PRO_PASS_TIERS = [
+		self::TIER_PRO,
+	];
+
+	/**
 	 * Tier set: every PAID tier (excludes free and the ad-supported free-plus).
 	 *
 	 * Billing meaning: the site holds a Stripe subscription. Do NOT use it to
@@ -346,6 +355,36 @@ class GateKeeper {
 	 * feature promo.
 	 */
 	const FEATURE_NEW_EDITOR = 'new_editor';
+
+	/**
+	 * Feature identifier for the Two-column print layout (CRE-408). Every plan
+	 * but Free. Classic (today's print page) is never gated.
+	 */
+	const FEATURE_PRINT_TWO_COLUMN = 'print_two_column';
+
+	/**
+	 * Feature identifier for every other print layout, landscape printing and
+	 * the Auto orientation (CRE-408).
+	 */
+	const FEATURE_PRINT_LAYOUTS = 'print_layouts';
+
+	/**
+	 * Feature identifier for the reader-facing Print Picker ("Let readers
+	 * choose") (CRE-408).
+	 */
+	const FEATURE_PRINT_PICKER = 'print_picker';
+
+	/**
+	 * Feature identifier for print branding: logo, name and colors (CRE-408).
+	 * Pro Pass only. The QR code settings belong to FEATURE_PRINT_LAYOUTS.
+	 */
+	const FEATURE_PRINT_BRANDING = 'print_branding';
+
+	/**
+	 * Feature identifier for the "Best as PDF" group of print layouts
+	 * (CRE-408): Cookbook, Minimal and Magazine spread.
+	 */
+	const FEATURE_PRINT_PDF = 'print_pdf';
 
 	/**
 	 * TTL for subscription cache in seconds (1 hour).
@@ -702,6 +741,17 @@ class GateKeeper {
 			self::FEATURE_THEME_MODERN                 => self::GUIDES_TIERS,
 			self::FEATURE_RECOMMENDED_PRODUCTS_DISPLAY => self::GUIDES_TIERS,
 
+			// Print layouts (CRE-408). Two-column is on every plan but Free;
+			// the rest of the print suite (other layouts, landscape, Auto, the
+			// Print Picker, QR code settings, PDF) is Pro Guides / Pro Pass, and
+			// branding (logo, name, colors) is Pro Pass only. Classic is
+			// ungated. Per-layout gates resolve via $gated_print_layouts.
+			self::FEATURE_PRINT_TWO_COLUMN             => self::EVERYONE_BUT_FREE,
+			self::FEATURE_PRINT_LAYOUTS                => self::GUIDES_TIERS,
+			self::FEATURE_PRINT_PICKER                 => self::GUIDES_TIERS,
+			self::FEATURE_PRINT_BRANDING               => self::PRO_PASS_TIERS,
+			self::FEATURE_PRINT_PDF                    => self::GUIDES_TIERS,
+
 			// Lists-only premium — Pro Lists / Pro Pass.
 			self::FEATURE_PREMIUM_LIST_LAYOUTS         => self::LIST_TIERS,
 			self::FEATURE_LIST_BULK_IMPORT             => self::LIST_TIERS,
@@ -753,6 +803,36 @@ class GateKeeper {
 	private static $gated_themes = [
 		'editorial' => self::FEATURE_THEME_EDITORIAL,
 		'modern'    => self::FEATURE_THEME_MODERN,
+	];
+
+	/**
+	 * Map of print layout slugs to their gating feature identifier (CRE-408).
+	 *
+	 * Mirrors $gated_list_layouts / $gated_themes: the single source of truth
+	 * for "which print layout needs which entitlement". The layout registry
+	 * (Print_Layouts::get_layouts()), the print settings' option lists and the
+	 * print route all resolve through print_layout_feature() /
+	 * can_access_print_layout() / get_accessible_print_layout().
+	 *
+	 * `classic` (today's print page) is ungated and absent on purpose. A layout
+	 * added through the `cre_create_print_layouts` filter that is not listed
+	 * here is treated as a premium layout (FEATURE_PRINT_LAYOUTS).
+	 *
+	 * @var array
+	 */
+	private static $gated_print_layouts = [
+		'two-column'          => self::FEATURE_PRINT_TWO_COLUMN,
+		'ink-saver'           => self::FEATURE_PRINT_LAYOUTS,
+		'test-kitchen'        => self::FEATURE_PRINT_LAYOUTS,
+		'large-print'         => self::FEATURE_PRINT_LAYOUTS,
+		'photo-header'        => self::FEATURE_PRINT_LAYOUTS,
+		'landscape-columns'   => self::FEATURE_PRINT_LAYOUTS,
+		'landscape-split'     => self::FEATURE_PRINT_LAYOUTS,
+		// Keeps its `pdf-` slug (stored in settings) but sits in "Quality Prints".
+		'pdf-recipe-binder'   => self::FEATURE_PRINT_LAYOUTS,
+		'pdf-minimal'         => self::FEATURE_PRINT_PDF,
+		'pdf-cookbook'        => self::FEATURE_PRINT_PDF,
+		'pdf-magazine-spread' => self::FEATURE_PRINT_PDF,
 	];
 
 	/**
@@ -829,6 +909,13 @@ class GateKeeper {
 		// Deliberately absent: the step display settings (step_names, …). They
 		// are gated at render time (Creations_Views_Step_Display) and only
 		// style content, so the saved choices can simply wait for an upgrade.
+		// Deliberately absent: the print settings (print_mode, print_orientation,
+		// print_layout_*, print_offered_layouts, print_picker_default, branding;
+		// CRE-408). They are gated at render time (Print_Layouts::resolve() /
+		// get_offered_layouts() via get_accessible_print_layout(), and
+		// Print_Payload::build() for branding), so a downgraded site prints
+		// Two-column or Classic without branding and the saved choices return
+		// after an upgrade.
 		// Deliberately absent: 'allow_reviews' / 'reviews_ctas' / 'review_mode' /
 		// 'review_required_at_or_below'. FEATURE_REVIEW_COLLECTION gates review
 		// INTAKE at render/submit time only; flipping allow_reviews off would
@@ -2941,6 +3028,67 @@ class GateKeeper {
 		$fallback = self::get_fallback( self::$gated_list_layouts[ $layout ] );
 
 		return $fallback ? $fallback : 'numbered';
+	}
+
+	/**
+	 * Print layout slugs mapped to their gating feature (CRE-408).
+	 *
+	 * @return array<string,string>
+	 */
+	public static function get_gated_print_layouts() {
+		return self::$gated_print_layouts;
+	}
+
+	/**
+	 * The gating feature for a print layout, or null when the layout is free.
+	 *
+	 * Only `classic` is free. Unknown slugs (e.g. added through the
+	 * `cre_create_print_layouts` filter) are premium print layouts.
+	 *
+	 * @param string $layout The print layout slug.
+	 * @return string|null The gating feature identifier, or null if ungated.
+	 */
+	public static function print_layout_feature( $layout ) {
+		if ( 'classic' === $layout ) {
+			return null;
+		}
+
+		return isset( self::$gated_print_layouts[ $layout ] )
+			? self::$gated_print_layouts[ $layout ]
+			: self::FEATURE_PRINT_LAYOUTS;
+	}
+
+	/**
+	 * Check if the current site can access a given print layout (CRE-408).
+	 *
+	 * Mirrors can_access_list_layout() / can_access_theme().
+	 *
+	 * @param string $layout The print layout slug.
+	 * @return bool True if the site can print with the layout.
+	 */
+	public static function can_access_print_layout( $layout ) {
+		$feature = self::print_layout_feature( $layout );
+
+		return null === $feature || self::can_access( $feature );
+	}
+
+	/**
+	 * Resolve a print layout to one the current site can actually print (CRE-408).
+	 *
+	 * Premium layouts the site can't access fall back to Two-column when that
+	 * is accessible, else Classic. Downgrades are handled here, at render time
+	 * only; the stored settings are never rewritten. Mirrors
+	 * get_accessible_list_layout() / get_accessible_theme().
+	 *
+	 * @param string $layout The requested print layout slug.
+	 * @return string The accessible print layout slug.
+	 */
+	public static function get_accessible_print_layout( $layout ) {
+		if ( self::can_access_print_layout( $layout ) ) {
+			return $layout;
+		}
+
+		return self::can_access_print_layout( 'two-column' ) ? 'two-column' : 'classic';
 	}
 
 	/**

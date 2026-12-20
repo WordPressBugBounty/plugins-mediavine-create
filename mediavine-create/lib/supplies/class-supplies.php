@@ -29,9 +29,24 @@ class Supplies extends Plugin {
 		'amount'        => 'longtext',
 		'unit'          => 'longtext',
 		'max_amount'    => 'longtext',
+		'conversion'    => 'longtext',
+		'no_scale'      => [
+			'type'    => 'tinyint(1)',
+			'default' => 0,
+		],
 		'nofollow'      => [
 			'type'    => 'tinyint(1)',
 			'default' => 1,
+		],
+		// A paid or affiliate link: rel="sponsored", as links in instructions can be.
+		'sponsored'     => [
+			'type'    => 'tinyint(1)',
+			'default' => 0,
+		],
+		// Whether the link opens in a new tab: 1 or 0 as the author chose, NULL for automatic (other sites in a new tab).
+		'new_tab'       => [
+			'type'    => 'tinyint(1)',
+			'default' => 'NULL',
 		],
 	];
 
@@ -93,6 +108,7 @@ class Supplies extends Plugin {
 
 		add_filter( 'mv_custom_schema', [ $this, 'custom_schema' ] );
 		add_filter( 'mv_dbi_before_create_mv_supplies', [ __CLASS__, 'ensure_uid_before_create' ] );
+		add_filter( 'mv_dbi_before_create_mv_supplies', [ __CLASS__, 'normalize_row_settings' ], 11 );
 		add_action( 'rest_api_init', [ $this, 'routes' ] );
 	}
 
@@ -176,6 +192,132 @@ class Supplies extends Plugin {
 
 		$data['uid'] = $uid;
 		return $data;
+	}
+
+	/**
+	 * Filter for `mv_dbi_before_create_mv_supplies`, after the uid is ensured.
+	 *
+	 * Keeps the per-ingredient conversion setting to the shapes the card understands
+	 * (`{"mode":"off"}`, a manual amount in a convertible unit, and Auto carrying only a `reviewed` mark) and anything else becomes null (Auto).
+	 * `no_scale` is cast to 0 or 1. Nothing is dropped for a site without the feature: the settings are
+	 * gated at render, so a lapsed plan loses no data.
+	 *
+	 * @param array $data Row about to be inserted.
+	 * @return array
+	 */
+	public static function normalize_row_settings( $data ) {
+		if ( ! is_array( $data ) ) {
+			return $data;
+		}
+		if ( array_key_exists( 'conversion', $data ) ) {
+			$data['conversion'] = self::normalize_conversion_setting( $data['conversion'] );
+		}
+		if ( array_key_exists( 'no_scale', $data ) ) {
+			$data['no_scale'] = filter_var( $data['no_scale'], FILTER_VALIDATE_BOOLEAN ) ? 1 : 0;
+		}
+		if ( array_key_exists( 'sponsored', $data ) ) {
+			$data['sponsored'] = filter_var( $data['sponsored'], FILTER_VALIDATE_BOOLEAN ) ? 1 : 0;
+		}
+		if ( array_key_exists( 'new_tab', $data ) ) {
+			$data['new_tab'] = self::normalize_new_tab( $data['new_tab'] );
+			if ( null === $data['new_tab'] ) {
+				unset( $data['new_tab'] ); // left to the column's NULL (automatic)
+			}
+		}
+		return $data;
+	}
+
+	/**
+	 * A supply link's new-tab choice as stored: 1, 0, or null for automatic (null, '' and anything unreadable).
+	 *
+	 * @param mixed $value Raw value.
+	 * @return int|null
+	 */
+	public static function normalize_new_tab( $value ) {
+		if ( null === $value || '' === $value ) {
+			return null;
+		}
+		$bool = filter_var( $value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE );
+		return null === $bool ? null : (int) $bool;
+	}
+
+	/**
+	 * Validate a conversion setting (JSON string or decoded array) and return clean JSON, or null.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string|null
+	 */
+	public static function normalize_conversion_setting( $value ) {
+		if ( is_string( $value ) ) {
+			$value = json_decode( $value, true );
+		}
+		if ( is_object( $value ) ) {
+			$value = (array) $value;
+		}
+		if ( ! is_array( $value ) || empty( $value['mode'] ) ) {
+			return null;
+		}
+
+		if ( 'off' === $value['mode'] ) {
+			return wp_json_encode( [ 'mode' => 'off' ] );
+		}
+
+		// "Looks fine": the amount and unit the editor's "to check" flag was dismissed for. It rides in this JSON so it
+		// needs no column; an Automatic row keeps it as {"mode":"auto","reviewed":"…"}.
+		$reviewed = isset( $value['reviewed'] ) && is_scalar( $value['reviewed'] ) ? substr( trim( (string) $value['reviewed'] ), 0, 60 ) : '';
+		if ( 'auto' === $value['mode'] ) {
+			return '' === $reviewed ? null : wp_json_encode(
+				[
+					'mode'     => 'auto',
+					'reviewed' => $reviewed,
+				]
+			);
+		}
+		if ( 'manual' !== $value['mode'] ) {
+			return null;
+		}
+
+		$converter = Unit_Conversion::get_instance();
+		$number    = '/^\d+(?:\.\d+)?(?:\s+\d+\/\d+|\/\d+)?$/';
+		$clean     = function ( $v ) use ( $converter ) {
+			return is_scalar( $v ) ? $converter->normalize_amount( (string) $v ) : '';
+		};
+
+		$amount = $clean( $value['amount'] ?? '' );
+		$unit   = is_scalar( $value['unit'] ?? null ) ? trim( (string) $value['unit'] ) : '';
+		if ( strlen( $amount ) > 20 || ! preg_match( $number, $amount ) || strlen( $unit ) > 20 || ! $converter->is_convertible_unit( $unit ) ) {
+			return null;
+		}
+
+		$max = $clean( $value['max_amount'] ?? '' );
+		if ( '' !== $max && ( strlen( $max ) > 20 || ! preg_match( $number, $max ) ) ) {
+			$max = '';
+		}
+
+		$out = [
+			'mode'       => 'manual',
+			'amount'     => $amount,
+			'max_amount' => '' === $max ? null : $max,
+			'unit'       => $unit,
+		];
+
+		if ( isset( $value['from'] ) && is_array( $value['from'] ) ) {
+			$from_part = function ( $key ) use ( $value ) {
+				$v = $value['from'][ $key ] ?? '';
+				return is_scalar( $v ) ? substr( trim( (string) $v ), 0, 40 ) : '';
+			};
+			$out['from'] = [
+				'amount'     => $from_part( 'amount' ),
+				'max_amount' => $from_part( 'max_amount' ),
+				'unit'       => $from_part( 'unit' ),
+			];
+		}
+
+		if ( '' !== $reviewed ) {
+			$out['reviewed'] = $reviewed;
+		}
+
+		return wp_json_encode( $out );
 	}
 
 	/**
