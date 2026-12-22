@@ -138,7 +138,7 @@ class Products extends Plugin {
 				}
 			}
 
-			$thumbnail_id            = Images::get_attachment_id_from_url($product['remote_thumbnail_uri']);
+			$thumbnail_id            = Images::refresh_attachment_id_from_url( $product['remote_thumbnail_uri'], $product['thumbnail_id'] ?? 0 );
 			$product['thumbnail_id'] = $thumbnail_id;
 		}
 

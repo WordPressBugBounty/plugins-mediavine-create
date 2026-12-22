@@ -5,7 +5,7 @@ Tags: recipe, recipe card, how to, schema, nutrition
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.3.0
+Stable tag: 3.3.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -170,6 +170,25 @@ If a card references a Mediavine-hosted video, Create requests that video's meta
 [Privacy Policy](https://www.mediavine.com/privacy-policy/)
 
 == Changelog ==
+
+= 3.3.1 =
+
+This update fixes print pages that were missing directions, cut off or blank.
+
+**What's improved**
+
+* **Printing:** Two-column replaces Classic in the Print Picker (Pro Guides and Pro Pass), and any site can go back with Use the classic print page in Print settings
+* **Conversions:** refresh a card's conversions when an amount looks wrong, and use more unit spellings, like "tblspn" and "fl. oz" (Free+, Basic, Pro Guides and Pro Pass)
+
+**What's fixed**
+
+* **Printing:** every layout prints the whole recipe, however long, and works with Grow's Print Pass
+* **Cards:** video and audio play again, checkbox instructions fit phones better, and converted amounts you set by hand show one unit
+* **Editor:** Create's blocks show again with PublishPress Blocks (open the editor once and reload), and synced list items wait until a post is published
+
+**Security**
+
+* Safer image imports, embeds and list tools. Raw iframe code pasted into a post by an Author or Contributor is now removed when they save; YouTube links and embed blocks still work
 
 = 3.3.0 =
 

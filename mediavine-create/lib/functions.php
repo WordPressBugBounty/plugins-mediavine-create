@@ -173,6 +173,18 @@ function mv_create_register_custom_field( $field ) {
  * @return bool True when the URL is safe to request.
  */
 function mv_create_is_safe_remote_url( $url ) {
+	return false !== mv_create_get_safe_remote_ip( $url );
+}
+
+/**
+ * Validate a URL as described in mv_create_is_safe_remote_url() and return the
+ * address that passed, so the request can be held to it.
+ *
+ * @param string $url URL to validate.
+ * @return string|false The checked IP, an empty string for the site's own host
+ *                      (no lookup needed), or false when the URL is unsafe.
+ */
+function mv_create_get_safe_remote_ip( $url ) {
 	if ( empty( $url ) || ! is_string( $url ) || ! wp_http_validate_url( $url ) ) {
 		return false;
 	}
@@ -185,7 +197,7 @@ function mv_create_is_safe_remote_url( $url ) {
 
 	$home_host = wp_parse_url( get_option( 'home' ), PHP_URL_HOST );
 	if ( $home_host && strtolower( $home_host ) === strtolower( $host ) ) {
-		return true;
+		return '';
 	}
 
 	// Resolve the host (a literal IP resolves to itself) and re-inspect the IP.
@@ -213,7 +225,7 @@ function mv_create_is_safe_remote_url( $url ) {
 		}
 	}
 
-	return true;
+	return $ip;
 }
 
 /**
@@ -226,7 +238,8 @@ function mv_create_is_safe_remote_url( $url ) {
  * (100.64.0.0/10). So a public URL that 302s to the cloud-metadata endpoint
  * would slip past a pre-check on the initial URL only. Here we disable
  * automatic redirect following and walk each hop ourselves, rejecting any hop
- * whose host isn't globally routable.
+ * whose host isn't globally routable. Each request connects to the address that
+ * was checked, not to whatever a second DNS lookup returns.
  *
  * @param string $url  URL to fetch.
  * @param array  $args Optional wp_remote_get() args. `redirection` caps the hop
@@ -241,14 +254,26 @@ function mv_create_safe_remote_get( $url, $args = [] ) {
 
 	$current = $url;
 	for ( $hop = 0; $hop <= $max_redirects; $hop++ ) {
-		if ( ! mv_create_is_safe_remote_url( $current ) ) {
+		$ip = mv_create_get_safe_remote_ip( $current );
+		if ( false === $ip ) {
 			return new \WP_Error(
 				'mv_create_unsafe_url',
 				__( 'Refused to fetch a URL that resolves to a private or reserved address.', 'mediavine-create' )
 			);
 		}
 
+		$pin = static function ( $handle ) use ( $ip, $current ) {
+			if ( '' === $ip ) {
+				return;
+			}
+			$parts = wp_parse_url( $current );
+			$port  = $parts['port'] ?? ( 'https' === strtolower( $parts['scheme'] ) ? 443 : 80 );
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- the HTTP API has no option for this; the handle is its own.
+			curl_setopt( $handle, CURLOPT_RESOLVE, [ $parts['host'] . ':' . $port . ':' . $ip ] );
+		};
+		add_action( 'http_api_curl', $pin );
 		$response = wp_safe_remote_get( $current, $args );
+		remove_action( 'http_api_curl', $pin );
 		if ( is_wp_error( $response ) ) {
 			return $response;
 		}
@@ -263,6 +288,10 @@ function mv_create_safe_remote_get( $url, $args = [] ) {
 		}
 
 		$location = wp_remote_retrieve_header( $response, 'location' );
+		if ( is_array( $location ) ) {
+			// A repeated header comes back as a list.
+			$location = end( $location );
+		}
 		if ( empty( $location ) ) {
 			// A redirect status with no Location — nothing more to follow.
 			return $response;

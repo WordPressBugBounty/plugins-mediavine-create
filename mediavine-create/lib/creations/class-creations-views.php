@@ -22,6 +22,13 @@ class Creations_Views extends Creations {
 	public static $studio_script_enqueued = false;
 
 	/**
+	 * Whether the classic print page being rendered has the Print Picker.
+	 *
+	 * @var bool
+	 */
+	private $classic_picker = false;
+
+	/**
 	 * Fragments identifying the embed in optimizer exclusion lists (matched
 	 * against the script tag or src by WP Rocket / Perfmatters).
 	 *
@@ -220,6 +227,7 @@ class Creations_Views extends Creations {
 		add_filter('script_loader_tag', [ $this, 'add_async_attribute' ], 10, 2);
 		add_filter('style_loader_tag', [ $this, 'add_async_styles' ], 10, 3);
 		add_filter('wp_kses_allowed_html', [ $this, 'allow_data_attributes' ], 10, 2);
+		add_filter('wp_kses_uri_attributes', [ $this, 'add_uri_attributes' ]);
 		add_filter('mv_create_image_sizes', [ $this, 'disable_image_sizes' ], 20, 2);
 
 		add_shortcode('mv_create', [ $this, 'mv_create_shortcode' ]);
@@ -586,22 +594,34 @@ class Creations_Views extends Creations {
 		$allowed['img']['data-pin-media'] = true;
 		$allowed['img']['data-pin-nopin'] = true;
 
-		// Keep attrs common video shortcodes / embeds emit so wp_kses_post on
-		// rendered shortcode output does not collapse iframe dimensions.
-		$allowed['iframe']['src']             = true;
-		$allowed['iframe']['width']           = true;
-		$allowed['iframe']['height']          = true;
-		$allowed['iframe']['class']           = true;
-		$allowed['iframe']['title']           = true;
-		$allowed['iframe']['loading']         = true;
-		$allowed['iframe']['frameborder']     = true;
-		$allowed['iframe']['allow']           = true;
-		$allowed['iframe']['allowfullscreen'] = true;
-
 		$allowed['img']['srcset'] = true;
 		$allowed['img']['sizes']  = true;
 
 		return $allowed;
+	}
+
+	/**
+	 * Attributes that hold a web address, so kses drops ones that aren't.
+	 *
+	 * @param string[] $attributes Attribute names.
+	 * @return string[]
+	 */
+	public function add_uri_attributes( $attributes ) {
+		$attributes[] = 'data-mv-print';
+
+		return $attributes;
+	}
+
+	/**
+	 * Attributes a card's embeds (YouTube, Vimeo, video shortcodes) may keep.
+	 *
+	 * Only for HTML shown inside a card. Never add iframes to the site-wide
+	 * allowlist: comments and other people's posts are saved with it.
+	 *
+	 * @return array
+	 */
+	private static function embed_iframe_attributes() {
+		return array_fill_keys( [ 'src', 'width', 'height', 'class', 'title', 'loading', 'frameborder', 'allow', 'allowfullscreen' ], true );
 	}
 
 	/**
@@ -750,12 +770,14 @@ class Creations_Views extends Creations {
 		$html = self::strip_author_scripts( $html );
 
 		$allowed           = wp_kses_allowed_html( 'post' );
+		$allowed['iframe'] = array_merge( $allowed['iframe'] ?? [], self::embed_iframe_attributes() );
 		$allowed['script'] = [
 			'type'           => true,
 			'src'            => true,
 			'async'          => true,
 			'data-noptimize' => true,
 		];
+		$allowed['source'] = array_merge( (array) ( $allowed['source'] ?? [] ), self::media_source_attributes() );
 
 		self::$author_html_depth++;
 		try {
@@ -763,6 +785,9 @@ class Creations_Views extends Creations {
 		} finally {
 			self::$author_html_depth--;
 		}
+
+		// Some WordPress versions put an old-IE comment before a player. kses escapes it into visible text.
+		$rendered = preg_replace( "#<!--\[if lt IE 9\]><script>document\.createElement\('(?:audio|video)'\);</script><!\[endif\]-->\s*#", '', $rendered );
 
 		return wp_kses( $rendered, $allowed );
 	}
@@ -933,17 +958,14 @@ class Creations_Views extends Creations {
 		$allowed['div']['data-autoplay']     = true;
 		$allowed['div']['data-ratio']        = true;
 		$allowed['div']['data-volume']       = true;
-		// Third-party video shortcodes often emit sized iframes; preserve those
-		// attrs when card render runs wp_kses_post on shortcode output.
-		$allowed['iframe']['width']   = true;
-		$allowed['iframe']['height']  = true;
-		$allowed['iframe']['class']   = true;
-		$allowed['iframe']['title']   = true;
-		$allowed['iframe']['loading'] = true;
+		$allowed['iframe'] = array_merge( $allowed['iframe'] ?? [], self::embed_iframe_attributes() );
 
 		$allowed['img']['nopin']          = true;
 		$allowed['img']['data-pin-media'] = true;
 		$allowed['img']['data-pin-nopin'] = true;
+
+		// The files a [video] or [audio] shortcode plays.
+		$allowed['source'] = array_merge( (array) ( $allowed['source'] ?? [] ), self::media_source_attributes() );
 
 		$allowed['input']['type']  = true;
 		$allowed['input']['name']  = true;
@@ -975,6 +997,20 @@ class Creations_Views extends Creations {
 		];
 
 		return $allowed;
+	}
+
+	/**
+	 * Attributes a `<source>` inside a video or audio player may keep. WordPress's
+	 * post allowlist has the players but not their sources, so only cards add it.
+	 *
+	 * @return array
+	 */
+	private static function media_source_attributes() {
+		return [
+			'src'   => true,
+			'type'  => true,
+			'media' => true,
+		];
 	}
 
 	/**
@@ -1413,7 +1449,8 @@ class Creations_Views extends Creations {
 		if ( empty( $cached ) ) {
 			$result = $converter->convert_creation( $creation_id, false, Unit_Conversion::READER_REQUEST );
 			if ( is_wp_error( $result ) ) {
-				return null;
+				// Keep what an older version stored; only the rows it couldn't convert are missing.
+				$result = $converter->get_cached_conversions( $creation_id, true );
 			}
 			if ( empty( $result ) ) {
 				return null;
@@ -2397,6 +2434,47 @@ class Creations_Views extends Creations {
 	}
 
 	/**
+	 * Print Pass gate for pages that print on their own (one layout, or the
+	 * classic page). On print.grow.me those pages don't print themselves: Grow
+	 * prints when the reader signs up, and again on every later load. This
+	 * lets Grow's print through once per page per tab, once every page is
+	 * ready, so a reload doesn't print again. A reader's own click on a
+	 * print button always prints.
+	 *
+	 * Also run by client/src/Print/__tests__/printPassGate.test.js.
+	 *
+	 * @return string JavaScript, no script tag.
+	 */
+	private static function print_pass_gate_js() {
+		return <<<'PRINTPASSGATE'
+(function(){
+	if ( 'print.grow.me' !== location.hostname || window.print.native ) return;
+	var native = window.print, key = 'cre-printed:' + location.pathname;
+	window.print = function () {
+		var e = window.event, tries = 0;
+		if ( e && 'click' === e.type ) return native.call( window );
+		try {
+			if ( sessionStorage.getItem( key ) ) return;
+			sessionStorage.setItem( key, '1' );
+		} catch ( err ) {}
+		// Wait until every page is split (`data-print-ready`, after the photo is
+		// in, at most 4 seconds), not just drawn. If that never comes, print
+		// anyway once a page is there: the app splits the pages as the print
+		// starts. With no page at all after 20 seconds, print what there is.
+		( function go() {
+			var root = document.getElementById( 'print-root' );
+			var ready = document.documentElement.hasAttribute( 'data-print-ready' );
+			tries++;
+			if ( root && ! ready && ( tries < 60 || ( ! root.querySelector( '.sheet' ) && tries < 135 ) ) ) return setTimeout( go, 150 );
+			native.call( window );
+		} )();
+	};
+	window.print.native = native;
+})();
+PRINTPASSGATE;
+	}
+
+	/**
 	 * Inline script to disable mediavine pagespeed on print views
 	 *
 	 * Will only display if `mv-script-wrapper` has been added to page
@@ -2406,12 +2484,14 @@ class Creations_Views extends Creations {
 	public function print_inline_script() {
 		 wp_add_inline_script(
 			Plugin::PLUGIN_DOMAIN . '/client.js',
-			'
+			( $this->classic_picker ? '' : self::print_pass_gate_js() ) . '
 			window.$mediavine = window.$mediavine || {}
 			window.$mediavine.web = window.$mediavine.web || {}
 			window.$mediavine.web.disable_pagespeed = true
 
 			;(function(){
+				// On Print Pass, Grow prints once the reader signs up.
+				if ( "print.grow.me" === location.hostname ) return
 				var mvCreatePrint = function(){ window.setTimeout(function(){ window.print() }, 1500) }
 				// `load` has already fired when an optimization plugin delays this script.
 				if ( "complete" === document.readyState ) {
@@ -2538,7 +2618,7 @@ class Creations_Views extends Creations {
 	 * Query params the print route reads. Everything else (including the
 	 * legacy `ajax`) is ignored.
 	 */
-	const PRINT_PARAMS = [ 'layout', 'embed', 'image', 'preview', '_wpnonce' ];
+	const PRINT_PARAMS = [ 'layout', 'embed', 'image', 'preview', '_wpnonce', 'fallback' ];
 
 	/**
 	 * Reduce raw print query params to the allowlisted flags.
@@ -2566,6 +2646,10 @@ class Creations_Views extends Creations {
 
 		if ( isset( $params['layout'] ) && is_string( $params['layout'] ) && '' !== $params['layout'] ) {
 			$clean['layout'] = $params['layout'];
+		}
+
+		if ( $flag( 'fallback' ) ) {
+			$clean['fallback'] = true;
 		}
 
 		if ( $flag( 'preview' ) ) {
@@ -2614,7 +2698,7 @@ class Creations_Views extends Creations {
 		$context = $this->print_context( $creation );
 
 		if ( null === $payload ) {
-			return $this->render_classic_print( $creation, $context, $flags, Print_Payload::classic_toolbar( $creation, $card, $flags ) );
+			return $this->render_classic_print( $creation, $context, $flags );
 		}
 
 		return $this->render_layout_print( $creation, $context, $payload );
@@ -2692,10 +2776,11 @@ class Creations_Views extends Creations {
 	/**
 	 * Load the print app on Classic with its data.
 	 *
-	 * @param array $payload Print_Payload::classic_toolbar() or classic_amounts().
+	 * @param array $payload Print_Payload::classic_amounts().
 	 * @return void
 	 */
 	private function enqueue_classic_print_app( array $payload ) {
+		$picker = isset( $payload['toolbar'] ) && 'picker' === $payload['toolbar'];
 		$assets = self::print_assets( Print_Layouts::CLASSIC );
 		add_action(
 			'wp_enqueue_scripts',
@@ -2705,7 +2790,8 @@ class Creations_Views extends Creations {
 		);
 		add_action(
 			'wp_footer',
-			function () use ( $payload ) {
+			function () use ( $payload, $picker ) {
+				echo self::print_script_fallback( '', $picker ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from JSON-encoded values.
 				echo '<script type="application/json" id="cre-print-data">' . Print_Payload::to_json( $payload ) . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON with JSON_HEX_TAG|AMP|APOS|QUOT: cannot close the tag.
 			},
 			1
@@ -2718,25 +2804,20 @@ class Creations_Views extends Creations {
 	 * @param object     $creation Card row.
 	 * @param array      $context  print_context().
 	 * @param array      $flags    sanitize_print_params().
-	 * @param array|null $toolbar  Print_Payload::classic_toolbar(): the Print Picker
-	 *                             toolbar data, or null for none.
 	 * @return string
 	 */
-	private function render_classic_print( $creation, array $context, array $flags, $toolbar = null ) {
-		if ( null === $toolbar && empty( $flags['embed'] ) && empty( $flags['preview'] ) && self::can_reader_change_amounts( $creation ) ) {
-			// No toolbar, but the print app still puts the servings and units the
+	private function render_classic_print( $creation, array $context, array $flags ) {
+		if ( empty( $flags['embed'] ) && empty( $flags['preview'] ) && self::can_reader_change_amounts( $creation ) ) {
+			// The print app puts the servings and units the
 			// reader picked on the card on the printout (CRE-427). It runs before
 			// the window's load event, which the print dialog below waits for.
-			$this->enqueue_classic_print_app( Print_Payload::classic_amounts( $creation ) );
+			$payload              = Print_Payload::classic_amounts( $creation );
+			$this->classic_picker = isset( $payload['toolbar'] ) && 'picker' === $payload['toolbar'];
+			$this->enqueue_classic_print_app( $payload );
 		}
 
-		if ( null !== $toolbar ) {
-			// The reader is choosing a layout: the print app builds the Print
-			// Picker toolbar here too (so they can switch back), and the print
-			// dialog waits for their Print click.
-			$this->enqueue_classic_print_app( $toolbar );
-		} elseif ( empty( $flags['embed'] ) && empty( $flags['preview'] ) ) {
-			// Embedded (admin preview) pages must not open the print dialog.
+		// Embedded (admin preview) pages must not open the print dialog.
+		if ( empty( $flags['embed'] ) && empty( $flags['preview'] ) ) {
 			add_action('wp_enqueue_scripts', [ $this, 'print_inline_script' ]);
 		}
 
@@ -2945,6 +3026,10 @@ class Creations_Views extends Creations {
 <main id="print-root"></main>
 <script type="application/json" id="cre-print-data"><?php echo Print_Payload::to_json( $payload ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON with JSON_HEX_TAG|AMP|APOS|QUOT: cannot close the tag. ?></script>
 		<?php
+		// Not in the admin preview or an embed: only readers need a page to print.
+		if ( ! empty( $payload['toolbar'] ) ) {
+			echo self::print_script_fallback( $payload['classic_url'], 'picker' === $payload['toolbar'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from JSON-encoded values.
+		}
 		wp_print_scripts( [ $assets['script_handle'] ] );
 		ob_start();
 		do_action( 'mv_create_print_after', $args );
@@ -2969,6 +3054,56 @@ class Creations_Views extends Creations {
 		}
 
 		return $html;
+	}
+
+	/**
+	 * Inline script that keeps a print page from staying blank when the print
+	 * app can't load. Goes before the app's script tag.
+	 *
+	 * - On Grow's Print Pass (a copy of the page at print.grow.me) browsers block
+	 *   the app unless the site's server lets other domains load its scripts, so
+	 *   load the plain build of it, which has no such rule.
+	 * - If that isn't possible, or the page is still empty 8 seconds after it
+	 *   loaded, go to Classic, which needs no script. On Print Pass that is
+	 *   Grow's copy of Classic (`print.grow.me/<base64 address>`), so its
+	 *   sign-up still comes first.
+	 * - With the Print Picker on Print Pass, ignore print requests that don't come
+	 *   straight from a click: once a reader has signed up, Grow opens the print dialog as soon as
+	 *   each page loads, often before the app runs. The picker takes over from
+	 *   here (client/src/Print/core/printPass.js). If it never appears, stop
+	 *   ignoring them and print after all.
+	 * - Without the picker, print_pass_gate_js() lets one print through, after sign-up.
+	 *
+	 * @param string $classic_url Classic print URL, or '' on Classic itself.
+	 * @param bool   $picker      Whether the page has the Print Picker.
+	 * @return string
+	 */
+	private static function print_script_fallback( $classic_url = '', $picker = false ) {
+		$plain = '';
+		if ( '' === Plugin_Context::dev_asset_origin( 'client' ) ) {
+			$file  = 'print-plain.' . Plugin::VERSION . '.js';
+			$plain = add_query_arg( 'ver', self::print_asset_version( MV_CREATE_DIR . '/client/build/' . $file ), Plugin_Context::assets_url() . 'client/build/' . $file );
+		}
+		$args = [];
+		foreach ( [ self::PRINT_SCRIPT_HANDLE . '-js', esc_url_raw( $plain ), esc_url_raw( $classic_url ) ] as $arg ) {
+			$args[] = wp_json_encode( $arg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS );
+		}
+
+		return '<script ' . self::STUDIO_OPTIMIZER_EXEMPT_ATTRIBUTES . '>' . ( $picker ? '' : self::print_pass_gate_js() )
+			. '(function(id,plain,classic,picker){'
+			. 'var grow="print.grow.me"===location.hostname,held,native=window.print;'
+			. 'if(grow&&picker){window.print=function(){var e=window.event;'
+			. 'if(e&&"click"===e.type)return native.call(window);held=1};window.print.native=native}'
+			// `.sheet` is a rendered page. Ad scripts can put other things in an empty root.
+			. 'function leave(){if(!classic||document.querySelector("#print-root .sheet"))return;'
+			. 'location.replace((grow?location.origin+"/"+btoa(new URL(classic).href):classic)+location.hash);classic="";return 1}'
+			. 'function wait(){setTimeout(function(){if(leave()||!grow||!picker||document.getElementById("cre-pp"))return;window.print=native;held&&native.call(window)},8000)}'
+			. 'document.addEventListener("error",function(e){'
+			. 'if(!e.target||e.target.id!==id)return;'
+			. 'if(!grow||!plain)return leave();'
+			. 'var s=document.createElement("script");s.charset="utf-8";s.src=plain;s.addEventListener("error",leave);document.body.appendChild(s)},true);'
+			. '"complete"===document.readyState?wait():addEventListener("load",wait)'
+			. '})(' . implode( ',', $args ) . ( $picker ? ',1' : '' ) . ")</script>\n";
 	}
 
 	/**

@@ -149,17 +149,8 @@ class Creations_API extends Creations {
 	 * @return bool
 	 */
 	private static function can_expose_post_title( $post_id ) {
-		$post = get_post( (int) $post_id );
-		if ( ! $post ) {
-			return false;
-		}
-		$status = get_post_status_object( $post->post_status );
-		$type   = get_post_type_object( $post->post_type );
-		if ( $status && $status->public && $type && $type->public ) {
-			return true;
-		}
-
-		return \Mediavine\Permissions::is_user_authorized() && current_user_can( 'read_post', $post->ID );
+		return \Mediavine\Permissions::is_post_public( (int) $post_id )
+			|| ( \Mediavine\Permissions::is_user_authorized() && \Mediavine\Permissions::can_read_post( (int) $post_id ) );
 	}
 
 	public function create( \WP_REST_Request $request, \WP_REST_Response $response ) {

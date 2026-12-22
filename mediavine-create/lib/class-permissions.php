@@ -286,6 +286,36 @@ class Permissions {
 	}
 
 	/**
+	 * Whether anyone, signed in or not, can view a post. Use it for anything that ends up
+	 * on a published card.
+	 *
+	 * @param int|\WP_Post $post Post or post ID.
+	 * @return bool
+	 */
+	public static function is_post_public( $post ) {
+		$post = $post ? get_post( $post ) : null;
+		if ( ! $post ) {
+			return false;
+		}
+		$status = get_post_status_object( $post->post_status );
+		$type   = get_post_type_object( $post->post_type );
+
+		return $status && $status->public && $type && $type->public;
+	}
+
+	/**
+	 * Whether the current user may see a post's title and image.
+	 *
+	 * @param int|\WP_Post $post Post or post ID.
+	 * @return bool
+	 */
+	public static function can_read_post( $post ) {
+		$post = $post ? get_post( $post ) : null;
+
+		return $post && ( self::is_post_public( $post ) || current_user_can( 'read_post', $post->ID ) );
+	}
+
+	/**
 	 * Require a WordPress capability, returning a standardized WP_Error on failure.
 	 *
 	 * @param string $capability Capability slug.

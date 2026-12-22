@@ -114,6 +114,7 @@ class Print_Payload {
 			$card['image'] = self::image( $card['image']['id'], (string) $resolved['layout'] );
 		}
 
+		$card  = self::expand_wrapped_text( $card, $creation );
 		$group = $layout ? $layout['group'] : Print_Layouts::GROUP_QUICK;
 
 		$payload = [
@@ -374,7 +375,13 @@ class Print_Payload {
 	 * @return string
 	 */
 	public static function classic_url( $id ) {
-		$url   = add_query_arg( 'layout', Print_Layouts::CLASSIC, rest_url( 'mv-create/v1/creations/' . (int) $id . '/print' ) );
+		$url   = add_query_arg(
+			[
+				'layout'   => Print_Layouts::CLASSIC,
+				'fallback' => '1',
+			],
+			rest_url( 'mv-create/v1/creations/' . (int) $id . '/print' )
+		);
 		$nonce = \Mediavine\Create\Creations::print_nonce( $id );
 
 		// Only set for an editor viewing a card that isn't public yet.
@@ -594,8 +601,7 @@ class Print_Payload {
 	/**
 	 * The Print Picker's layouts: reader name, purpose group, orientation,
 	 * whether it has a photo slot, its stylesheet (`css`) and, for photo
-	 * layouts, the photo sized for its slot. Classic is a server-rendered
-	 * page, so it carries its `url` instead.
+	 * layouts, the photo sized for its slot.
 	 *
 	 * @param string[] $slugs    Offered, accessible slugs in display order.
 	 * @param string   $selected The layout on the page.
@@ -616,17 +622,13 @@ class Print_Payload {
 				'label'       => $layout['reader_label'],
 				'group'       => $layout['group'],
 				'orientation' => $layout['orientation'],
-				'photo'       => Print_Layouts::CLASSIC !== $slug && $layout['photo'],
+				'photo'       => $layout['photo'],
 			];
 
-			if ( Print_Layouts::CLASSIC === $slug ) {
-				$entry['url'] = esc_url_raw( self::classic_url( $id ) );
-			} else {
-				$assets       = Creations_Views::print_assets( $slug );
-				$entry['css'] = esc_url_raw( $assets['style_ver'] ? add_query_arg( 'ver', $assets['style_ver'], $assets['style_url'] ) : $assets['style_url'] );
-				if ( $entry['photo'] && $image_id ) {
-					$entry['image'] = self::image( $image_id, $slug );
-				}
+			$assets       = Creations_Views::print_assets( $slug );
+			$entry['css'] = esc_url_raw( $assets['style_ver'] ? add_query_arg( 'ver', $assets['style_ver'], $assets['style_url'] ) : $assets['style_url'] );
+			if ( $entry['photo'] && $image_id ) {
+				$entry['image'] = self::image( $image_id, $slug );
 			}
 
 			$layouts[] = $entry;
@@ -652,55 +654,6 @@ class Print_Payload {
 			'card'    => [ 'id' => (int) $creation->id ],
 			'toolbar' => '',
 		];
-	}
-
-	/**
-	 * What Classic needs to show the Print Picker toolbar (picker mode with two
-	 * or more layouts): the print app builds the toolbar from this. Null when
-	 * Classic shows no toolbar (embeds, preview, one option, non-recipe cards,
-	 * cards without a published snapshot).
-	 *
-	 * @param object     $creation Card row.
-	 * @param array|null $card     Print_Payload::card() result.
-	 * @param array      $flags    sanitize_print_params().
-	 * @return array|null
-	 */
-	public static function classic_toolbar( $creation, $card, array $flags ) {
-		if ( ! is_array( $card ) || ! in_array( isset( $creation->type ) ? (string) $creation->type : 'recipe', Print_Layouts::CARD_TYPES, true ) ) {
-			return null;
-		}
-
-		$toolbar = self::toolbar( $flags, (int) $creation->id, ! empty( $card['image']['id'] ) ? (int) $card['image']['id'] : 0, Print_Layouts::CLASSIC );
-		if ( 'picker' !== $toolbar['toolbar'] ) {
-			return null;
-		}
-
-		$branding = GateKeeper::can_access( GateKeeper::FEATURE_PRINT_BRANDING );
-
-		return array_merge(
-			[
-				'version'     => self::VERSION,
-				'layout'      => Print_Layouts::CLASSIC,
-				'orientation' => Print_Layouts::PORTRAIT,
-				'group'       => Print_Layouts::GROUP_QUICK,
-				'card'        => [
-					'id'                       => (int) $creation->id,
-					'title'                    => $card['title'],
-					'canonical_post_permalink' => $card['canonical_post_permalink'],
-				],
-				'site'        => [
-					'name' => wp_strip_all_tags( (string) get_bloginfo( 'name' ) ),
-					'url'  => esc_url_raw( home_url( '/' ) ),
-				],
-				'brand'       => $branding ? self::brand() : null,
-				'strings'     => self::strings(),
-				'show_image'  => ! isset( $flags['image'] ) || (bool) $flags['image'],
-				'embed'       => false,
-				'preview'     => false,
-				'classic_url' => esc_url_raw( self::classic_url( (int) $creation->id ) ),
-			],
-			$toolbar
-		);
 	}
 
 	/**
@@ -1007,24 +960,26 @@ class Print_Payload {
 	 * (paragraphs, headings, lists) and inline emphasis, no attributes.
 	 * Card shortcodes are flattened to their words; the rest are removed.
 	 *
-	 * @param string $html Author HTML.
+	 * @param string $html   Author HTML.
+	 * @param bool   $expand Run other shortcodes that wrap words (see expand_text_shortcodes()).
 	 * @return string
 	 */
-	public static function html( $html ) {
+	public static function html( $html, $expand = false ) {
 		$html = Creations_Views::strip_author_scripts( (string) $html );
 		$html = (string) preg_replace( '#<\s*(style|noscript|template|iframe|object)\b[^>]*>.*?<\s*/\s*\1\s*>#is', '', $html );
-		$html = self::flatten_shortcodes( $html );
+		$html = self::flatten_shortcodes( $html, $expand );
 
 		return trim( wp_kses( $html, self::allowed_html() ) );
 	}
 
 	/**
-	 * Inline-only allowlist: no attributes anywhere.
+	 * Structure and emphasis only: no attributes anywhere. Block wrappers stay
+	 * so the print app can tell where one line ends and the next begins.
 	 *
 	 * @return array
 	 */
 	public static function allowed_html() {
-		$tags = [ 'p', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'strong', 'b', 'em', 'i', 'sup', 'sub' ];
+		$tags = [ 'p', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'strong', 'b', 'em', 'i', 'sup', 'sub', 'div', 'section', 'article', 'blockquote', 'pre', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'dl', 'dt', 'dd', 'figcaption' ];
 
 		return array_fill_keys( $tags, [] );
 	}
@@ -1032,12 +987,14 @@ class Print_Payload {
 	/**
 	 * Turn card shortcodes into print text: tips keep a "Tip:" label, step
 	 * names become bold run-ins, linked words keep their words, and every
-	 * other registered shortcode (images, ads, video) is removed.
+	 * other registered shortcode (images, ads, video) is removed. With
+	 * `$expand`, other shortcodes that wrap words keep what the card shows.
 	 *
-	 * @param string $html Author HTML.
+	 * @param string $html   Author HTML.
+	 * @param bool   $expand Keep what other word-wrapping shortcodes show.
 	 * @return string
 	 */
-	private static function flatten_shortcodes( $html ) {
+	private static function flatten_shortcodes( $html, $expand = false ) {
 		if ( false === strpos( $html, '[' ) ) {
 			return $html;
 		}
@@ -1072,6 +1029,74 @@ class Print_Payload {
 			$html
 		);
 
-		return strip_shortcodes( $html );
+		return strip_shortcodes( $expand ? self::expand_text_shortcodes( $html ) : $html );
+	}
+
+	/**
+	 * Re-read the HTML fields that use wrapping shortcodes, running them.
+	 *
+	 * Only for a layout that is about to print: Classic runs the card's
+	 * shortcodes itself, and one that counts its calls must not run twice.
+	 *
+	 * @param array  $card     Print_Payload::card() result.
+	 * @param object $creation Card row.
+	 * @return array
+	 */
+	private static function expand_wrapped_text( array $card, $creation ) {
+		$published = json_decode( isset( $creation->published ) ? (string) $creation->published : '', true );
+		foreach ( self::HTML_FIELDS as $field ) {
+			if ( isset( $published[ $field ] ) && is_string( $published[ $field ] ) && false !== strpos( $published[ $field ], '[/' ) ) {
+				$card[ $field ] = self::html( $published[ $field ], true );
+			}
+		}
+
+		return $card;
+	}
+
+	/**
+	 * Remove what can't print from a shortcode's output, contents included.
+	 *
+	 * @param mixed $output Shortcode output.
+	 * @return string
+	 */
+	public static function strip_unprintable( $output ) {
+		return (string) preg_replace( '#<\s*(style|script|noscript|template|iframe|object|figure)\b[^>]*>.*?<\s*/\s*\1\s*>#is', '', (string) $output );
+	}
+
+	/**
+	 * Expand registered shortcodes that wrap words (a styled box around a step),
+	 * so those words print. They run the way the card runs them, so one that
+	 * hides its content (members only) still hides it. Media shortcodes and
+	 * ones with nothing or only a URL inside (images, ads, embeds) are left
+	 * for strip_shortcodes().
+	 *
+	 * @param string $html Author HTML, card shortcodes already flattened.
+	 * @return string
+	 */
+	private static function expand_text_shortcodes( $html ) {
+		if ( false === strpos( $html, '[/' ) ) {
+			return $html;
+		}
+
+		return (string) preg_replace_callback(
+			'/' . get_shortcode_regex() . '/s',
+			function ( $m ) {
+				if ( in_array( $m[2], [ 'caption', 'wp_caption', 'gallery', 'playlist', 'audio', 'video', 'embed' ], true ) ) {
+					return $m[0];
+				}
+				$text = trim( wp_strip_all_tags( strip_shortcodes( isset( $m[5] ) ? $m[5] : '' ) ) );
+				if ( '' === $text || preg_match( '#^https?://\S+$#i', $text ) || ( '[' === $m[1] && ']' === $m[6] ) ) {
+					return $m[0];
+				}
+
+				add_filter( 'do_shortcode_tag', [ __CLASS__, 'strip_unprintable' ], PHP_INT_MAX );
+				try {
+					return Creations_Views::render_author_html( $m[0] );
+				} finally {
+					remove_filter( 'do_shortcode_tag', [ __CLASS__, 'strip_unprintable' ], PHP_INT_MAX );
+				}
+			},
+			$html
+		);
 	}
 }

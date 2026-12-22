@@ -51,12 +51,18 @@ class Print_Settings implements Settings_Group {
 					'type'          => 'select',
 					'subgroup'      => self::SUBGROUP,
 					'label'         => __( 'How Readers Print', 'mediavine-create' ),
-					'instructions'  => __( 'Choose for the reader: Print gives every reader the layout you pick. Let readers choose: the print page opens with the Print Picker, where readers pick from the layouts you offer.', 'mediavine-create' ),
-					'default_label' => __( 'Choose for the reader', 'mediavine-create' ),
+					'instructions'  => __( 'Choose for the reader: Print gives every reader the layout you pick. Let readers choose: the print page opens with the Print Picker, where readers pick from the layouts you offer. Use the classic print page: readers get the original one.', 'mediavine-create' ),
+					'default_label' => __( 'Use the classic print page', 'mediavine-create' ),
 					'options'       => [
+						[
+							'label'       => __( 'Use the classic print page', 'mediavine-create' ),
+							'value'       => Print_Layouts::MODE_CLASSIC,
+							'description' => __( 'Readers get the original print page. The new layouts and options are turned off.', 'mediavine-create' ),
+						],
 						[
 							'label'       => __( 'Choose for the reader', 'mediavine-create' ),
 							'value'       => Print_Layouts::MODE_CHOOSE,
+							'gated'       => GateKeeper::FEATURE_PRINT_TWO_COLUMN,
 							'description' => __( 'Print gives every reader the layout you pick.', 'mediavine-create' ),
 						],
 						[
@@ -143,7 +149,7 @@ class Print_Settings implements Settings_Group {
 					'subgroup'           => self::SUBGROUP,
 					'label'              => __( 'Layouts Readers Can Choose From', 'mediavine-create' ),
 					'instructions'       => __( 'The layouts offered in the Print Picker. Offer at least one.', 'mediavine-create' ),
-					'default_label'      => __( 'Classic, Ink saver, Two-column, Large print, Recipe binder, Landscape three-column, Cookbook, Minimal, Magazine spread', 'mediavine-create' ),
+					'default_label'      => __( 'Ink saver, Two-column, Large print, Recipe binder, Landscape three-column, Cookbook, Minimal, Magazine spread', 'mediavine-create' ),
 					'gated'              => GateKeeper::FEATURE_PRINT_PICKER,
 					'dependent_on_value' => $picker_only,
 					'options'            => Print_Layouts::setting_options(),
@@ -333,7 +339,7 @@ class Print_Settings implements Settings_Group {
 	public static function sanitize( $slug, $value ) {
 		switch ( $slug ) {
 			case Print_Layouts::SETTING_MODE:
-				return self::allowlist( $value, [ Print_Layouts::MODE_CHOOSE, Print_Layouts::MODE_PICKER ], Print_Layouts::DEFAULT_MODE );
+				return self::allowlist( $value, [ Print_Layouts::MODE_CHOOSE, Print_Layouts::MODE_PICKER, Print_Layouts::MODE_CLASSIC ], Print_Layouts::DEFAULT_MODE );
 
 			case Print_Layouts::SETTING_ORIENTATION:
 				return self::allowlist( $value, [ Print_Layouts::PORTRAIT, Print_Layouts::LANDSCAPE, Print_Layouts::AUTO ], Print_Layouts::DEFAULT_ORIENTATION );

@@ -136,7 +136,7 @@ if ( class_exists( 'Mediavine\Create\Supplies' ) ) {
 							$search_term,
 						];
 
-						$statement = "SELECT id, id as canonical_post_id, id as relation_id, post_title as title, 'post' as content_type, post_type as secondary_type FROM $wpdb->posts WHERE (post_title LIKE '%%%s%%' OR post_content LIKE '%%%s%%') AND post_status = 'publish' AND post_type IN (" . $allowed_post_types_string . ')';
+						$statement = "SELECT id, id as canonical_post_id, id as relation_id, post_title as title, 'post' as content_type, post_type as secondary_type FROM $wpdb->posts WHERE (post_title LIKE '%%%s%%' OR (post_password = '' AND post_content LIKE '%%%s%%')) AND post_status = 'publish' AND post_type IN (" . $allowed_post_types_string . ')';
 
 						$query_params = array_merge( $search_term_array, $allowed_post_types );
 					} else {
@@ -545,7 +545,7 @@ if ( class_exists( 'Mediavine\Create\Supplies' ) ) {
 				return $relation;
 			}
 
-			$relation['thumbnail_id'] = Images::get_attachment_id_from_url( $relation['thumbnail_uri'] );
+			$relation['thumbnail_id'] = Images::refresh_attachment_id_from_url( $relation['thumbnail_uri'], $relation['thumbnail_id'] ?? 0 );
 
 			// Set alt text on the sideloaded attachment if available.
 			if ( ! empty( $relation['thumbnail_id'] ) && ! empty( $relation['thumbnail_alt'] ) ) {

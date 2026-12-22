@@ -924,8 +924,8 @@ class Images {
 
 		$origin = $img_src;
 
-		// Fetch image data
-		$img_response = wp_remote_get(
+		// Fetch image data. The URL is author-supplied, so every redirect hop is checked too.
+		$img_response = mv_create_safe_remote_get(
 			$img_src, [
 				// this prevents servers from rejecting download requests based on the user-agent
 				'user-agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.85 Safari/537.36',
@@ -943,7 +943,14 @@ class Images {
 			return false;
 		}
 
-		$img_data   = $body;
+		$img_data = $body;
+
+		// Only real images belong in the Media Library; never save another kind of response.
+		$mime_type = self::get_image_data_mime_type( $img_data );
+		if ( ! $mime_type || 0 !== strpos( $mime_type, 'image/' ) ) {
+			return false;
+		}
+
 		$upload_dir = wp_upload_dir();
 
 		// Save as WP attachment
@@ -957,10 +964,9 @@ class Images {
 		// The extension must be settled before the uniqueness check. Extension-less
 		// URLs (image services, CDNs) used to get `.jpg` appended afterwards, so
 		// every such download landed on the same file and overwrote the last one.
-		$mime_type = self::get_image_data_mime_type( $img_data );
-		$img_name  = self::get_sideload_filename( $img_src, $mime_type );
-		$filename  = wp_unique_filename( $path, $img_name );
-		$file      = $path . $filename;
+		$img_name = self::get_sideload_filename( $img_src, $mime_type );
+		$filename = wp_unique_filename( $path, $img_name );
+		$file     = $path . $filename;
 
 		$wp_filetype = wp_check_filetype( $filename, null );
 
@@ -1082,7 +1088,7 @@ class Images {
 		}
 
 		// Still failed? Wow. Try from the formatted $attachment_url
-		$attachment_id_from_url = self::download_image_from_url( $attachment_url );
+		$attachment_id_from_url = $attachment_url !== $url ? self::download_image_from_url( $attachment_url ) : false;
 
 		if ( $attachment_id_from_url ) {
 			return $attachment_id_from_url;
@@ -1090,6 +1096,24 @@ class Images {
 
 		// Oh well, return 0
 		return $attachment_id;
+	}
+
+	/**
+	 * Attachment id for an item's image URL, keeping the item's current attachment
+	 * when the URL is that attachment's own address but can't be imported again
+	 * (offloaded media, for example).
+	 *
+	 * @param string $url           Image URL.
+	 * @param int    $attachment_id The item's current attachment id, if any.
+	 * @return int|null Attachment id.
+	 */
+	public static function refresh_attachment_id_from_url( $url, $attachment_id ) {
+		$new_id = self::get_attachment_id_from_url( $url );
+		if ( ! $new_id && $attachment_id && wp_get_attachment_url( $attachment_id ) === $url ) {
+			return $attachment_id;
+		}
+
+		return $new_id;
 	}
 
 	public function init() {

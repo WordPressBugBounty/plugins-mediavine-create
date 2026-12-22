@@ -307,6 +307,8 @@ class Relations extends Plugin {
 			$relation->posts  = [];
 
 			if ( $associated_posts ) {
+				// These end up on the published list: only posts anyone can view get a title.
+				$associated_posts = array_values( array_filter( (array) $associated_posts, [ \Mediavine\Permissions::class, 'is_post_public' ] ) );
 				foreach ( $associated_posts as &$post ) {
 					$post = [
 						'id'    => $post,

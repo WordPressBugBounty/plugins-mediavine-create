@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator:  \n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-20T18:13:29+00:00\n"
-"Project-Id-Version: Create 3.3.0\n"
+"POT-Creation-Date: 2026-12-22T04:26:46+00:00\n"
+"Project-Id-Version: Create 3.3.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mediavine-create\n"
 "X-Domain: mediavine-create\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -111,7 +111,7 @@ msgstr ""
 
 #: admin/class-admin-init.php:714
 #: admin/class-admin-init.php:715
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Create 3.0"
 msgstr ""
 
@@ -252,14 +252,14 @@ msgid "See what's included"
 msgstr ""
 
 #: lib/class-admin-bar.php:211
-#: lib/creations/class-creations-views.php:2180
+#: lib/creations/class-creations-views.php:2217
 msgid "day"
 msgid_plural "days"
 msgstr[0] ""
 msgstr[1] ""
 
 #: lib/class-admin-bar.php:232
-#: lib/print/class-print-payload.php:489
+#: lib/print/class-print-payload.php:496
 #: lib/shapes/class-shapes.php:38
 msgid "Recipe"
 msgstr ""
@@ -461,7 +461,7 @@ msgstr ""
 msgid "Override the default social footer content for this card."
 msgstr ""
 
-#: lib/class-permissions.php:309
+#: lib/class-permissions.php:339
 #: lib/settings/class-user-verification.php:84
 msgid "Sorry, you are not allowed to do that."
 msgstr ""
@@ -477,7 +477,7 @@ msgid "Your paid plan has ended."
 msgstr ""
 
 #: lib/class-plan-choice.php:527
-#: admin/ui/build/app.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
 msgid "Choose a plan to keep going."
 msgstr ""
 
@@ -516,7 +516,7 @@ msgid "Republish requires an explicit confirm parameter."
 msgstr ""
 
 #: lib/class-restore.php:39
-#: lib/creations/class-creations-api.php:848
+#: lib/creations/class-creations-api.php:839
 msgid "The Create Card has not been published"
 msgstr ""
 
@@ -572,39 +572,39 @@ msgstr ""
 msgid "Missing required field: [type]"
 msgstr ""
 
-#: lib/creations/class-creations-api.php:175
+#: lib/creations/class-creations-api.php:166
 #: lib/supplies/class-supplies-api.php:31
 msgid "Entry Not Created"
 msgstr ""
 
-#: lib/creations/class-creations-api.php:175
+#: lib/creations/class-creations-api.php:166
 msgid "A conflict occurred and the Creation could not be created"
 msgstr ""
 
-#: lib/creations/class-creations-api.php:287
+#: lib/creations/class-creations-api.php:278
 msgid "Entry Not Updated"
 msgstr ""
 
-#: lib/creations/class-creations-api.php:287
+#: lib/creations/class-creations-api.php:278
 msgid "A conflict occurred and the Creation could not be updated"
 msgstr ""
 
-#: lib/creations/class-creations-api.php:355
+#: lib/creations/class-creations-api.php:346
 #: lib/products/class-products-api.php:205
 msgid "Invalid filter value."
 msgstr ""
 
-#: lib/creations/class-creations-api.php:719
-#: lib/creations/class-creations-api.php:844
-#: lib/creations/class-creations-api.php:867
+#: lib/creations/class-creations-api.php:710
+#: lib/creations/class-creations-api.php:835
+#: lib/creations/class-creations-api.php:858
 msgid "The Create Card could not be found"
 msgstr ""
 
-#: lib/creations/class-creations-api.php:871
+#: lib/creations/class-creations-api.php:862
 msgid "The Create Card has no JSON-LD"
 msgstr ""
 
-#: lib/creations/class-creations-api.php:887
+#: lib/creations/class-creations-api.php:878
 #: lib/product-maps/class-products-map-api.php:303
 #: lib/products/class-products-api.php:1025
 #: lib/reviews/class-reviews-api.php:1394
@@ -612,14 +612,14 @@ msgstr ""
 msgid "Entry Could Not Be Deleted"
 msgstr ""
 
-#: lib/creations/class-creations-api.php:887
+#: lib/creations/class-creations-api.php:878
 msgid "A conflict occurred and the Creation could not be deleted"
 msgstr ""
 
-#: lib/creations/class-creations-api.php:918
-#: lib/unit-conversion/class-unit-conversion.php:498
-#: lib/unit-conversion/class-unit-conversion.php:709
-#: lib/unit-conversion/class-unit-conversion.php:751
+#: lib/creations/class-creations-api.php:909
+#: lib/unit-conversion/class-unit-conversion.php:555
+#: lib/unit-conversion/class-unit-conversion.php:770
+#: lib/unit-conversion/class-unit-conversion.php:876
 msgid "Creation not found"
 msgstr ""
 
@@ -633,17 +633,17 @@ msgstr ""
 
 #. translators: %s: list item title
 #: lib/creations/class-creations-views-list-item-preparer.php:124
-#: lib/creations/class-creations-views.php:3403
+#: lib/creations/class-creations-views.php:3538
 #, php-format
 msgid "Image for %s"
 msgstr ""
 
 #: lib/creations/class-creations-views-list-item-preparer.php:193
-#: lib/creations/class-creations-views.php:2091
+#: lib/creations/class-creations-views.php:2128
 #: lib/creations/class-creations.php:1023
 #: lib/importers/sources/class-import-getmecooking.php:272
 #: lib/importers/sources/class-import-purr.php:159
-#: lib/print/class-print-payload.php:719
+#: lib/print/class-print-payload.php:672
 msgid "Prep Time"
 msgstr ""
 
@@ -653,23 +653,23 @@ msgid "Active Time"
 msgstr ""
 
 #: lib/creations/class-creations-views-list-item-preparer.php:205
-#: lib/creations/class-creations-views.php:2093
+#: lib/creations/class-creations-views.php:2130
 #: lib/creations/class-creations.php:1025
 #: lib/importers/class-mv-recipe-importer.php:1022
 #: lib/importers/sources/class-import-purr.php:160
-#: lib/print/class-print-payload.php:721
+#: lib/print/class-print-payload.php:674
 msgid "Additional Time"
 msgstr ""
 
 #: lib/creations/class-creations-views-list-item-preparer.php:211
-#: lib/creations/class-creations-views.php:2113
-#: lib/print/class-print-payload.php:723
+#: lib/creations/class-creations-views.php:2150
+#: lib/print/class-print-payload.php:676
 msgid "Total Time"
 msgstr ""
 
 #: lib/creations/class-creations-views-list-item-preparer.php:215
 #: lib/i18n/class-translation.php:53
-#: lib/print/class-print-payload.php:402
+#: lib/print/class-print-payload.php:409
 #: lib/views/v1/big-image/shortcode-mv-create-title.php:13
 #: lib/views/v1/centered/shortcode-mv-create-nutrition.php:20
 #: lib/views/v1/dark/shortcode-mv-create-nutrition.php:18
@@ -687,34 +687,34 @@ msgid "Category"
 msgstr ""
 
 #: lib/creations/class-creations-views-list-item-preparer.php:223
-#: lib/creations/class-creations-views.php:1303
+#: lib/creations/class-creations-views.php:1339
 #: lib/i18n/class-translation.php:67
-#: lib/print/class-print-payload.php:421
+#: lib/print/class-print-payload.php:428
 msgid "Calories"
 msgstr ""
 
 #: lib/creations/class-creations-views-list-item-preparer.php:227
-#: lib/creations/class-creations-views.php:1984
+#: lib/creations/class-creations-views.php:2021
 #: lib/i18n/class-translation.php:56
 msgid "Cuisine"
 msgstr ""
 
 #: lib/creations/class-creations-views-list-item-preparer.php:232
-#: lib/creations/class-creations-views.php:1987
+#: lib/creations/class-creations-views.php:2024
 #: lib/i18n/class-translation.php:57
 msgid "Project Type"
 msgstr ""
 
 #: lib/creations/class-creations-views-list-item-preparer.php:235
-#: lib/print/class-print-payload.php:442
+#: lib/print/class-print-payload.php:449
 msgid "Cost"
 msgstr ""
 
 #: lib/creations/class-creations-views-list-item-preparer.php:238
-#: lib/creations/class-creations-views.php:2121
-#: lib/print/class-print-payload.php:441
-#: lib/print/class-print-payload.php:481
-#: lib/print/class-print-payload.php:490
+#: lib/creations/class-creations-views.php:2158
+#: lib/print/class-print-payload.php:448
+#: lib/print/class-print-payload.php:488
+#: lib/print/class-print-payload.php:497
 msgid "Difficulty"
 msgstr ""
 
@@ -751,131 +751,131 @@ msgstr ""
 
 #. translators: %s: average star rating, e.g. "4.9"
 #. translators: Rating for a card
-#: lib/creations/class-creations-views.php:113
+#: lib/creations/class-creations-views.php:120
 #: lib/i18n/class-translation.php:24
 #, php-format
 msgid "%s Stars"
 msgstr ""
 
 #. translators: Number of reviews
-#: lib/creations/class-creations-views.php:116
+#: lib/creations/class-creations-views.php:123
 #: lib/i18n/class-translation.php:21
 #, php-format
 msgid "%s Reviews"
 msgstr ""
 
 #. translators: Number of reviews
-#: lib/creations/class-creations-views.php:118
+#: lib/creations/class-creations-views.php:125
 #: lib/i18n/class-translation.php:19
 #, php-format
 msgid "%s Review"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:121
+#: lib/creations/class-creations-views.php:128
 #: lib/i18n/class-translation.php:31
 msgid "No Ratings"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:324
+#: lib/creations/class-creations-views.php:332
 msgid "Facebook Page:"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:328
+#: lib/creations/class-creations-views.php:336
 msgid "Instagram:"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:332
+#: lib/creations/class-creations-views.php:340
 msgid "Pinterest Profile:"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:1308
+#: lib/creations/class-creations-views.php:1344
 #: lib/i18n/class-translation.php:68
 msgid "Total Fat"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:1313
+#: lib/creations/class-creations-views.php:1349
 #: lib/i18n/class-translation.php:69
 msgid "Saturated Fat"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:1318
+#: lib/creations/class-creations-views.php:1354
 #: lib/i18n/class-translation.php:70
-#: lib/print/class-print-payload.php:450
+#: lib/print/class-print-payload.php:457
 msgid "Trans Fat"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:1323
+#: lib/creations/class-creations-views.php:1359
 #: lib/i18n/class-translation.php:71
 msgid "Unsaturated Fat"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:1328
+#: lib/creations/class-creations-views.php:1364
 #: lib/i18n/class-translation.php:72
-#: lib/print/class-print-payload.php:426
+#: lib/print/class-print-payload.php:433
 msgid "Cholesterol"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:1333
+#: lib/creations/class-creations-views.php:1369
 #: lib/i18n/class-translation.php:73
-#: lib/print/class-print-payload.php:427
+#: lib/print/class-print-payload.php:434
 msgid "Sodium"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:1338
+#: lib/creations/class-creations-views.php:1374
 #: lib/i18n/class-translation.php:74
 msgid "Carbohydrates"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:1343
+#: lib/creations/class-creations-views.php:1379
 #: lib/i18n/class-translation.php:75
 msgid "Net Carbohydrates"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:1348
+#: lib/creations/class-creations-views.php:1384
 #: lib/i18n/class-translation.php:76
-#: lib/print/class-print-payload.php:430
+#: lib/print/class-print-payload.php:437
 msgid "Fiber"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:1353
+#: lib/creations/class-creations-views.php:1389
 #: lib/i18n/class-translation.php:77
-#: lib/print/class-print-payload.php:431
+#: lib/print/class-print-payload.php:438
 msgid "Sugar"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:1358
+#: lib/creations/class-creations-views.php:1394
 #: lib/i18n/class-translation.php:78
 msgid "Sugar Alcohols"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:1363
+#: lib/creations/class-creations-views.php:1399
 #: lib/i18n/class-translation.php:79
-#: lib/print/class-print-payload.php:433
+#: lib/print/class-print-payload.php:440
 msgid "Protein"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:1657
+#: lib/creations/class-creations-views.php:1694
 msgid "View Product"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:1661
+#: lib/creations/class-creations-views.php:1698
 msgid "Get the Recipe"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:1665
+#: lib/creations/class-creations-views.php:1702
 msgid "Read the Guide"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:1673
+#: lib/creations/class-creations-views.php:1710
 msgid "Continue Reading"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:1982
+#: lib/creations/class-creations-views.php:2019
 #: lib/i18n/class-translation.php:58
 msgid "Type"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:2092
+#: lib/creations/class-creations-views.php:2129
 #: lib/creations/class-creations.php:1030
 #: lib/importers/helpers/easy-recipe/EasyRecipeDocument.php:719
 #: lib/importers/sources/class-import-cookbook.php:189
@@ -891,114 +891,114 @@ msgstr ""
 #: lib/importers/sources/class-import-yummly.php:169
 #: lib/importers/sources/class-import-zip-recipes.php:202
 #: lib/importers/sources/class-import-ziplist.php:172
-#: lib/print/class-print-payload.php:720
+#: lib/print/class-print-payload.php:673
 msgid "Cook Time"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:2125
+#: lib/creations/class-creations-views.php:2162
 msgid "Estimated Cost"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:2172
+#: lib/creations/class-creations-views.php:2209
 msgid "year"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:2173
+#: lib/creations/class-creations-views.php:2210
 msgid "years"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:2176
+#: lib/creations/class-creations-views.php:2213
 msgid "month"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:2177
+#: lib/creations/class-creations-views.php:2214
 msgid "months"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:2181
+#: lib/creations/class-creations-views.php:2218
 msgid "days"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:2184
+#: lib/creations/class-creations-views.php:2221
 #: lib/products/class-amazon-creators.php:318
 msgid "hour"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:2185
+#: lib/creations/class-creations-views.php:2222
 #: lib/products/class-amazon-creators.php:319
 msgid "hours"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:2188
+#: lib/creations/class-creations-views.php:2225
 #: lib/products/class-amazon-creators.php:323
 msgid "minute"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:2189
+#: lib/creations/class-creations-views.php:2226
 #: lib/products/class-amazon-creators.php:324
 msgid "minutes"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:2192
+#: lib/creations/class-creations-views.php:2229
 #: lib/products/class-amazon-creators.php:334
 msgid "second"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:2193
+#: lib/creations/class-creations-views.php:2230
 #: lib/products/class-amazon-creators.php:335
 msgid "seconds"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:2519
+#: lib/creations/class-creations-views.php:2599
 msgid "No Card with ID found"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:2933
+#: lib/creations/class-creations-views.php:3014
 msgid "Open the printable recipe"
 msgstr ""
 
 #. translators: 1: list item button text (e.g. "Read More"), 2: list item title
-#: lib/creations/class-creations-views.php:3363
+#: lib/creations/class-creations-views.php:3498
 #, php-format
 msgid "%1$s: %2$s"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:3506
+#: lib/creations/class-creations-views.php:3641
 msgid "You do not have permission to do this."
 msgstr ""
 
-#: lib/creations/class-creations-views.php:3514
+#: lib/creations/class-creations-views.php:3649
 msgid "Invalid theme."
 msgstr ""
 
 #. translators: %s: list of subscription plans that unlock the feature (e.g. "Pro Guides or Pro Pass").
-#: lib/creations/class-creations-views.php:3522
+#: lib/creations/class-creations-views.php:3657
 #, php-format
 msgid "This theme requires a %s plan."
 msgstr ""
 
-#: lib/creations/class-creations-views.php:3601
+#: lib/creations/class-creations-views.php:3736
 msgid "Previewing theme"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:3607
+#: lib/creations/class-creations-views.php:3742
 msgid "Premium"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:3612
+#: lib/creations/class-creations-views.php:3747
 msgid "Preview"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:3634
+#: lib/creations/class-creations-views.php:3769
 #: lib/i18n/class-translation.php:86
 msgid "Cancel"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:3638
+#: lib/creations/class-creations-views.php:3773
 msgid "Upgrade to Unlock"
 msgstr ""
 
-#: lib/creations/class-creations-views.php:3643
+#: lib/creations/class-creations-views.php:3778
 msgid "Apply Theme"
 msgstr ""
 
@@ -1056,8 +1056,8 @@ msgid "Enable reviews on your cards to let readers rate your recipes. Higher eng
 msgstr ""
 
 #: lib/dashboard/class-dashboard-api.php:916
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 msgid "Connect to Create Studio"
 msgstr ""
 
@@ -1132,11 +1132,11 @@ msgstr ""
 msgid "<strong>Create</strong> requires the following disabled PHP extensions in order to function properly: <code>%1$s</code>.<br/><br/>Your hosting environment does not currently have these enabled for the PHP serving this site: <code>%2$s</code>.<br/><br/>Please contact your hosting provider and ask them to ensure these extensions are enabled for that PHP version and configuration."
 msgstr ""
 
-#: lib/functions.php:247
+#: lib/functions.php:261
 msgid "Refused to fetch a URL that resolves to a private or reserved address."
 msgstr ""
 
-#: lib/functions.php:275
+#: lib/functions.php:304
 msgid "Too many redirects."
 msgstr ""
 
@@ -1275,7 +1275,7 @@ msgid "Thanks for the review!"
 msgstr ""
 
 #: lib/i18n/class-translation.php:52
-#: lib/print/class-print-payload.php:529
+#: lib/print/class-print-payload.php:536
 #: lib/views/v1/big-image/shortcode-mv-create-print-button.php:21
 #: lib/views/v1/shortcode-mv-create-print-button.php:19
 msgid "Print"
@@ -1311,19 +1311,19 @@ msgid "Materials"
 msgstr ""
 
 #: lib/i18n/class-translation.php:64
-#: lib/print/class-print-payload.php:393
+#: lib/print/class-print-payload.php:400
 #: lib/views/v1/shortcode-mv-create-supplies-recipe.php:7
 msgid "Ingredients"
 msgstr ""
 
 #: lib/i18n/class-translation.php:65
-#: lib/print/class-print-payload.php:395
+#: lib/print/class-print-payload.php:402
 #: lib/views/v1/shortcode-mv-create-instructions.php:42
 msgid "Instructions"
 msgstr ""
 
 #: lib/i18n/class-translation.php:66
-#: lib/print/class-print-payload.php:397
+#: lib/print/class-print-payload.php:404
 #: lib/views/v1/shortcode-mv-create-notes.php:6
 msgid "Notes"
 msgstr ""
@@ -1475,7 +1475,7 @@ msgid "Off"
 msgstr ""
 
 #: lib/i18n/class-translation.php:119
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Close"
 msgstr ""
 
@@ -1565,7 +1565,7 @@ msgid "The standalone Create Recipe Importer plugin has been integrated into Cre
 msgstr ""
 
 #: lib/importers/class-mv-recipe-importer.php:103
-#: lib/print/class-print-layouts.php:171
+#: lib/print/class-print-layouts.php:180
 msgid "Cookbook"
 msgstr ""
 
@@ -1748,35 +1748,35 @@ msgstr ""
 msgid "Bulk import requires a %s plan. Please upgrade to access this feature."
 msgstr ""
 
-#: lib/lists/class-bulk-scrape-api.php:320
+#: lib/lists/class-bulk-scrape-api.php:321
 msgid "Post not found or not published."
 msgstr ""
 
-#: lib/lists/class-bulk-scrape-api.php:362
+#: lib/lists/class-bulk-scrape-api.php:363
 msgid "Create card not found."
 msgstr ""
 
-#: lib/lists/class-bulk-scrape-api.php:442
+#: lib/lists/class-bulk-scrape-api.php:443
 msgid "Amazon did not return product details for this link. You can add the title and image manually."
 msgstr ""
 
-#: lib/lists/class-bulk-scrape-api.php:464
+#: lib/lists/class-bulk-scrape-api.php:465
 msgid "Connect your site to Create Studio to import Amazon links."
 msgstr ""
 
-#: lib/lists/class-bulk-scrape-api.php:467
+#: lib/lists/class-bulk-scrape-api.php:468
 msgid "Connect Create Studio"
 msgstr ""
 
-#: lib/lists/class-bulk-scrape-api.php:475
+#: lib/lists/class-bulk-scrape-api.php:476
 msgid "Add your Amazon Creators API credentials to import Amazon links."
 msgstr ""
 
-#: lib/lists/class-bulk-scrape-api.php:478
+#: lib/lists/class-bulk-scrape-api.php:479
 msgid "Amazon settings"
 msgstr ""
 
-#: lib/lists/class-bulk-scrape-api.php:497
+#: lib/lists/class-bulk-scrape-api.php:498
 #: lib/products/class-scraper-service.php:232
 msgid "Could not scrape URL. No title or image found."
 msgstr ""
@@ -1808,645 +1808,645 @@ msgstr ""
 msgid "The nutrition service could not calculate values for this recipe."
 msgstr ""
 
-#: lib/print/class-print-layouts.php:110
-#: lib/settings-group/class-print-settings.php:111
+#: lib/print/class-print-layouts.php:119
+#: lib/settings-group/class-print-settings.php:117
 msgid "Classic"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:111
+#: lib/print/class-print-layouts.php:120
 msgid "Today’s print page: your card as it looks on your site."
 msgstr ""
 
-#: lib/print/class-print-layouts.php:116
+#: lib/print/class-print-layouts.php:125
 msgid "Ink saver"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:117
+#: lib/print/class-print-layouts.php:126
 msgid "Text only with light rules. Uses the least ink."
 msgstr ""
 
-#: lib/print/class-print-layouts.php:122
-#: lib/settings-group/class-print-settings.php:163
+#: lib/print/class-print-layouts.php:131
+#: lib/settings-group/class-print-settings.php:169
 msgid "Two-column"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:123
+#: lib/print/class-print-layouts.php:132
 msgid "Ingredients on the left, steps on the right. Fits one page."
 msgstr ""
 
-#: lib/print/class-print-layouts.php:129
+#: lib/print/class-print-layouts.php:138
 msgid "Large print"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:130
+#: lib/print/class-print-layouts.php:139
 msgid "Big type and checkboxes for reading at the counter."
 msgstr ""
 
-#: lib/print/class-print-layouts.php:135
+#: lib/print/class-print-layouts.php:144
 msgid "Recipe binder"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:136
+#: lib/print/class-print-layouts.php:145
 msgid "A recipe-binder sheet: colored header, boxed times and room for your own notes."
 msgstr ""
 
-#: lib/print/class-print-layouts.php:142
+#: lib/print/class-print-layouts.php:151
 msgid "Test kitchen"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:143
+#: lib/print/class-print-layouts.php:152
 msgid "Dense and structured, like a cookbook."
 msgstr ""
 
-#: lib/print/class-print-layouts.php:148
-#: lib/settings-group/class-print-settings.php:127
+#: lib/print/class-print-layouts.php:157
+#: lib/settings-group/class-print-settings.php:133
 msgid "Landscape three-column"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:149
+#: lib/print/class-print-layouts.php:158
 msgid "Three-column"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:150
+#: lib/print/class-print-layouts.php:159
 msgid "Ingredients, then steps across two columns."
 msgstr ""
 
-#: lib/print/class-print-layouts.php:156
+#: lib/print/class-print-layouts.php:165
 msgid "Landscape split"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:157
+#: lib/print/class-print-layouts.php:166
 msgid "Split"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:158
+#: lib/print/class-print-layouts.php:167
 msgid "Photo and ingredients left, steps right."
 msgstr ""
 
-#: lib/print/class-print-layouts.php:164
+#: lib/print/class-print-layouts.php:173
 msgid "Magazine with photo"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:165
+#: lib/print/class-print-layouts.php:174
 msgid "Your photo across the top, two columns below."
 msgstr ""
 
-#: lib/print/class-print-layouts.php:172
+#: lib/print/class-print-layouts.php:181
 msgid "A full-width photo, serif type and a tinted ingredients column."
 msgstr ""
 
-#: lib/print/class-print-layouts.php:178
+#: lib/print/class-print-layouts.php:187
 msgid "Minimal"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:179
+#: lib/print/class-print-layouts.php:188
 msgid "Clean type and white space, with color only on numbers and links."
 msgstr ""
 
-#: lib/print/class-print-layouts.php:185
+#: lib/print/class-print-layouts.php:194
 msgid "Magazine spread"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:186
+#: lib/print/class-print-layouts.php:195
 msgid "Landscape: your photo on one side, the recipe on the other."
 msgstr ""
 
-#: lib/print/class-print-layouts.php:247
+#: lib/print/class-print-layouts.php:256
 msgid "Quick Prints"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:248
+#: lib/print/class-print-layouts.php:257
 msgid "Quality Prints"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:249
+#: lib/print/class-print-layouts.php:258
 msgid "Best as PDF"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:715
+#: lib/print/class-print-layouts.php:746
 #, php-format
 msgid "%1$d ingredients in %2$d groups — a wide page keeps the whole list in its own column beside the steps"
 msgid_plural "%1$d ingredients in %2$d groups — a wide page keeps the whole list in its own column beside the steps"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/print/class-print-layouts.php:717
+#: lib/print/class-print-layouts.php:748
 #, php-format
 msgid "%d ingredient — a wide page keeps the whole list in its own column beside the steps"
 msgid_plural "%d ingredients — a wide page keeps the whole list in its own column beside the steps"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/print/class-print-layouts.php:720
+#: lib/print/class-print-layouts.php:751
 msgid "On a tall page the ingredient list runs about as long as the steps, so notes get pushed to the bottom"
 msgstr ""
 
 #. translators: %s: number of characters in the notes
-#: lib/print/class-print-layouts.php:724
+#: lib/print/class-print-layouts.php:755
 #, php-format
 msgid "Long notes (%s characters) flow into the third column instead of crowding the bottom of the page"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:726
+#: lib/print/class-print-layouts.php:757
 msgid "Notes fit beside the last steps instead of in a band at the bottom"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:731
+#: lib/print/class-print-layouts.php:762
 #, php-format
 msgid "%1$d step in %2$d stages read across two short columns"
 msgid_plural "%1$d steps in %2$d stages read across two short columns"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/print/class-print-layouts.php:733
+#: lib/print/class-print-layouts.php:764
 #, php-format
 msgid "%d step read across two short columns"
 msgid_plural "%d steps read across two short columns"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/print/class-print-layouts.php:735
+#: lib/print/class-print-layouts.php:766
 msgid "Fits one page at a larger type size in landscape than in portrait"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:737
+#: lib/print/class-print-layouts.php:768
 msgid "Trade-off: the ingredient column is full, so the photo is left off to keep type large"
 msgstr ""
 
 #. translators: %d: number of characters
-#: lib/print/class-print-layouts.php:741
+#: lib/print/class-print-layouts.php:772
 #, php-format
 msgid "Trade-off: the longest ingredient line (%d characters) wraps in the narrower landscape column"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:746
+#: lib/print/class-print-layouts.php:777
 msgid "Fits one portrait page at full type size — keep the familiar printout"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:747
+#: lib/print/class-print-layouts.php:778
 msgid "Landscape would not fit noticeably more on the page"
 msgstr ""
 
 #. translators: %d: number of ingredients
-#: lib/print/class-print-layouts.php:750
+#: lib/print/class-print-layouts.php:781
 #, php-format
 msgid "Short ingredient list (%d) sits comfortably beside the steps"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:754
+#: lib/print/class-print-layouts.php:785
 msgid "Short notes fit under the steps"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:755
+#: lib/print/class-print-layouts.php:786
 msgid "No notes to place"
 msgstr ""
 
 #. translators: %s: number of characters in the notes
-#: lib/print/class-print-layouts.php:758
+#: lib/print/class-print-layouts.php:789
 #, php-format
 msgid "Notes (%s characters) still fit under the steps in slightly smaller type"
 msgstr ""
 
-#: lib/print/class-print-layouts.php:761
+#: lib/print/class-print-layouts.php:792
 msgid "Portrait leaves room for the photo at the top"
 msgstr ""
 
-#: lib/print/class-print-payload.php:367
-#: lib/settings-group/class-print-settings.php:290
-#: lib/settings-group/class-print-settings.php:291
+#: lib/print/class-print-payload.php:368
+#: lib/settings-group/class-print-settings.php:296
+#: lib/settings-group/class-print-settings.php:297
 msgid "Scan to rate this recipe, see step-by-step photos, or cook hands-free on your phone."
 msgstr ""
 
-#: lib/print/class-print-payload.php:394
+#: lib/print/class-print-payload.php:401
 msgid "(cont.)"
 msgstr ""
 
-#: lib/print/class-print-payload.php:396
+#: lib/print/class-print-payload.php:403
 msgid "Preparation"
 msgstr ""
 
-#: lib/print/class-print-payload.php:398
+#: lib/print/class-print-payload.php:405
 msgid "Equipment"
 msgstr ""
 
-#: lib/print/class-print-payload.php:399
+#: lib/print/class-print-payload.php:406
 msgid "Nutrition"
 msgstr ""
 
 #. translators: %s: serving size, e.g. "1 cup"
-#: lib/print/class-print-payload.php:401
+#: lib/print/class-print-payload.php:408
 #, php-format
 msgid "per %s"
 msgstr ""
 
 #. translators: %d: number of minutes
-#: lib/print/class-print-payload.php:405
+#: lib/print/class-print-payload.php:412
 #, php-format
 msgid "%d min"
 msgstr ""
 
 #. translators: %d: number of hours
-#: lib/print/class-print-payload.php:407
+#: lib/print/class-print-payload.php:414
 #, php-format
 msgid "%d hr"
 msgstr ""
 
 #. translators: %s: author name
-#: lib/print/class-print-payload.php:410
+#: lib/print/class-print-payload.php:417
 #, php-format
 msgid "By %s"
 msgstr ""
 
 #. translators: 1: recipe title, 2: page number
-#: lib/print/class-print-payload.php:413
+#: lib/print/class-print-payload.php:420
 #, php-format
 msgid "%1$s — p. %2$s"
 msgstr ""
 
 #. translators: %s: website address
-#: lib/print/class-print-payload.php:415
+#: lib/print/class-print-payload.php:422
 #, php-format
 msgid "More tips at %s"
 msgstr ""
 
 #. translators: %s: website address
-#: lib/print/class-print-payload.php:417
+#: lib/print/class-print-payload.php:424
 #, php-format
 msgid "Tips and notes at %s"
 msgstr ""
 
 #. translators: %s: website address
-#: lib/print/class-print-payload.php:419
+#: lib/print/class-print-payload.php:426
 #, php-format
 msgid "More recipes at %s"
 msgstr ""
 
-#: lib/print/class-print-payload.php:422
+#: lib/print/class-print-payload.php:429
 msgid "Fat"
 msgstr ""
 
-#: lib/print/class-print-payload.php:423
+#: lib/print/class-print-payload.php:430
 msgid "Sat. fat"
 msgstr ""
 
-#: lib/print/class-print-payload.php:424
+#: lib/print/class-print-payload.php:431
 msgid "Trans fat"
 msgstr ""
 
-#: lib/print/class-print-payload.php:425
+#: lib/print/class-print-payload.php:432
 msgid "Unsat. fat"
 msgstr ""
 
-#: lib/print/class-print-payload.php:428
+#: lib/print/class-print-payload.php:435
 msgid "Carbs"
 msgstr ""
 
-#: lib/print/class-print-payload.php:429
+#: lib/print/class-print-payload.php:436
 msgid "Net carbs"
 msgstr ""
 
-#: lib/print/class-print-payload.php:432
+#: lib/print/class-print-payload.php:439
 msgid "Sugar alcohols"
 msgstr ""
 
-#: lib/print/class-print-payload.php:434
+#: lib/print/class-print-payload.php:441
 msgctxt "grams, nutrition unit"
 msgid "g"
 msgstr ""
 
-#: lib/print/class-print-payload.php:435
+#: lib/print/class-print-payload.php:442
 msgctxt "milligrams, nutrition unit"
 msgid "mg"
 msgstr ""
 
 #. translators: %d: number of hours (2 or more)
-#: lib/print/class-print-payload.php:439
+#: lib/print/class-print-payload.php:446
 #, php-format
 msgid "%d hrs"
 msgstr ""
 
-#: lib/print/class-print-payload.php:440
+#: lib/print/class-print-payload.php:447
 msgid "Serves"
 msgstr ""
 
-#: lib/print/class-print-payload.php:443
+#: lib/print/class-print-payload.php:450
 msgid "Why This Recipe Works"
 msgstr ""
 
-#: lib/print/class-print-payload.php:444
+#: lib/print/class-print-payload.php:451
 msgid "Tips"
 msgstr ""
 
-#: lib/print/class-print-payload.php:445
+#: lib/print/class-print-payload.php:452
 msgid "Instructions (continued)"
 msgstr ""
 
 #. translators: %s: serving size, e.g. "1 cup"
 #. translators: %s: serving size, e.g. 1 cup
-#: lib/print/class-print-payload.php:447
-#: lib/print/class-print-payload.php:493
+#: lib/print/class-print-payload.php:454
+#: lib/print/class-print-payload.php:500
 #, php-format
 msgid "Per %s"
 msgstr ""
 
-#: lib/print/class-print-payload.php:448
+#: lib/print/class-print-payload.php:455
 msgid "Per serving"
 msgstr ""
 
-#: lib/print/class-print-payload.php:449
+#: lib/print/class-print-payload.php:456
 msgid "Sat Fat"
 msgstr ""
 
-#: lib/print/class-print-payload.php:451
+#: lib/print/class-print-payload.php:458
 msgid "Unsat Fat"
 msgstr ""
 
-#: lib/print/class-print-payload.php:452
+#: lib/print/class-print-payload.php:459
 msgid "Chol"
 msgstr ""
 
-#: lib/print/class-print-payload.php:453
+#: lib/print/class-print-payload.php:460
 msgid "Net Carbs"
 msgstr ""
 
-#: lib/print/class-print-payload.php:454
+#: lib/print/class-print-payload.php:461
 msgid "Sugar Alc"
 msgstr ""
 
-#: lib/print/class-print-payload.php:455
+#: lib/print/class-print-payload.php:462
 msgid "Scan to rate this recipe,"
 msgstr ""
 
-#: lib/print/class-print-payload.php:456
+#: lib/print/class-print-payload.php:463
 msgid "see step-by-step photos, or cook hands-free on your phone."
 msgstr ""
 
-#: lib/print/class-print-payload.php:458
+#: lib/print/class-print-payload.php:465
 msgid "Makes"
 msgstr ""
 
-#: lib/print/class-print-payload.php:459
+#: lib/print/class-print-payload.php:466
 msgid "Steps"
 msgstr ""
 
-#: lib/print/class-print-payload.php:460
+#: lib/print/class-print-payload.php:467
 msgid "Steps (continued)"
 msgstr ""
 
-#: lib/print/class-print-payload.php:461
+#: lib/print/class-print-payload.php:468
 msgid "(continued)"
 msgstr ""
 
-#: lib/print/class-print-payload.php:462
+#: lib/print/class-print-payload.php:469
 msgid "Continued on page 2"
 msgstr ""
 
-#: lib/print/class-print-payload.php:463
-#: lib/print/class-print-payload.php:484
+#: lib/print/class-print-payload.php:470
+#: lib/print/class-print-payload.php:491
 msgid "Notes on page 2"
 msgstr ""
 
-#: lib/print/class-print-payload.php:464
-#: lib/print/class-print-payload.php:485
+#: lib/print/class-print-payload.php:471
+#: lib/print/class-print-payload.php:492
 msgid "Notes and nutrition on page 2"
 msgstr ""
 
 #. translators: %d: page number
-#: lib/print/class-print-payload.php:466
-#: lib/print/class-print-payload.php:483
+#: lib/print/class-print-payload.php:473
+#: lib/print/class-print-payload.php:490
 #, php-format
 msgid "p. %d"
 msgstr ""
 
 #. translators: %s: serving size, e.g. "1 cup"
-#: lib/print/class-print-payload.php:468
+#: lib/print/class-print-payload.php:475
 #, php-format
 msgid "Nutrition per serving (%s)"
 msgstr ""
 
-#: lib/print/class-print-payload.php:469
+#: lib/print/class-print-payload.php:476
 msgid "Scan to cook hands-free on your phone"
 msgstr ""
 
-#: lib/print/class-print-payload.php:470
-msgid "Screen stays on and steps are read aloud. You can also see step photos and rate this recipe."
-msgstr ""
-
-#: lib/print/class-print-payload.php:471
-#: lib/print/class-print-payload.php:518
-msgid "calories"
-msgstr ""
-
-#: lib/print/class-print-payload.php:472
-#: lib/print/class-print-payload.php:519
-msgid "fat"
-msgstr ""
-
-#: lib/print/class-print-payload.php:473
-msgid "saturated fat"
-msgstr ""
-
-#: lib/print/class-print-payload.php:474
-#: lib/print/class-print-payload.php:521
-msgid "carbs"
-msgstr ""
-
-#: lib/print/class-print-payload.php:475
-#: lib/print/class-print-payload.php:522
-msgid "fiber"
-msgstr ""
-
-#: lib/print/class-print-payload.php:476
-#: lib/print/class-print-payload.php:523
-msgid "sugar"
-msgstr ""
-
 #: lib/print/class-print-payload.php:477
-#: lib/print/class-print-payload.php:524
-msgid "protein"
+msgid "Screen stays on and steps are read aloud. You can also see step photos and rate this recipe."
 msgstr ""
 
 #: lib/print/class-print-payload.php:478
 #: lib/print/class-print-payload.php:525
-msgid "cholesterol"
+msgid "calories"
 msgstr ""
 
 #: lib/print/class-print-payload.php:479
 #: lib/print/class-print-payload.php:526
+msgid "fat"
+msgstr ""
+
+#: lib/print/class-print-payload.php:480
+msgid "saturated fat"
+msgstr ""
+
+#: lib/print/class-print-payload.php:481
+#: lib/print/class-print-payload.php:528
+msgid "carbs"
+msgstr ""
+
+#: lib/print/class-print-payload.php:482
+#: lib/print/class-print-payload.php:529
+msgid "fiber"
+msgstr ""
+
+#: lib/print/class-print-payload.php:483
+#: lib/print/class-print-payload.php:530
+msgid "sugar"
+msgstr ""
+
+#: lib/print/class-print-payload.php:484
+#: lib/print/class-print-payload.php:531
+msgid "protein"
+msgstr ""
+
+#: lib/print/class-print-payload.php:485
+#: lib/print/class-print-payload.php:532
+msgid "cholesterol"
+msgstr ""
+
+#: lib/print/class-print-payload.php:486
+#: lib/print/class-print-payload.php:533
 msgid "sodium"
 msgstr ""
 
 #. translators: %s: author name
-#: lib/print/class-print-payload.php:487
-#: lib/print/class-print-payload.php:515
+#: lib/print/class-print-payload.php:494
+#: lib/print/class-print-payload.php:522
 #, php-format
 msgid "Recipe by %s"
 msgstr ""
 
-#: lib/print/class-print-payload.php:491
+#: lib/print/class-print-payload.php:498
 msgid "Est. cost"
 msgstr ""
 
-#: lib/print/class-print-payload.php:494
+#: lib/print/class-print-payload.php:501
 msgid "serving"
 msgstr ""
 
 #. translators: %s: number of servings
-#: lib/print/class-print-payload.php:496
+#: lib/print/class-print-payload.php:503
 #, php-format
 msgid "%s servings"
 msgstr ""
 
-#: lib/print/class-print-payload.php:497
+#: lib/print/class-print-payload.php:504
 msgid "Directions"
 msgstr ""
 
-#: lib/print/class-print-payload.php:498
+#: lib/print/class-print-payload.php:505
 msgid "Method"
 msgstr ""
 
-#: lib/print/class-print-payload.php:499
+#: lib/print/class-print-payload.php:506
 msgid "You’ll need"
 msgstr ""
 
-#: lib/print/class-print-payload.php:500
+#: lib/print/class-print-payload.php:507
 msgid "Cook’s notes"
 msgstr ""
 
-#: lib/print/class-print-payload.php:501
+#: lib/print/class-print-payload.php:508
 msgid "Tools & products"
 msgstr ""
 
-#: lib/print/class-print-payload.php:502
+#: lib/print/class-print-payload.php:509
 msgid "Equipment & products"
 msgstr ""
 
-#: lib/print/class-print-payload.php:503
+#: lib/print/class-print-payload.php:510
 msgid "In my kitchen"
 msgstr ""
 
-#: lib/print/class-print-payload.php:504
+#: lib/print/class-print-payload.php:511
 msgid "Shop the recipe"
 msgstr ""
 
 #. translators: %s: section heading, e.g. Directions
-#: lib/print/class-print-payload.php:506
+#: lib/print/class-print-payload.php:513
 #, php-format
 msgid "%s (continued)"
 msgstr ""
 
 #. translators: %s: site name
-#: lib/print/class-print-payload.php:508
+#: lib/print/class-print-payload.php:515
 #, php-format
 msgid "Affiliate links: %s may earn a small commission on purchases, at no extra cost to you."
 msgstr ""
 
-#: lib/print/class-print-payload.php:509
+#: lib/print/class-print-payload.php:516
 msgid "Read all tips"
 msgstr ""
 
-#: lib/print/class-print-payload.php:510
+#: lib/print/class-print-payload.php:517
 msgid "Read the tips and notes"
 msgstr ""
 
-#: lib/print/class-print-payload.php:511
+#: lib/print/class-print-payload.php:518
 msgid "Scan or tap to rate this recipe or open cook mode"
 msgstr ""
 
-#: lib/print/class-print-payload.php:512
+#: lib/print/class-print-payload.php:519
 msgid "Rate this recipe"
 msgstr ""
 
-#: lib/print/class-print-payload.php:513
+#: lib/print/class-print-payload.php:520
 msgid "Open cook mode"
 msgstr ""
 
 #. translators: %s: author name
-#: lib/print/class-print-payload.php:517
+#: lib/print/class-print-payload.php:524
 #, php-format
 msgid "From the kitchen of %s"
 msgstr ""
 
-#: lib/print/class-print-payload.php:520
+#: lib/print/class-print-payload.php:527
 msgid "sat. fat"
 msgstr ""
 
-#: lib/print/class-print-payload.php:528
+#: lib/print/class-print-payload.php:535
 msgid "Print options"
 msgstr ""
 
-#: lib/print/class-print-payload.php:530
+#: lib/print/class-print-payload.php:537
 msgid "Back to recipe"
 msgstr ""
 
-#: lib/print/class-print-payload.php:531
+#: lib/print/class-print-payload.php:538
 msgid "Choose a layout"
 msgstr ""
 
-#: lib/print/class-print-payload.php:532
+#: lib/print/class-print-payload.php:539
 msgid "Layouts"
 msgstr ""
 
-#: lib/print/class-print-payload.php:533
+#: lib/print/class-print-payload.php:540
 msgid "Print photo"
 msgstr ""
 
-#: lib/print/class-print-payload.php:534
-#: lib/settings-group/class-print-settings.php:81
-#: lib/settings-group/class-print-settings.php:85
+#: lib/print/class-print-payload.php:541
+#: lib/settings-group/class-print-settings.php:87
+#: lib/settings-group/class-print-settings.php:91
 msgid "Portrait"
 msgstr ""
 
-#: lib/print/class-print-payload.php:535
-#: lib/settings-group/class-print-settings.php:89
+#: lib/print/class-print-payload.php:542
+#: lib/settings-group/class-print-settings.php:95
 msgid "Landscape"
 msgstr ""
 
 #. translators: %s: number of printed pages (1)
-#: lib/print/class-print-payload.php:537
+#: lib/print/class-print-payload.php:544
 #, php-format
 msgid "%s page"
 msgstr ""
 
 #. translators: %s: number of printed pages (more than 1)
-#: lib/print/class-print-payload.php:539
+#: lib/print/class-print-payload.php:546
 #, php-format
 msgid "%s pages"
 msgstr ""
 
-#: lib/print/class-print-payload.php:540
+#: lib/print/class-print-payload.php:547
 msgid "Loading…"
 msgstr ""
 
-#: lib/print/class-print-payload.php:541
+#: lib/print/class-print-payload.php:548
 msgid "Your printout"
 msgstr ""
 
-#: lib/print/class-print-payload.php:546
+#: lib/print/class-print-payload.php:553
 msgid "In the print window, set Destination (or the PDF menu in Safari) to Save as PDF."
 msgstr ""
 
-#: lib/print/class-print-payload.php:547
+#: lib/print/class-print-payload.php:554
 msgid "In the print window, pick Save as PDF or Microsoft Print to PDF as the printer."
 msgstr ""
 
-#: lib/print/class-print-payload.php:548
+#: lib/print/class-print-payload.php:555
 msgid "Tap Print, then the Share button › Save to Files."
 msgstr ""
 
-#: lib/print/class-print-payload.php:549
+#: lib/print/class-print-payload.php:556
 msgid "In the print window, choose Save as PDF as the printer."
 msgstr ""
 
-#: lib/print/class-print-payload.php:550
+#: lib/print/class-print-payload.php:557
 msgid "Links stay clickable."
 msgstr ""
 
-#: lib/print/class-print-payload.php:722
+#: lib/print/class-print-payload.php:675
 msgid "Perform Time"
 msgstr ""
 
-#: lib/print/class-print-payload.php:1058
+#: lib/print/class-print-payload.php:1015
 msgid "Tip:"
 msgstr ""
 
@@ -2975,7 +2975,7 @@ msgstr ""
 msgid "Product with ID %d not found"
 msgstr ""
 
-#: lib/relations/class-relations-sync.php:324
+#: lib/relations/class-relations-sync.php:348
 msgid "This feature requires Create Pro."
 msgstr ""
 
@@ -3129,9 +3129,9 @@ msgstr ""
 #: lib/settings-group/class-list-ads.php:61
 #: lib/settings-group/class-lists.php:74
 #: lib/settings-group/class-lists.php:149
-#: lib/settings-group/class-print-settings.php:180
-#: lib/settings-group/class-print-settings.php:224
-#: lib/settings-group/class-print-settings.php:276
+#: lib/settings-group/class-print-settings.php:186
+#: lib/settings-group/class-print-settings.php:230
+#: lib/settings-group/class-print-settings.php:282
 #: lib/settings-group/class-reader-experience.php:208
 #: lib/settings-group/class-reader-experience.php:426
 #: lib/settings-group/class-reader-experience.php:548
@@ -4377,7 +4377,7 @@ msgid "Some themes override font sizes and spacing in the nutrition label. This 
 msgstr ""
 
 #: lib/settings-group/class-appearance.php:584
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Custom CSS"
 msgstr ""
 
@@ -4570,148 +4570,156 @@ msgid "How Readers Print"
 msgstr ""
 
 #: lib/settings-group/class-print-settings.php:54
-msgid "Choose for the reader: Print gives every reader the layout you pick. Let readers choose: the print page opens with the Print Picker, where readers pick from the layouts you offer."
+msgid "Choose for the reader: Print gives every reader the layout you pick. Let readers choose: the print page opens with the Print Picker, where readers pick from the layouts you offer. Use the classic print page: readers get the original one."
 msgstr ""
 
 #: lib/settings-group/class-print-settings.php:55
 #: lib/settings-group/class-print-settings.php:58
-msgid "Choose for the reader"
+msgid "Use the classic print page"
 msgstr ""
 
 #: lib/settings-group/class-print-settings.php:60
-msgid "Print gives every reader the layout you pick."
+msgid "Readers get the original print page. The new layouts and options are turned off."
 msgstr ""
 
 #: lib/settings-group/class-print-settings.php:63
-msgid "Let readers choose"
+msgid "Choose for the reader"
 msgstr ""
 
 #: lib/settings-group/class-print-settings.php:66
+msgid "Print gives every reader the layout you pick."
+msgstr ""
+
+#: lib/settings-group/class-print-settings.php:69
+msgid "Let readers choose"
+msgstr ""
+
+#: lib/settings-group/class-print-settings.php:72
 msgid "The print page opens with the Print Picker: readers pick from layouts you offer."
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:79
+#: lib/settings-group/class-print-settings.php:85
 msgid "Orientation"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:80
+#: lib/settings-group/class-print-settings.php:86
 msgid "Auto prints each recipe whichever way fits it on one page."
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:94
+#: lib/settings-group/class-print-settings.php:100
 msgid "Auto"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:109
+#: lib/settings-group/class-print-settings.php:115
 msgid "Portrait Layout"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:110
+#: lib/settings-group/class-print-settings.php:116
 msgid "The layout readers get when a recipe prints on a tall page."
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:125
+#: lib/settings-group/class-print-settings.php:131
 msgid "Landscape Layout"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:126
+#: lib/settings-group/class-print-settings.php:132
 msgid "The layout readers get when a recipe prints on a wide page (Landscape or Auto orientation)."
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:144
+#: lib/settings-group/class-print-settings.php:150
 msgid "Layouts Readers Can Choose From"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:145
+#: lib/settings-group/class-print-settings.php:151
 msgid "The layouts offered in the Print Picker. Offer at least one."
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:146
-msgid "Classic, Ink saver, Two-column, Large print, Recipe binder, Landscape three-column, Cookbook, Minimal, Magazine spread"
+#: lib/settings-group/class-print-settings.php:152
+msgid "Ink saver, Two-column, Large print, Recipe binder, Landscape three-column, Cookbook, Minimal, Magazine spread"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:161
+#: lib/settings-group/class-print-settings.php:167
 msgid "Print Picker Default"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:162
+#: lib/settings-group/class-print-settings.php:168
 msgid "The layout the Print Picker starts on. If it isn’t offered, the first offered layout is used."
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:178
+#: lib/settings-group/class-print-settings.php:184
 msgid "Show Branding on Printouts"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:179
+#: lib/settings-group/class-print-settings.php:185
 msgid "Your logo, name and colors. Turn off for a neutral printout with no logo or name. The QR code is a separate setting."
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:192
+#: lib/settings-group/class-print-settings.php:198
 msgid "Logo"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:193
+#: lib/settings-group/class-print-settings.php:199
 msgid "Top of every printout. If left blank, your site name will display."
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:194
-#: lib/settings-group/class-print-settings.php:209
+#: lib/settings-group/class-print-settings.php:200
+#: lib/settings-group/class-print-settings.php:215
 msgid "Site name"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:207
+#: lib/settings-group/class-print-settings.php:213
 msgid "Brand Name"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:208
+#: lib/settings-group/class-print-settings.php:214
 msgid "If left blank, your site name will display."
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:222
+#: lib/settings-group/class-print-settings.php:228
 msgid "Show Brand Name"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:223
+#: lib/settings-group/class-print-settings.php:229
 msgid "Turn off to print your logo without a name beside it."
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:237
+#: lib/settings-group/class-print-settings.php:243
 msgid "Accent Color"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:238
+#: lib/settings-group/class-print-settings.php:244
 msgid "Links, step numbers and rules. If left blank, your card’s theme color is used, or dark gray if it is too light to show on paper."
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:239
+#: lib/settings-group/class-print-settings.php:245
 msgid "Card theme color, or dark gray (#333333) if it is too light"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:258
+#: lib/settings-group/class-print-settings.php:264
 msgid "Heading Color"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:259
+#: lib/settings-group/class-print-settings.php:265
 msgid "Recipe title and section headings. If left blank, dark gray (#242424) is used."
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:260
+#: lib/settings-group/class-print-settings.php:266
 msgid "Dark gray (#242424)"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:274
+#: lib/settings-group/class-print-settings.php:280
 msgid "QR Code"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:275
+#: lib/settings-group/class-print-settings.php:281
 msgid "In the footer, linking back to the recipe."
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:288
+#: lib/settings-group/class-print-settings.php:294
 msgid "QR Code Text"
 msgstr ""
 
-#: lib/settings-group/class-print-settings.php:289
+#: lib/settings-group/class-print-settings.php:295
 msgid "If left blank, \"Scan to rate this recipe, see step-by-step photos, or cook hands-free on your phone.\" will display."
 msgstr ""
 
@@ -5587,22 +5595,43 @@ msgstr ""
 msgid "A conflict occurred and the Supply could not be deleted"
 msgstr ""
 
-#: lib/unit-conversion/class-unit-conversion.php:485
-#: lib/unit-conversion/class-unit-conversion.php:697
-#: lib/unit-conversion/class-unit-conversion.php:741
+#: lib/unit-conversion/class-unit-conversion.php:542
+#: lib/unit-conversion/class-unit-conversion.php:758
+#: lib/unit-conversion/class-unit-conversion.php:866
 msgid "Unit conversion is not available on your current plan."
 msgstr ""
 
-#: lib/unit-conversion/class-unit-conversion.php:504
+#: lib/unit-conversion/class-unit-conversion.php:561
 msgid "Send a creation_id or rows to preview."
 msgstr ""
 
-#: lib/unit-conversion/class-unit-conversion.php:523
+#: lib/unit-conversion/class-unit-conversion.php:580
 msgid "Preview unavailable right now."
 msgstr ""
 
-#: lib/unit-conversion/class-unit-conversion.php:1238
+#: lib/unit-conversion/class-unit-conversion.php:788
+msgid "Couldn’t reach Create Studio, so nothing changed. Wait a few minutes, then refresh."
+msgstr ""
+
+#: lib/unit-conversion/class-unit-conversion.php:798
+msgid "The recipe was being saved, so nothing changed. Wait a moment, then refresh."
+msgstr ""
+
+#: lib/unit-conversion/class-unit-conversion.php:838
+msgid "This site isn’t connected to Create Studio. Connect it in Create’s Settings to refresh conversions."
+msgstr ""
+
+#: lib/unit-conversion/class-unit-conversion.php:846
+msgid "This site’s connection to Create Studio has stopped working. Reconnect it in Create’s Settings to refresh conversions."
+msgstr ""
+
+#: lib/unit-conversion/class-unit-conversion.php:1094
+#: lib/unit-conversion/class-unit-conversion.php:1402
 msgid "Unit conversion API request failed"
+msgstr ""
+
+#: lib/unit-conversion/class-unit-conversion.php:1107
+msgid "Couldn’t save the new conversions, so nothing changed. Wait a moment, then refresh."
 msgstr ""
 
 #: lib/views/v1/centered/shortcode-mv-create-nutrition.php:17
@@ -5632,1139 +5661,1139 @@ msgstr ""
 msgid "Toggle ingredient group"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3270
-#: admin/ui/build/blocks.build.3.3.0.js:3270
+#: admin/ui/build/app.build.3.3.1.js:3272
+#: admin/ui/build/blocks.build.3.3.1.js:3272
 msgid "We couldn't connect to Create Studio. Please try again."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 msgid "Connecting"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Your Create Studio account"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 #, js-format
 msgid "%s links this site and creates a free Create Studio account for"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 msgid "Email for the account"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 msgid "Done"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 msgid "Use a different email"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 msgid "By continuing you agree to the Create Studio"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 msgid "Terms of Service"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 msgid "and"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 msgid "Privacy Policy"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 msgid "Setting up your account. This can take a few seconds."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 msgid "We emailed you a link to set a password. You'll need it to manage your plan in Create Studio."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 msgid "We already emailed you a link to set a password. You'll need it to manage your plan in Create Studio."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 msgid "To manage your plan in Create Studio,"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 msgid "set a password for that email"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 msgid "Log in to Create Studio with that account to manage your plan."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/app.build.3.3.0.js:15943
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/app.build.3.3.1.js:15952
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 msgid "We couldn't connect automatically."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/app.build.3.3.0.js:15943
-#: admin/ui/build/blocks.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/app.build.3.3.1.js:15952
+#: admin/ui/build/blocks.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Connect manually"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/app.build.3.3.0.js:15943
-#: admin/ui/build/blocks.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/app.build.3.3.1.js:15952
+#: admin/ui/build/blocks.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 #, js-format
 msgid "Connected to Create Studio as %s."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/app.build.3.3.0.js:15943
-#: admin/ui/build/blocks.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/app.build.3.3.1.js:15952
+#: admin/ui/build/blocks.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Connected to Create Studio."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/app.build.3.3.0.js:15943
-#: admin/ui/build/blocks.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/app.build.3.3.1.js:15952
+#: admin/ui/build/blocks.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Continue"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Connecting…"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:3568
-#: admin/ui/build/blocks.build.3.3.0.js:3568
+#: admin/ui/build/app.build.3.3.1.js:3570
+#: admin/ui/build/blocks.build.3.3.1.js:3570
 msgid "Try again"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/app.build.3.3.0.js:16049
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/app.build.3.3.1.js:16058
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Automatic nutrition calculation"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/app.build.3.3.0.js:16049
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/app.build.3.3.1.js:16058
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Automatic product & list-item scraping"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/app.build.3.3.0.js:16049
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/app.build.3.3.1.js:16058
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Interactive Mode, servings adjustment & unit conversion"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/app.build.3.3.0.js:16049
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/app.build.3.3.1.js:16058
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "New reader ratings & reviews"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/app.build.3.3.0.js:16049
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/app.build.3.3.1.js:16058
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "The new card editor (Beta)"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 #, js-format
 msgid "Your %s plan has ended"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Your paid plan has ended"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Upgrades happen in Create Studio, so your site is connected first."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Create plans are managed in Create Studio, so choosing one automatically connects your site."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Continuing"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/app.build.3.3.0.js:15943
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/app.build.3.3.1.js:15952
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Go back"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "We couldn't connect automatically"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Upgrading needs this site connected to Create Studio. You can connect by signing in there instead."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "See plans"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 #, js-format
 msgid "upgrading to %s"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "upgrading"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Site connected"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Finish upgrading in Create Studio"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Check your email to finish upgrading"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 #, js-format
 msgid "Taking you to Create Studio to finish %s…"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "You're signed in. Continue to Create Studio to finish upgrading."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Log in with that account and you'll land on this site's upgrade page."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 #, js-format
 msgid "We already emailed you a link. Open it to set a password, or carry on without one for now, and you'll go straight to %s."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 #, js-format
 msgid "We emailed you a link. Open it to set a password, or carry on without one for now, and you'll go straight to %s."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Set a password for that email"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 #, js-format
 msgid " and you'll go straight to %s."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Stay here"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Continue to Create Studio"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:4527
-#: admin/ui/build/blocks.build.3.3.0.js:4527
+#: admin/ui/build/app.build.3.3.1.js:4529
+#: admin/ui/build/blocks.build.3.3.1.js:4529
 msgid "Got it"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:9445
-#: admin/ui/build/blocks.build.3.3.0.js:9435
+#: admin/ui/build/app.build.3.3.1.js:9447
+#: admin/ui/build/blocks.build.3.3.1.js:9437
 msgid "stays as written"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:10002
-#: admin/ui/build/blocks.build.3.3.0.js:9992
+#: admin/ui/build/app.build.3.3.1.js:10011
+#: admin/ui/build/blocks.build.3.3.1.js:10001
 msgid "List Items"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:10002
-#: admin/ui/build/blocks.build.3.3.0.js:9992
+#: admin/ui/build/app.build.3.3.1.js:10011
+#: admin/ui/build/blocks.build.3.3.1.js:10001
 msgid "Image"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:10002
-#: admin/ui/build/blocks.build.3.3.0.js:9992
+#: admin/ui/build/app.build.3.3.1.js:10011
+#: admin/ui/build/blocks.build.3.3.1.js:10001
 msgid "Description"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:15943
+#: admin/ui/build/app.build.3.3.1.js:15952
 msgid "Continue with Free?"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:15943
+#: admin/ui/build/app.build.3.3.1.js:15952
 msgid "Free turns these features off on your site. We just want to make sure you know before you choose:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:15943
+#: admin/ui/build/app.build.3.3.1.js:15952
 msgid "Ratings you've already collected stay visible, and your cards keep working. You can switch to Free+ or a paid plan at any time to turn everything back on."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:15943
-#: admin/ui/build/app.build.3.3.0.js:16049
-#: admin/ui/build/app.build.3.3.0.js:17916
+#: admin/ui/build/app.build.3.3.1.js:15952
+#: admin/ui/build/app.build.3.3.1.js:16058
+#: admin/ui/build/app.build.3.3.1.js:17925
 msgid "Saving…"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:15943
+#: admin/ui/build/app.build.3.3.1.js:15952
 msgid "Yes, continue with Free"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:15943
+#: admin/ui/build/app.build.3.3.1.js:15952
 msgid "Plan saved"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:15943
+#: admin/ui/build/app.build.3.3.1.js:15952
 #, js-format
 msgid "You're on %s"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:15943
+#: admin/ui/build/app.build.3.3.1.js:15952
 msgid "Your plan is saved."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:15943
+#: admin/ui/build/app.build.3.3.1.js:15952
 msgid "Free+ features turn on once the site is connected."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:15943
+#: admin/ui/build/app.build.3.3.1.js:15952
 msgid "Continue without connecting"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "slideshow"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "A letter from the Create-er"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 #, js-format
 msgid "Chapter %1$d of %2$d"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 #, js-format
 msgid "Chapter %1$d of %2$d. %3$s"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Start reading"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Read it as a letter"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Prev"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Next"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "JM"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Reading format"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Letter Format"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Slideshow"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "You asked for it!"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Publishers like you requested this feature."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Introducing Guided Setup"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Short setup wizards walk you through card appearance, recipe features, list cards, list syncing, Jump to Card, and Featured Reviews."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Try Guided Setup"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Three new List layouts"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Editorial, Leaderboard, and Ranked join your Premium layout selection. You can also set a site-wide default now, overriding it on any list, as well as choosing a photo ratio specifically for Lists."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Setup your Lists"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "List items can now automatically update"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Items linked to your own cards can now follow the source card's title and image. Toggle it per item, or catch up your existing lists in one go using our List Sync catch-up tool."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Sync up your lists"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Featured review auto-placement"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Featured reviews can appear in your posts automatically and link readers down to the card. The settings panel is redesigned, too."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Set up Featured Reviews"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Choose where Interactive Mode runs"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Offer Interactive Mode on recipes, how-tos, or both, instead of all or nothing."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Choose card types"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Redesigned theme picker"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "See any theme on a live sample card before you apply it."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Try it"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Connect to Create Studio from WordPress"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Create sets up your Create Studio account in the background. No more bouncing between tabs."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Create Studio settings"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Jump to Card"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "\"Jump to Recipe\" has a new name, because it works on every card type."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "See settings"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Interactive Mode, on your own site"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Servings adjustment & unit conversion"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Product & list-item scraping"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "New instructions & ingredient editors (Beta)"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "No Create ads"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Interactive Mode"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Reviews: collect, edit, respond & feature"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Checklists"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Editorial & Modern card themes"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "List bulk import & sync scroll"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "A note from JM"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Hey there!"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Thanks for trying Create Premium! Create 3.0 makes the best stuff easier to find, so start with the checklist below and see how far five minutes gets you."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "If something feels confusing, "
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "let me know"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Enjoy the tour!"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Thank you so much for supporting Create with Basic. Seriously. Your plan keeps Create's ads off your cards, and Interactive Mode is yours to turn on whenever you like."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Thank you so much for being a Pro Pass subscriber. Seriously. Much of what shipped in 3.0 came from people like you telling me what to build next, and every new feature below is included in your plan."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Have a poke around, and"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "what delights, or if anything breaks."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "When you're done looking here, check out"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "the announcement non-Pro users see"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Happy Creating!"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Your"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "3.0 checklist"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Tick each one off as you try it."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 #, js-format
 msgid "Setup progress: %1$d of %2$d done"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 #, js-format
 msgid "%1$d of %2$d"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 #, js-format
 msgid "Mark done: %s"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "In your trial"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Included with Basic"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Included with Pro Pass"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "For everyone"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Put it back"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "I'll do this later"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 #, js-format
 msgid "Hide skipped (%d)"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 #, js-format
 msgid "Show skipped (%d)"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "All set. You're a Create 3.0 Pro (get it?!)."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Everything new is configured. Your readers will see the difference on their next visit."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "New for"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "everyone"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "These are available to users on every plan."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "On for you"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "What your Basic plan includes"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Everything you already had is still included."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Your trial includes all of it."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Pro Pass also includes 50% off additional sites."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Recipe, How-To & List cards, with schema"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Existing ratings stay visible"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Everything in Free+, ad-free:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Interactive Mode is optional and opens on your own site"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Automatic nutrition, scraping & new reviews"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "No Custom CSS, checklists or premium themes"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Everything in Free+, plus:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Interactive Mode on your own site (no Create ads)"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Checklists & advanced steps"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Edit, respond to & feature reviews"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Editorial & Modern themes, premium product display options"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Nutrition, scraping & ratings, plus:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Premium list layouts: Editorial, Leaderboard & Ranked"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Bulk import, sync scroll & list-item sync"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "No Interactive Mode, servings adjustment or unit conversion"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Plus 50% off additional sites"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Everything in Pro Guides and Pro Lists:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Every guide & recipe feature"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Every list layout & sync tool"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "A reader is browsing your site"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Your post, your page, your ads."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "They open Interactive Mode"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "The card opens full-screen in a new tab on create.studio. Create's ads show only here."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "They finish and land back on your site"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Closing it puts them right back on your post."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Step 1 of 3 — a reader is browsing your site."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Step 2 of 3 — they open Interactive Mode on create.studio."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Step 3 of 3 — they finish and land back on your site."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Your site"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Your plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Your trial"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
-#: admin/ui/build/app.build.3.3.0.js:17916
+#: admin/ui/build/app.build.3.3.1.js:16058
+#: admin/ui/build/app.build.3.3.1.js:17925
 msgid "We couldn't save that choice. Please try again in a moment."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Back to your trial view"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 #, js-format
 msgid "Back to your %s view"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "See the announcement everyone else sees"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
-#: admin/ui/build/app.build.3.3.0.js:17916
+#: admin/ui/build/app.build.3.3.1.js:16058
+#: admin/ui/build/app.build.3.3.1.js:17925
 msgid "An administrator needs to choose a Create plan before Create can be used."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Every new"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Pro Pass feature"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "is yours to try"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Welcome to"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 #, js-format
 msgid "Your %s trial is active and it unlocks everything new in 3.0."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Your plan:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Free+ features are paused until this site is connected to Create Studio. Switch anytime below."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Switch anytime below."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Switch anytime below. Free+, paid plans, nutrition calculation and the Amazon Creators API need a Create Studio connection."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Jump to plans"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "3.0 is"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "here"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "This update comes with changes to how various features are accessed, so reading this welcome page is highly recommended."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "How Free+ works"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Step through the round trip"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Your recipe"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Open Interactive Mode"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "The End"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Pause the walkthrough"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Resume the walkthrough"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Pause"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Resume"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "It's all yours"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Pro Pass includes every Premium feature on every plan."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 #, js-format
 msgid "Your %s plan is highlighted so you can see what it includes."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "It's all yours to try"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Every Premium feature in Pro Pass is available for the duration of your trial."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 #, js-format
 msgid "Your trial unlocks every premium feature in Pro Pass, but your %s plan is marked so you can see what it includes."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Basic only"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Unlocked by your trial"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Included with your plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Select your tier"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Free+ is best for most publishers, but new premium features are included in our Pro plans!"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Choosing a plan is required to prevent you from losing features you rely on."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Current plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "forever"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Keep using Create at no cost, without premium features."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Included:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Not included:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "The trade:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "no Create ads anywhere, and no premium features."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "You're on the Free plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Switch to Free"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Stay on Free"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Best for most publishers"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "$0"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "supported by ads"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Keep premium features without a subscription."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Interactive Mode opens in a new tab on create.studio, where our ads display — about 1 in every 300 reader sessions (~0.3%). Your site's own ads are untouched."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "You're on the Free+ plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
-#: admin/ui/build/app.build.3.3.0.js:17916
+#: admin/ui/build/app.build.3.3.1.js:16058
+#: admin/ui/build/app.build.3.3.1.js:17925
 msgid "Choose Free+"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "Or go ad-free"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "No Create ads, and you directly support Create's development. Pro plans add new premium features."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 #, js-format
 msgid "Try %s free for 14 days"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 #, js-format
 msgid "Upgrade to %s"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 #, js-format
 msgid "Best value — save $%d/yr"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 #, js-format
 msgid "then $%d/yr · cancel anytime"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:16049
+#: admin/ui/build/app.build.3.3.1.js:16058
 msgid "No downgrade risk: Free+ and Free are always available if a paid tier isn't for you."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:17916
+#: admin/ui/build/app.build.3.3.1.js:17925
 msgid "Try Pro free for 14 days"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:17916
+#: admin/ui/build/app.build.3.3.1.js:17925
 msgid "Upgrade to Pro"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:17916
+#: admin/ui/build/app.build.3.3.1.js:17925
 msgid "Updating to Create 3.0 requires choosing a plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:17916
+#: admin/ui/build/app.build.3.3.1.js:17925
 msgid "This site is now on Free. Choose how to continue: Free+ keeps premium features like ratings, nutrition calculation and Interactive Mode, supported by Create's ads. Free has no ads and the core features only."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:17916
+#: admin/ui/build/app.build.3.3.1.js:17925
 msgid "You can also upgrade again at any time."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:17916
+#: admin/ui/build/app.build.3.3.1.js:17925
 msgid "The Free plan keeps Create's core features, like your cards and manual nutrition entry. Free+ and paid plans add premium features like ratings, nutrition calculation, Interactive Mode, and more."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:17916
+#: admin/ui/build/app.build.3.3.1.js:17925
 msgid "Rather than automatically downgrading your functionality, we leave the choice to you. Please choose a plan before continuing to use the Create admin."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:17916
+#: admin/ui/build/app.build.3.3.1.js:17925
 msgid "Your cards are still displaying on the frontend"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:17916
+#: admin/ui/build/app.build.3.3.1.js:17925
 msgid ", only the admin is restricted while you choose."
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:17916
+#: admin/ui/build/app.build.3.3.1.js:17925
 msgid "Learn more on the welcome page"
 msgstr ""
 
-#: admin/ui/build/app.build.3.3.0.js:17916
+#: admin/ui/build/app.build.3.3.1.js:17925
 msgid "Continue with Free"
 msgstr ""

@@ -1100,17 +1100,24 @@ class Webhook_Handler {
 		);
 
 		// Fetch the page HTML using the loopback URL.
-		$response = wp_remote_get(
+		$request_args = [
+			'timeout'    => 15,
+			'user-agent' => 'Create-Debug-Bot/1.0',
+		];
+		$response     = wp_remote_get(
 			$loopback_url,
-			[
-				'timeout'    => 15,
-				'user-agent' => 'Create-Debug-Bot/1.0',
-				'sslverify'  => false,
-				'headers'    => [
-					'Host' => $host_header,
-				],
+			$request_args + [
+				'redirection' => 0,
+				'sslverify'   => false,
+				'headers'     => [ 'Host' => $host_header ],
 			]
 		);
+
+		// Follow a redirect (http to https, for example) only to the site itself or a public address.
+		$location = wp_remote_retrieve_header( $response, 'location' );
+		if ( is_string( $location ) && '' !== $location ) {
+			$response = mv_create_safe_remote_get( \WP_Http::make_absolute_url( $location, $post_url ), $request_args );
+		}
 
 		if ( is_wp_error( $response ) ) {
 			return [
@@ -1165,11 +1172,13 @@ class Webhook_Handler {
 		}
 
 		// Check if the script URL returns a 404 (only if mismatch detected).
-		// External URL — keep TLS verification enabled (unlike the localhost loopback above).
+		// External URL read from page HTML — keep TLS verification enabled (unlike the
+		// localhost loopback above) and only request public addresses.
 		if ( $result['mismatch'] && $result['script_url'] ) {
-			$script_response = wp_remote_head(
+			$script_response = mv_create_safe_remote_get(
 				$result['script_url'],
 				[
+					'method'  => 'HEAD',
 					'timeout' => 5,
 				]
 			);

@@ -47,6 +47,11 @@ class Print_Layouts {
 	const CLASSIC = 'classic';
 
 	/**
+	 * What the Print Picker gives in Classic's place.
+	 */
+	const TWO_COLUMN = 'two-column';
+
+	/**
 	 * Purpose groups, in the order readers and the admin see them. Every layout
 	 * prints from the browser; the `pdf` group is laid out for saving as a PDF
 	 * (color, clickable links).
@@ -62,6 +67,10 @@ class Print_Layouts {
 
 	const MODE_CHOOSE = 'choose';
 	const MODE_PICKER = 'picker';
+	/**
+	 * The publisher asked for the original print page: no layouts, no options.
+	 */
+	const MODE_CLASSIC = 'classic';
 
 	/**
 	 * Setting defaults.
@@ -70,7 +79,7 @@ class Print_Layouts {
 	const DEFAULT_ORIENTATION      = self::PORTRAIT;
 	const DEFAULT_LAYOUT_PORTRAIT  = self::CLASSIC;
 	const DEFAULT_LAYOUT_LANDSCAPE = 'landscape-columns';
-	const DEFAULT_OFFERED_LAYOUTS  = [ 'classic', 'ink-saver', 'two-column', 'large-print', 'pdf-recipe-binder', 'landscape-columns', 'pdf-cookbook', 'pdf-minimal', 'pdf-magazine-spread' ];
+	const DEFAULT_OFFERED_LAYOUTS  = [ 'ink-saver', 'two-column', 'large-print', 'pdf-recipe-binder', 'landscape-columns', 'pdf-cookbook', 'pdf-minimal', 'pdf-magazine-spread' ];
 	const DEFAULT_PICKER_DEFAULT   = 'two-column';
 
 	/**
@@ -400,14 +409,14 @@ class Print_Layouts {
 	}
 
 	/**
-	 * The publisher's print mode, as stored (`choose` or `picker`).
+	 * The publisher's print mode, as stored (`choose`, `picker` or `classic`).
 	 *
 	 * @return string
 	 */
 	public static function get_stored_mode() {
 		$mode = Settings::get_setting( self::SETTING_MODE, self::DEFAULT_MODE );
 
-		return in_array( $mode, [ self::MODE_CHOOSE, self::MODE_PICKER ], true ) ? $mode : self::DEFAULT_MODE;
+		return in_array( $mode, [ self::MODE_CHOOSE, self::MODE_PICKER, self::MODE_CLASSIC ], true ) ? $mode : self::DEFAULT_MODE;
 	}
 
 	/**
@@ -427,7 +436,9 @@ class Print_Layouts {
 	}
 
 	/**
-	 * Layouts offered in the Print Picker, in display order.
+	 * Layouts offered in the Print Picker, in display order. Classic is not one
+	 * of them: a saved list that names it gets Two-column there instead. The
+	 * stored value is left as the publisher saved it.
 	 *
 	 * @param bool $apply_gates Drop layouts the site can't access (render time).
 	 * @return string[] Never empty.
@@ -436,6 +447,10 @@ class Print_Layouts {
 		$offered = self::decode_layout_list( Settings::get_setting( self::SETTING_OFFERED_LAYOUTS ) );
 		if ( empty( $offered ) ) {
 			$offered = self::decode_layout_list( self::DEFAULT_OFFERED_LAYOUTS );
+		}
+
+		if ( in_array( self::CLASSIC, $offered, true ) ) {
+			$offered = self::decode_layout_list( array_merge( array_diff( $offered, [ self::CLASSIC ] ), [ self::TWO_COLUMN ] ) );
 		}
 
 		if ( $apply_gates ) {
@@ -455,6 +470,9 @@ class Print_Layouts {
 	public static function get_picker_default( $apply_gates = true ) {
 		$offered = self::get_offered_layouts( $apply_gates );
 		$default = Settings::get_setting( self::SETTING_PICKER_DEFAULT, self::DEFAULT_PICKER_DEFAULT );
+		if ( self::CLASSIC === $default ) {
+			$default = self::TWO_COLUMN;
+		}
 
 		return in_array( $default, $offered, true ) ? $default : $offered[0];
 	}
@@ -487,8 +505,9 @@ class Print_Layouts {
 	 * deciding per recipe) ⇒ GateKeeper::get_accessible_print_layout().
 	 *
 	 * Without `$bypass_gates` a `layout` param is honored only when it is
-	 * `classic` (the no-JS / renderer-error escape hatch) or a layout the
-	 * publisher exposes: an offered layout in Picker mode, the configured
+	 * `classic` or a layout the publisher exposes (in Picker mode `classic`
+	 * needs `fallback`, the print page's own no-JS / renderer-error escape
+	 * hatch): an offered layout in Picker mode, the configured
 	 * portrait/landscape layout otherwise. Anything else falls back to the
 	 * default. With `$bypass_gates` (nonce-checked admin preview) any
 	 * registered layout is honored ungated.
@@ -515,9 +534,21 @@ class Print_Layouts {
 			$requested = self::CLASSIC;
 		}
 
+		// The classic print page: no param or other print setting changes it.
+		if ( '' === $why && ! $bypass_gates && self::MODE_CLASSIC === self::get_mode() ) {
+			$why       = 'setting';
+			$requested = self::CLASSIC;
+		}
+
 		// Explicit layout param.
 		if ( '' === $why && isset( $params['layout'] ) ) {
 			$param = self::sanitize_layout_slug( $params['layout'] );
+			// Classic left the Print Picker, so an old link to it gets Two-column
+			// (the picker's default where Two-column isn't offered).
+			// The print page's own fallback to Classic says so and still gets it.
+			if ( self::CLASSIC === $param && ! $bypass_gates && empty( $params['fallback'] ) && self::MODE_PICKER === self::get_mode() ) {
+				$param = self::TWO_COLUMN;
+			}
 			if ( '' !== $param && ( $bypass_gates || self::param_is_exposed( $param ) ) ) {
 				$why       = 'param';
 				$requested = $param;

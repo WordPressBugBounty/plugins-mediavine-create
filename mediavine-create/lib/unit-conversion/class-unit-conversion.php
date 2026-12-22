@@ -61,10 +61,12 @@ class Unit_Conversion extends Plugin {
 	 * 2: amounts come from the ingredient text instead of mismatched stored columns, and a result is only
 	 *    cached when the rows didn't change while Studio was converting them.
 	 * 3: entries keep the amount before rounding (`raw`), so other serving sizes scale from it.
+	 * 4: more unit spellings convert ("2 tblspn"). A revision 3 blob is only rebuilt when it lacks a row that
+	 *    converts now, so most cards don't ask Studio again.
 	 *
 	 * @var int
 	 */
-	const CACHE_REVISION = 3;
+	const CACHE_REVISION = 4;
 
 	/**
 	 * How long to keep conversions from a Create Studio that didn't apply the site's rules yet. They show
@@ -119,7 +121,7 @@ class Unit_Conversion extends Plugin {
 	 * @var string[]
 	 */
 	const CONVERTIBLE_UNITS = [
-		// Same spellings as Create Studio's conversion tables (packages/shared/src/utils/ingredient-text.ts).
+		// Same spellings as Create Studio's conversion tables (packages/shared/src/utils/units.ts).
 		// Case is kept from the text, so Studio still tells T (tablespoon) from t (teaspoon).
 		'cup',
 		'cups',
@@ -182,17 +184,72 @@ class Unit_Conversion extends Plugin {
 	];
 
 	/**
-	 * Abbreviations sent to the conversion API under their standard spelling.
+	 * Less common spellings, abbreviations and typos the ingredient editor accepts (ALIASES in
+	 * IngredientEditor/units.ts), sent to the conversion API under their standard spelling. Lowercase. Create Studio
+	 * has the same list (packages/shared/src/utils/units.ts): change them together.
 	 *
 	 * @var string[]
 	 */
 	const UNIT_CANONICAL = [
-		'tbs'   => 'tbsp',
-		'tbsps' => 'tbsp',
-		'tsps'  => 'tsp',
-		'pt'    => 'pint',
-		'qt'    => 'quart',
-		'gal'   => 'gallon',
+		'tbs'         => 'tbsp',
+		'tbsps'       => 'tbsp',
+		'tbl'         => 'tbsp',
+		'tbls'        => 'tbsp',
+		'tblsp'       => 'tbsp',
+		'tblsps'      => 'tbsp',
+		'tblspn'      => 'tbsp',
+		'tblspns'     => 'tbsp',
+		'tbspn'       => 'tbsp',
+		'tbspns'      => 'tbsp',
+		'tablesp'     => 'tbsp',
+		'tablespn'    => 'tbsp',
+		'tblspoon'    => 'tbsp',
+		'tablspoon'   => 'tbsp',
+		'tablespon'   => 'tbsp',
+		'tablepoon'   => 'tbsp',
+		'tabelspoon'  => 'tbsp',
+		'tablespoom'  => 'tbsp',
+		'tsps'        => 'tsp',
+		'tspn'        => 'tsp',
+		'tspns'       => 'tsp',
+		'teasp'       => 'tsp',
+		'teaspn'      => 'tsp',
+		'tspoon'      => 'tsp',
+		'teaspns'     => 'tsp',
+		'teaspon'     => 'tsp',
+		'teapoon'     => 'tsp',
+		'tespoon'     => 'tsp',
+		'teaspoom'    => 'tsp',
+		'cp'          => 'cup',
+		'cps'         => 'cup',
+		'floz'        => 'fl oz',
+		'fl. oz'      => 'fl oz',
+		'fl.oz'       => 'fl oz',
+		'pt'          => 'pint',
+		'qt'          => 'quart',
+		'gal'         => 'gallon',
+		'gals'        => 'gallon',
+		'ozs'         => 'oz',
+		'onz'         => 'oz',
+		'lbd'         => 'lb',
+		'mls'         => 'ml',
+		'millilitre'  => 'ml',
+		'millilitres' => 'ml',
+		'centilitre'  => 'cl',
+		'centilitres' => 'cl',
+		'decilitre'   => 'dl',
+		'decilitres'  => 'dl',
+		'ltr'         => 'l',
+		'ltrs'        => 'l',
+		'gr'          => 'g',
+		'grs'         => 'g',
+		'grm'         => 'g',
+		'grms'        => 'g',
+		'gramme'      => 'g',
+		'grammes'     => 'g',
+		'kgs'         => 'kg',
+		'kilogramme'  => 'kg',
+		'kilogrammes' => 'kg',
 	];
 
 	/**
@@ -683,7 +740,11 @@ class Unit_Conversion extends Plugin {
 	}
 
 	/**
-	 * Handle a REST request to trigger conversions for a creation.
+	 * Handle a REST request to convert a creation's saved ingredients again (the editor's "Refresh conversions").
+	 *
+	 * Only the stored automatic amounts are replaced: per-ingredient settings live on the ingredient rows and the
+	 * published card isn't touched. A failure leaves the stored amounts as they were. `data` holds the conversions
+	 * plus `status` (`ready`, or `empty` when nothing is convertible) and `by_uid` for the editor.
 	 *
 	 * @param \WP_REST_Request $request The REST request.
 	 * @return \WP_REST_Response|\WP_Error
@@ -711,18 +772,82 @@ class Unit_Conversion extends Plugin {
 			);
 		}
 
+		$sent   = $this->get_convertible_ingredients( $creation_id );
 		$result = $this->convert_creation( $creation_id, true );
 
 		if ( is_wp_error( $result ) ) {
-			return $result;
+			if ( 'conversion_not_saved' === $result->get_error_code() ) {
+				return $result;
+			}
+			$reconnect = self::reconnect_error( $result );
+			if ( $reconnect ) {
+				return $reconnect;
+			}
+			return new \WP_Error(
+				'conversion_unavailable',
+				__( 'Couldn’t reach Create Studio, so nothing changed. Wait a few minutes, then refresh.', 'mediavine-create' ),
+				[ 'status' => 502 ]
+			);
 		}
+
+		// A save replaced the rows while Studio was converting: convert_creation() didn't store the result, and
+		// its row ids may be gone. No rows at all is a save between its delete and its inserts.
+		if ( $this->get_convertible_ingredients( $creation_id ) !== $sent || empty( Supplies::get_creation_supplies( $creation_id, 'ingredients' ) ) ) {
+			return new \WP_Error(
+				'conversion_conflict',
+				__( 'The recipe was being saved, so nothing changed. Wait a moment, then refresh.', 'mediavine-create' ),
+				[ 'status' => 409 ]
+			);
+		}
+
+		if ( empty( $sent ) ) {
+			// Amounts stored when something was convertible no longer apply.
+			$this->invalidate_cache( $creation );
+		}
+
+		// Cached pages still hold the old amounts.
+		\Mediavine\Cache_Manager::clear_by_id( json_decode( (string) $creation->associated_posts, true ) );
+
+		$by_uid = $this->conversions_by_uid( $creation_id, $result );
 
 		return new \WP_REST_Response(
 			[
-				'data' => $result,
+				'data' => array_merge(
+					$result,
+					[
+						'status' => empty( $sent ) ? 'empty' : 'ready',
+						'by_uid' => empty( $by_uid ) ? new \stdClass() : $by_uid,
+					]
+				),
 			],
 			200
 		);
+	}
+
+	/**
+	 * The error to show when a conversion failed because of the site's connection, which trying again can't fix:
+	 * it has no token, or Create Studio rejected it. A 403 isn't read that way, since firewalls answer with it too.
+	 *
+	 * @param \WP_Error $error Error from convert_creation().
+	 * @return \WP_Error|null Null for any other failure.
+	 */
+	private static function reconnect_error( $error ) {
+		if ( 'no_token' === $error->get_error_code() ) {
+			return new \WP_Error(
+				'no_token',
+				__( 'This site isn’t connected to Create Studio. Connect it in Create’s Settings to refresh conversions.', 'mediavine-create' ),
+				[ 'status' => 401 ]
+			);
+		}
+		$data = $error->get_error_data();
+		if ( 'conversion_api_error' === $error->get_error_code() && 401 === (int) ( $data['status'] ?? 0 ) ) {
+			return new \WP_Error(
+				'token_rejected',
+				__( 'This site’s connection to Create Studio has stopped working. Reconnect it in Create’s Settings to refresh conversions.', 'mediavine-create' ),
+				[ 'status' => 401 ]
+			);
+		}
+		return null;
 	}
 
 	/**
@@ -756,10 +881,13 @@ class Unit_Conversion extends Plugin {
 		$result = $this->convert_creation( $creation_id, false );
 
 		if ( is_wp_error( $result ) ) {
+			$reconnect = self::reconnect_error( $result );
 			return new \WP_REST_Response(
 				[
 					'data' => [
 						'status'        => 'unavailable',
+						// Set when the site has to be reconnected, so the editor doesn't offer to try again.
+						'message'       => $reconnect ? $reconnect->get_error_message() : null,
 						'source_system' => 'us_customary',
 						'version'       => self::VERSION,
 						'ingredients'   => new \stdClass(),
@@ -855,7 +983,7 @@ class Unit_Conversion extends Plugin {
 					'unit'       => (string) $settings['manual']['unit'],
 					'max_amount' => $settings['manual']['max_amount'] ?? null,
 					'manual'     => true,
-					'from_unit'  => isset( $row['unit'] ) ? trim( (string) $row['unit'] ) : '',
+					'from_unit'  => $this->written_unit( $row, $settings['manual'] ),
 				];
 			}
 		}
@@ -889,6 +1017,26 @@ class Unit_Conversion extends Plugin {
 
 		$data['conversions'] = empty( $conversions ) ? new \stdClass() : $conversions;
 		return $data;
+	}
+
+	/**
+	 * The unit a hand-set amount replaces, as the line writes it ("cups", "tbsp."): the widget swaps the amount and
+	 * that word, and takes an empty unit to mean the line has none. The block editor leaves the unit column empty, so
+	 * the line is read first, then the column, then the unit the amount was set for.
+	 *
+	 * @param array $row    Supply row.
+	 * @param array $manual The row's hand-set conversion.
+	 * @return string
+	 */
+	private function written_unit( array $row, array $manual ) {
+		// A "/" or footnote mark stuck to the unit ("2 cups/480 ml", "2 cups*") still ends the word the widget replaces.
+		$text   = preg_replace( '#(?<=[a-z.])[/*]#i', ' ', $this->plain_text( $row['original_text'] ?? '' ), 1 );
+		$parsed = $this->parse_amount_unit( $text );
+		if ( $parsed ) {
+			return $parsed['unit'] . $parsed['period'];
+		}
+		$column = trim( (string) ( $row['unit'] ?? '' ) );
+		return '' !== $column ? $column : trim( (string) ( $manual['from']['unit'] ?? '' ) );
 	}
 
 	/**
@@ -940,13 +1088,26 @@ class Unit_Conversion extends Plugin {
 			return $response;
 		}
 
+		// A 200 without conversions isn't Studio's answer (a proxy or firewall page). There may be good amounts to
+		// keep when forced; otherwise it is stored as a provisional result, so pages don't ask again on every view.
+		if ( $force && ! is_array( $response['conversions'] ?? null ) ) {
+			return new \WP_Error( 'conversion_api_error', __( 'Unit conversion API request failed', 'mediavine-create' ), [ 'status' => 502 ] );
+		}
+
 		$formatted = $this->format_api_response( $response );
 
 		// A supplies save replaces every row (delete, then insert one at a time) and drops the cache when it
 		// finishes. A render that read the rows mid-save gets back from Studio after that and would cache a
 		// result for only some rows, which then sticks. Cache only when the rows still match what was sent.
 		if ( $this->get_convertible_ingredients( $creation_id ) === $ingredients ) {
-			$this->save_conversions( $creation_id, $formatted );
+			$saved = $this->save_conversions( $creation_id, $formatted );
+			if ( $force && ! $saved ) {
+				return new \WP_Error(
+					'conversion_not_saved',
+					__( 'Couldn’t save the new conversions, so nothing changed. Wait a moment, then refresh.', 'mediavine-create' ),
+					[ 'status' => 500 ]
+				);
+			}
 		}
 
 		return $formatted;
@@ -1061,7 +1222,9 @@ class Unit_Conversion extends Plugin {
 			$amount     = $parsed['amount'];
 			$max_amount = $parsed['max_amount'];
 			$unit       = $parsed['unit'];
-			if ( '' === $item || null !== $this->parse_amount_unit( $item ) ) {
+			// The classic editor doesn't know every unit: "1 cp parsley" is stored with no unit and the item "cp parsley".
+			$unit_in_item = '' === trim( (string) ( $supply->unit ?? '' ) ) && preg_match( '/^' . preg_quote( $unit, '/' ) . '\.?(?=\s|$)/i', $item );
+			if ( '' === $item || $unit_in_item || null !== $this->parse_amount_unit( $item ) ) {
 				$item = $parsed['item'];
 			}
 		}
@@ -1088,7 +1251,7 @@ class Unit_Conversion extends Plugin {
 	 * ("2-3 cups", "1 to 2 tbsp").
 	 *
 	 * @param string $text The ingredient text.
-	 * @return array|null Array with 'amount', 'max_amount' (string|null), 'unit' and 'item', or null if not parseable.
+	 * @return array|null Array with 'amount', 'max_amount' (string|null), 'unit', 'period' ("tbsp.") and 'item', or null if not parseable.
 	 */
 	private function parse_amount_unit( $text ) {
 		// Unicode fractions become " 3/4" so "1¾" and "1 ¾" read as "1 3/4"; runs of spaces collapse.
@@ -1103,7 +1266,7 @@ class Unit_Conversion extends Plugin {
 			function ( $u ) {
 				return preg_quote( $u, '/' );
 			},
-			self::CONVERTIBLE_UNITS
+			array_unique( array_merge( self::CONVERTIBLE_UNITS, array_keys( self::UNIT_CANONICAL ) ) )
 		);
 		// Sort longest first so "tablespoons" matches before "tbsp".
 		usort(
@@ -1116,7 +1279,7 @@ class Unit_Conversion extends Plugin {
 
 		// The unit ends at a space, a , ; or :, a "(", or the end ("1 3/4 cups, packed brown sugar"), never mid-word
 		// ("cupcakes"). Same rule as Studio's parser.
-		if ( preg_match( '/^(' . $number . ')(?:\s*([-–—]|to)\s*(' . $number . '))?\s+' . $units_pattern . '\.?(?:(?:\s*[,;:]\s*|\s+|(?=\())(.*))?$/iu', $text, $m ) ) {
+		if ( preg_match( '/^(' . $number . ')(?:\s*([-–—]|to)\s*(' . $number . '))?\s+' . $units_pattern . '(\.?)(?:(?:\s*[,;:]\s*|\s+|(?=\())(.*))?$/iu', $text, $m ) ) {
 			$amount = trim( $m[1] );
 			$max    = isset( $m[3] ) && '' !== $m[3] ? trim( $m[3] ) : null;
 			// "1-1/2" is one and a half written with a hyphen, not a range down to 1/2 (the editor's hyphenMixed()).
@@ -1128,7 +1291,8 @@ class Unit_Conversion extends Plugin {
 				'amount'     => $amount,
 				'max_amount' => $max,
 				'unit'       => trim( $m[4] ),
-				'item'       => isset( $m[5] ) ? trim( $m[5] ) : '',
+				'period'     => $m[5] ?? '',
+				'item'       => isset( $m[6] ) ? trim( $m[6] ) : '',
 			];
 		}
 
@@ -1349,10 +1513,12 @@ class Unit_Conversion extends Plugin {
 	/**
 	 * Get cached conversion data from creation metadata.
 	 *
-	 * @param int $creation_id The creation ID.
+	 * @param int  $creation_id   The creation ID.
+	 * @param bool $allow_partial Also return older data that lacks a row which converts now, for when Create
+	 *                            Studio can't be reached.
 	 * @return array|null The cached conversion data, or null if not found.
 	 */
-	public function get_cached_conversions( $creation_id ) {
+	public function get_cached_conversions( $creation_id, $allow_partial = false ) {
 		$creation = self::$models_v2->mv_creations->find_one_by_id( $creation_id );
 
 		if ( empty( $creation ) || empty( $creation->metadata ) ) {
@@ -1376,7 +1542,8 @@ class Unit_Conversion extends Plugin {
 			return null;
 		}
 
-		if ( (int) ( $cached['revision'] ?? 1 ) < self::CACHE_REVISION ) {
+		$revision = (int) ( $cached['revision'] ?? 1 );
+		if ( $revision < 3 ) {
 			return null;
 		}
 
@@ -1390,7 +1557,28 @@ class Unit_Conversion extends Plugin {
 			return null;
 		}
 
+		if ( ! $allow_partial && $revision < self::CACHE_REVISION && $this->lacks_convertible_row( $creation_id, $cached ) ) {
+			return null;
+		}
+
 		return $cached;
+	}
+
+	/**
+	 * Whether a card has a convertible row with no entry in its cached conversions.
+	 *
+	 * @param int   $creation_id The creation ID.
+	 * @param array $cached      The cached conversion data.
+	 * @return bool
+	 */
+	private function lacks_convertible_row( $creation_id, $cached ) {
+		$entries = isset( $cached['ingredients'] ) && is_array( $cached['ingredients'] ) ? $cached['ingredients'] : [];
+		foreach ( $this->get_convertible_ingredients( $creation_id ) as $ingredient ) {
+			if ( ! isset( $entries[ (string) $ingredient['id'] ] ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -1417,14 +1605,14 @@ class Unit_Conversion extends Plugin {
 
 		$metadata[ self::METADATA_KEY ] = $conversion_data;
 
-		self::$models_v2->mv_creations->update(
+		$updated = self::$models_v2->mv_creations->update(
 			[
 				'id'       => $creation_id,
 				'metadata' => wp_json_encode( $metadata ),
 			]
 		);
 
-		return true;
+		return ! is_wp_error( $updated );
 	}
 
 	/**

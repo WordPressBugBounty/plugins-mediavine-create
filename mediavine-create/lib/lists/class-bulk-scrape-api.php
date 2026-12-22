@@ -312,7 +312,8 @@ class Bulk_Scrape_API {
 		$post_id = $url_type['post_id'];
 		$post    = get_post( $post_id );
 
-		if ( ! $post || 'publish' !== $post->post_status ) {
+		// Password-protected posts pass: their title is public, their text is not (see get_post_excerpt()).
+		if ( ! $post || 'publish' !== $post->post_status || ! \Mediavine\Permissions::can_read_post( $post ) || ! is_post_type_viewable( $post->post_type ) ) {
 			return [
 				'url'    => $url,
 				'status' => 'error',
@@ -547,6 +548,11 @@ class Bulk_Scrape_API {
 	 * @return string The excerpt.
 	 */
 	private function get_post_excerpt( $post ) {
+		// Lists are public, so protected text stays out of them whoever imports it.
+		if ( post_password_required( $post ) ) {
+			return '';
+		}
+
 		if ( ! empty( $post->post_excerpt ) ) {
 			return wp_strip_all_tags( $post->post_excerpt );
 		}

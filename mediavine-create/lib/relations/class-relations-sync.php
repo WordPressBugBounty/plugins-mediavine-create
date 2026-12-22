@@ -1,6 +1,8 @@
 <?php
 namespace Mediavine\Create;
 
+use Mediavine\Permissions;
+
 /**
  * Keeps list-item relations in sync with their sources.
  *
@@ -49,6 +51,7 @@ class Relations_Sync {
 		add_action( 'updated_post_meta', [ $this, 'on_thumbnail_meta_written' ], 10, 4 );
 		add_action( 'deleted_post_meta', [ $this, 'on_thumbnail_meta_deleted' ], 10, 4 );
 		add_action( 'post_updated', [ $this, 'on_post_updated' ], 10, 3 );
+		add_action( 'transition_post_status', [ $this, 'on_post_status_changed' ], 10, 3 );
 		add_action( 'before_delete_post', [ $this, 'on_source_post_removed' ], 10, 1 );
 		add_action( 'trashed_post', [ $this, 'on_source_post_removed' ], 10, 1 );
 		add_action( 'deleted_post', [ $this, 'on_attachment_deleted' ], 10, 2 );
@@ -80,6 +83,26 @@ class Relations_Sync {
 			return;
 		}
 		$this->sync_field_for_post( (int) $post_id, 'title', (string) $post_after->post_title );
+	}
+
+	/**
+	 * Lists are public, so a post's changes wait until it is published. Catch the list up then.
+	 */
+	public function on_post_status_changed( $new_status, $old_status, $post ) {
+		if ( $new_status === $old_status || ! Permissions::is_post_public( $post ) ) {
+			return;
+		}
+		$old = get_post_status_object( $old_status );
+		if ( $old && $old->public ) {
+			return;
+		}
+
+		$this->sync_field_for_post( (int) $post->ID, 'title', (string) $post->post_title );
+		// A post without an image leaves the item's own image alone.
+		$thumbnail_id = (int) get_post_thumbnail_id( $post->ID );
+		if ( $thumbnail_id ) {
+			$this->sync_field_for_post( (int) $post->ID, 'thumbnail_id', $thumbnail_id );
+		}
 	}
 
 	public function on_source_post_removed( $post_id ) {
@@ -206,13 +229,14 @@ class Relations_Sync {
 	 * Update a single syncable column on every post/page relation that
 	 * references the given WP post, then queue parent creations for republish.
 	 * Card items don't follow WP posts — they sync from the card on publish.
+	 * Posts that aren't public are skipped: their details would show on a public list.
 	 *
 	 * @param int    $post_id WP post ID of the source post.
 	 * @param string $field   Column to write — 'thumbnail_id' or 'title'.
 	 * @param mixed  $value   New value.
 	 */
 	private function sync_field_for_post( $post_id, $field, $value ) {
-		if ( ! $post_id ) {
+		if ( ! $post_id || ! Permissions::is_post_public( $post_id ) ) {
 			return;
 		}
 		if ( ! in_array( $field, [ 'thumbnail_id', 'title' ], true ) ) {
@@ -395,6 +419,7 @@ class Relations_Sync {
 			if ( 'card' === $row->content_type ) {
 				$source_card     = $source_cards[ (int) $row->relation_id ] ?? null;
 				$source_exists   = (bool) $source_card;
+				$source_readable = $source_exists;
 				$source_id       = (int) $row->relation_id;
 				$source_title    = $source_card ? (string) $source_card->title : '';
 				$source_thumb_id = $source_card ? (int) $source_card->thumbnail_id : 0;
@@ -402,8 +427,9 @@ class Relations_Sync {
 				$source_post     = (int) $row->relation_id ? get_post( (int) $row->relation_id ) : null;
 				$source_exists   = (bool) $source_post;
 				$source_id       = (int) $row->relation_id;
-				$source_title    = $source_post ? (string) $source_post->post_title : '';
-				$source_thumb_id = $source_post ? (int) get_post_thumbnail_id( $source_post->ID ) : 0;
+				$source_readable = Permissions::can_read_post( $source_post );
+				$source_title    = $source_readable ? (string) $source_post->post_title : '';
+				$source_thumb_id = $source_readable ? (int) get_post_thumbnail_id( $source_post->ID ) : 0;
 			}
 
 			$item = [
@@ -416,12 +442,12 @@ class Relations_Sync {
 				'source_exists'        => $source_exists,
 				'title'                => (string) $row->title,
 				'source_title'         => $source_title,
-				'title_differs'        => $source_exists && ( $row->title !== $source_title ),
+				'title_differs'        => $source_readable && ( $row->title !== $source_title ),
 				'thumbnail_id'         => $stored_thumb_id,
 				'thumbnail_uri'        => $stored_thumb_id ? wp_get_attachment_url( $stored_thumb_id ) : '',
 				'source_thumbnail_id'  => $source_thumb_id,
 				'source_thumbnail_uri' => $source_thumb_id ? wp_get_attachment_url( $source_thumb_id ) : '',
-				'image_differs'        => $source_exists && ( $stored_thumb_id !== $source_thumb_id ),
+				'image_differs'        => $source_readable && ( $stored_thumb_id !== $source_thumb_id ),
 				'sync_with_post'       => (int) $row->sync_with_post === 1,
 			];
 
