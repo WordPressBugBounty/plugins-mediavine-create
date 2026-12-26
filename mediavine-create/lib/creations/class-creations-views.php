@@ -1092,12 +1092,20 @@ class Creations_Views extends Creations {
 
 		$published_creation = json_decode( $creation->published ?: '{}', true );
 
+		if ( $published_creation ) {
+			$published_creation = Creations::use_current_home_post( $published_creation, $creation, $id );
+		}
+
 		// Merge card-level fields that live outside the published JSON blob.
 		// Always use the DB column as source of truth, overriding any stale
 		// values that may have been captured in the published JSON at publish time.
 		if ( $published_creation ) {
 			$card_fields = [ 'video_position', 'products_position', 'products_display_mode', 'products_section_title', 'list_rank_display' ];
 			foreach ( $card_fields as $field ) {
+				// The section title is text the publisher writes, so an edit waits for publishing.
+				if ( 'products_section_title' === $field && array_key_exists( $field, $published_creation ) ) {
+					continue;
+				}
 				if ( isset( $creation->$field ) ) {
 					$published_creation[ $field ] = $creation->$field;
 				}
@@ -1178,7 +1186,7 @@ class Creations_Views extends Creations {
 			$uc_is_recipe  = 'recipe' === $atts['type'];
 
 			if ( $uc_is_recipe && self::feature_active_for_card( $published_creation, 'unit_conversion' ) ) {
-				$conversion_data = self::get_unit_conversion_data( $creation->id, $published_creation['ingredients'] ?? null );
+				$conversion_data = self::get_unit_conversion_data( $creation->id, $published_creation['ingredients'] ?? [] );
 				$conversion_data = Unit_Conversion::get_instance()->apply_overrides(
 					$conversion_data,
 					self::flatten_ingredient_rows( $published_creation['ingredients'] ?? null )
@@ -1203,7 +1211,8 @@ class Creations_Views extends Creations {
 				$no_more_tags   = wp_strip_all_tags( $temp ?: '' );
 				$no_more_spaces = preg_replace( '/\s+/', '', $no_more_tags );
 				// If the -stripped- string doesn't have any content, we set to null.
-				if ( ! strlen( $no_more_spaces ) ) {
+				// An embed or image on its own is content.
+				if ( ! strlen( $no_more_spaces ) && ! preg_match( '/<(iframe|img|video|audio)\b/i', $temp ?: '' ) ) {
 					$published_creation[ $field ] = null;
 				}
 			}
@@ -1259,6 +1268,22 @@ class Creations_Views extends Creations {
 		];
 
 		if ( ! isset( $already_emitted[ $type ] ) ) {
+			return $published_creation;
+		}
+
+		// Another post shown on a recipe post's page (related posts) neither
+		// prints its schema here nor uses up this post's.
+		if ( JSON_LD_Runtime::is_beside_page_card( $post_id ) ) {
+			unset( $published_creation['json_ld'] );
+			return $published_creation;
+		}
+
+		// A render for the page head or an excerpt is thrown away, so it can't
+		// count as printed.
+		if ( JSON_LD_Runtime::is_hidden_render( $post_id ) ) {
+			if ( ! JSON_LD_Runtime::is_main_hidden_card( $published_creation, $type ) ) {
+				unset( $published_creation['json_ld'] );
+			}
 			return $published_creation;
 		}
 
@@ -1462,7 +1487,7 @@ class Creations_Views extends Creations {
 			return null;
 		}
 
-		if ( is_array( $published_ingredients ) && ! empty( $published_ingredients ) ) {
+		if ( is_array( $published_ingredients ) ) {
 			$cached['ingredients'] = self::rekey_conversions_to_published( $creation_id, $cached['ingredients'], $published_ingredients );
 		}
 
@@ -1554,8 +1579,8 @@ class Creations_Views extends Creations {
 	/**
 	 * Re-key live conversions onto the published ingredient rows.
 	 *
-	 * Saving ingredients gives every row a new id, so until the card is
-	 * republished the published ids no longer match the live conversion keys.
+	 * Until the card is republished, live rows can have new ids, new text under
+	 * an old id, or be new altogether.
 	 * Each published row is matched to a live row by uid (fallback: exact
 	 * normalized text, each live row used once). The conversion is emitted
 	 * under the published id only when the live text equals the published
@@ -1580,18 +1605,6 @@ class Creations_Views extends Creations {
 		$live = [];
 		foreach ( (array) Supplies::get_creation_supplies( $creation_id, 'ingredients' ) as $supply ) {
 			$live[ (string) $supply->id ] = $supply;
-		}
-
-		// Fast path: published ids all still exist live, so the keys already match.
-		$all_match = true;
-		foreach ( $rows as $row ) {
-			if ( empty( $row['id'] ) || ! isset( $live[ (string) $row['id'] ] ) ) {
-				$all_match = false;
-				break;
-			}
-		}
-		if ( $all_match ) {
-			return $conversions;
 		}
 
 		$by_uid = [];
@@ -2458,7 +2471,7 @@ class Creations_Views extends Creations {
 			sessionStorage.setItem( key, '1' );
 		} catch ( err ) {}
 		// Wait until every page is split (`data-print-ready`, after the photo is
-		// in, at most 4 seconds), not just drawn. If that never comes, print
+		// in: at most 4 seconds, or 8 with step photos), not just drawn. If that never comes, print
 		// anyway once a page is there: the app splits the pages as the print
 		// starts. With no page at all after 20 seconds, print what there is.
 		( function go() {
@@ -2618,20 +2631,22 @@ PRINTPASSGATE;
 	 * Query params the print route reads. Everything else (including the
 	 * legacy `ajax`) is ignored.
 	 */
-	const PRINT_PARAMS = [ 'layout', 'embed', 'image', 'preview', '_wpnonce', 'fallback' ];
+	const PRINT_PARAMS = [ 'layout', 'embed', 'image', 'preview', '_wpnonce', 'fallback', 'sample' ];
 
 	/**
 	 * Reduce raw print query params to the allowlisted flags.
 	 *
 	 * `preview` (gating bypass for the admin live preview) needs a valid
-	 * `wp_rest` nonce and the capability that guards Create's settings.
+	 * `wp_rest` nonce and the capability that guards Create's settings. Other
+	 * people who may edit cards get `card_preview` instead: the same quiet
+	 * preview for the card editor, but only with layouts the plan has.
 	 * Values are never echoed: `layout` is only ever compared against the
 	 * registry by Print_Layouts::resolve().
 	 *
 	 * @param array $params Raw params.
 	 * `image` is true (show the recipe photo) unless the param is exactly `0`.
 	 *
-	 * @return array{layout?:string,embed:bool,image:bool,preview:bool}
+	 * @return array{layout?:string,embed:bool,image:bool,preview:bool,sample?:bool}
 	 */
 	public static function sanitize_print_params( array $params ) {
 		$flag = function ( $key ) use ( $params ) {
@@ -2654,9 +2669,15 @@ PRINTPASSGATE;
 
 		if ( $flag( 'preview' ) ) {
 			$nonce            = isset( $params['_wpnonce'] ) && is_string( $params['_wpnonce'] ) ? $params['_wpnonce'] : '';
-			$clean['preview'] = '' !== $nonce
-				&& false !== wp_verify_nonce( $nonce, 'wp_rest' )
-				&& true === \Mediavine\Permissions::admin();
+			$verified         = '' !== $nonce && false !== wp_verify_nonce( $nonce, 'wp_rest' );
+			$clean['preview'] = $verified && true === \Mediavine\Permissions::admin();
+			if ( $verified && ! $clean['preview'] && \Mediavine\Permissions::is_user_authorized() ) {
+				$clean['card_preview'] = true;
+			}
+			// The settings preview can show a layout with sample content instead of the card's.
+			if ( $clean['preview'] && $flag( 'sample' ) ) {
+				$clean['sample'] = true;
+			}
 		}
 
 		return $clean;
@@ -2679,6 +2700,10 @@ PRINTPASSGATE;
 		$flags   = self::sanitize_print_params( $params );
 		$payload = null;
 
+		if ( ! empty( $flags['sample'] ) && isset( $flags['layout'] ) ) {
+			$creation = Print_Payload::with_sample( $creation, $flags['layout'] );
+		}
+
 		// Layouts render the published snapshot only; a card without one
 		// (an editor viewing a never-published card) stays on Classic.
 		$card = Print_Payload::card( $creation );
@@ -2689,6 +2714,10 @@ PRINTPASSGATE;
 			}
 			$resolve_input['image_url'] = ! empty( $card['image']['url'] ) ? $card['image']['url'] : '';
 
+			// The published choice, like everything else readers print.
+			$published                     = json_decode( $creation->published, true );
+			$resolve_input['print_layout'] = isset( $published['print_layout'] ) ? $published['print_layout'] : '';
+
 			$resolved = Print_Layouts::resolve( $flags, $resolve_input, $flags['preview'] );
 			if ( Print_Layouts::CLASSIC !== $resolved['layout'] ) {
 				$payload = Print_Payload::build( $creation, $resolved, $flags, $card );
@@ -2697,11 +2726,12 @@ PRINTPASSGATE;
 
 		$context = $this->print_context( $creation );
 
-		if ( null === $payload ) {
-			return $this->render_classic_print( $creation, $context, $flags );
-		}
+		$html = null === $payload
+			? $this->render_classic_print( $creation, $context, $flags )
+			: $this->render_layout_print( $creation, $context, $payload );
 
-		return $this->render_layout_print( $creation, $context, $payload );
+		// The print app marks the links it draws itself (client/src/Print/core/pdf.js).
+		return Amazon_Links::mark( $html );
 	}
 
 	/**
@@ -2752,8 +2782,12 @@ PRINTPASSGATE;
 	 * paper. Ads, consent bars and pop-ups that scripts add stay on screen, and
 	 * so do the ad containers the big networks put inside the card. Sticky ads pad
 	 * the body, which would add a blank page.
+	 *
+	 * Some themes turn on view transitions between pages. Opt out: the layout
+	 * pages don't load the theme, so the browser would drop the transition and
+	 * log an uncaught error (CRE-426). Comes after wp_head(), so it wins.
 	 */
-	const CLASSIC_PRINT_CSS = '.cre-print-content{display:contents}'
+	const CLASSIC_PRINT_CSS = '@view-transition{navigation:none}.cre-print-content{display:contents}'
 		. '@media print{body{padding-bottom:0!important}body>:not(.cre-print-content),'
 		. '.cre-print-content :is(.mv-ad-box,.adthrive-ad,.ezoic-ad,[id^="ezoic-pub-ad"],ins.adsbygoogle,[id^="div-gpt-ad"],[id^="google_ads_iframe"])'
 		. '{display:none!important}}';
@@ -2880,7 +2914,7 @@ PRINTPASSGATE;
 			echo self::neutralize_robots_meta( ob_get_clean() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_head() output.
 			?>
 			<meta name="robots" content="noindex, nofollow">
-			<style id="cre-print-recipe-only"><?php echo self::CLASSIC_PRINT_CSS; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Constant. ?></style>
+			<style id="cre-print-recipe-only"><?php echo self::CLASSIC_PRINT_CSS . Amazon_Links::PRINT_CSS; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Constants. ?></style>
 
 		</head>
 
@@ -3008,10 +3042,11 @@ PRINTPASSGATE;
 		echo self::neutralize_robots_meta( $hooks_html . $head_html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Hook and wp_head() output.
 		wp_print_styles( [ $assets['style_handle'] ] );
 		?>
+<style><?php echo Amazon_Links::PRINT_CSS; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Constant. ?></style>
 <meta name="robots" content="noindex, nofollow">
 </head>
 <body>
-<noscript><p class="cre-print-noscript"><a href="<?php echo esc_url( $payload['classic_url'] ); ?>"><?php esc_html_e( 'Open the printable recipe', 'mediavine-create' ); ?></a></p></noscript>
+<noscript><p class="cre-print-noscript"><a href="<?php echo esc_url( $payload['classic_url'] ); ?>"><?php echo esc_html( 'diy' === $args['type'] ? __( 'Open the printable project', 'mediavine-create' ) : __( 'Open the printable recipe', 'mediavine-create' ) ); ?></a></p></noscript>
 		<?php
 		ob_start();
 		do_action( 'mv_create_print_before', $args );
@@ -3661,7 +3696,9 @@ PRINTPASSGATE;
 			);
 		}
 
+		$before = \Mediavine\Cache_Manager::snapshot_settings( [ self::$settings_group . '_card_style' ] );
 		\Mediavine\Settings::update_setting( self::$settings_group . '_card_style', $theme );
+		\Mediavine\Cache_Manager::purge_if_settings_changed( $before );
 
 		$referer = wp_get_referer();
 		$redirect = $referer ? remove_query_arg( 'create_theme', $referer ) : admin_url();

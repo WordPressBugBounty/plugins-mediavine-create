@@ -583,6 +583,8 @@ class Products_API extends Products {
 		}
 
 		if ( ! empty( $existing ) ) {
+			// Still the saved row when nothing was fetched
+			$result              = (array) $result;
 			$result['rescraped'] = true;
 			// If thumbnail ID and isn't external and hasn't been previously generated
 			if ( isset( $existing['thumbnail_id'] ) && empty( $existing['thumbnail_uri'] ) ) {

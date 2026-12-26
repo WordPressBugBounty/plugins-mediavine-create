@@ -1245,6 +1245,16 @@ class Unit_Conversion extends Plugin {
 	}
 
 	/**
+	 * The amount and unit an ingredient's text starts with, read the same way conversion reads it.
+	 *
+	 * @param string $text Ingredient text as readers see it.
+	 * @return array|null As parse_amount_unit().
+	 */
+	public function read_amount_unit( $text ) {
+		return $this->parse_amount_unit( $this->plain_text( $text ) );
+	}
+
+	/**
 	 * Parse amount, unit and item from an ingredient text string.
 	 *
 	 * Handles "2 cups flour", "1 1/2 tbsp sugar", "3/4 cup milk", "1  3/4 cups salt", "½ cup sugar" and ranges

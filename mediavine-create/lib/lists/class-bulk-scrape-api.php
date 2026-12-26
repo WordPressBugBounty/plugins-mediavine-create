@@ -510,6 +510,7 @@ class Bulk_Scrape_API {
 				'description'   => isset( $data['description'] ) ? $data['description'] : '',
 				'thumbnail_uri' => isset( $data['thumbnail_uri'] ) ? $data['thumbnail_uri'] : null,
 				'thumbnail_alt' => isset( $data['thumbnail_alt'] ) ? $data['thumbnail_alt'] : '',
+				'images'        => isset( $data['images'] ) ? $data['images'] : [],
 				'source'        => isset( $data['source'] ) ? $data['source'] : $result['source'],
 			],
 		];

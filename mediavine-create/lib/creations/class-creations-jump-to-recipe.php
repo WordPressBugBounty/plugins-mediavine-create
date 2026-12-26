@@ -11,6 +11,14 @@ class Creations_Jump_To_Recipe extends Creations_Views {
 	public static $instance = null;
 
 	/**
+	 * Matches [mv_create] shortcodes that carry both a `key` and a `type`, in any order.
+	 *
+	 * Groups <dummy1> and <dummy2> are non-matching placeholders that let the regex backtrack.
+	 * https://regex101.com/r/dh45kM/8/tests
+	 */
+	const CARD_SHORTCODE_RE = '/\[mv_create .*(?:key=\"(?<key>\d+)\".*(?<dummy1>)|type=\"?(?<type>\w+)\".*(?<dummy2>)){2}\k<dummy2>\k<dummy1>.*\]/mU';
+
+	/**
 	 * Per-request results of find_schema_candidate(), keyed by post ID and card IDs.
 	 *
 	 * @var array
@@ -253,6 +261,12 @@ class Creations_Jump_To_Recipe extends Creations_Views {
 	 * @return string Post/page content
 	 */
 	public function add_mv_jump_to_recipe_shortcode( $content ) {
+		// The card summary holds the Jump button, so it takes this button's place.
+		$summary = Card_Summary::for_top_of_post( $content );
+		if ( null !== $summary ) {
+			return $summary . $content;
+		}
+
 		// Bounce before everything else if custom button is supported
 		if ( $this->theme_supports_custom_jtr() ) {
 			return $content;
@@ -303,12 +317,7 @@ class Creations_Jump_To_Recipe extends Creations_Views {
 	 * @return bool|array
 	 */
 	public static function get_jtr_atts( $content, $limit_card_types = false ) {
-		// https://regex101.com/r/dh45kM/8
-		// groups <dummy1> and <dummy2> are non-matching placeholder groups that allow the regex to backtrack
-		// and ensure `key` and `type` are in the shortcode in no particular order
-		// https://regex101.com/r/dh45kM/8/tests
-		$re = '/\[mv_create .*(?:key=\"(?<key>\d+)\".*(?<dummy1>)|type=\"?(?<type>\w+)\".*(?<dummy2>)){2}\k<dummy2>\k<dummy1>.*\]/mU';
-		preg_match_all( $re, $content, $matches, PREG_OFFSET_CAPTURE, 0 );
+		preg_match_all( self::CARD_SHORTCODE_RE, $content, $matches, PREG_OFFSET_CAPTURE, 0 );
 
 		// Return early if no mv_create shortcode found
 		if ( empty( $matches['key'] ) ) {
@@ -359,6 +368,27 @@ class Creations_Jump_To_Recipe extends Creations_Views {
 			'id'   => $id,
 			'type' => $type,
 		];
+	}
+
+	/**
+	 * Lists the recipe and How-To cards in post content, in content order.
+	 *
+	 * @param string $content Post content with raw [mv_create] shortcodes.
+	 * @return array Cards shaped for find_schema_candidate(): `[ 'id' => ..., 'type' => ... ]`
+	 */
+	public static function find_cards( $content ) {
+		$cards = [];
+		preg_match_all( self::CARD_SHORTCODE_RE, (string) $content, $matches, PREG_SET_ORDER );
+		foreach ( $matches as $match ) {
+			if ( in_array( $match['type'], [ 'recipe', 'diy' ], true ) ) {
+				$cards[] = [
+					'id'   => $match['key'],
+					'type' => $match['type'],
+				];
+			}
+		}
+
+		return $cards;
 	}
 
 	/**
@@ -421,12 +451,19 @@ class Creations_Jump_To_Recipe extends Creations_Views {
 	public function add_mv_jtr_before_article() {
 		global $post;
 
+		$content = get_post_field( 'post_content', $post );
+
+		// The card summary holds the Jump button, so it takes this button's place.
+		$summary = Card_Summary::for_top_of_post( $content );
+		if ( null !== $summary ) {
+			echo $summary; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while it is built in Card_Summary.
+			return;
+		}
+
 		// bounce early if the theme supports custom buttons
 		if ( $this->theme_supports_custom_jtr() ) {
 			return;
 		}
-
-		$content = get_post_field( 'post_content', $post );
 
 		// Return early if JTR disabled or there's no create shortcode or we are not singular
 		if (
@@ -466,6 +503,25 @@ class Creations_Jump_To_Recipe extends Creations_Views {
 			return;
 		}
 
+		// Only display on singular posts
+		if ( ! is_singular() ) {
+			return;
+		}
+
+		return $this->render_button( $atts );
+	}
+
+	/**
+	 * Builds the Jump button, wherever it is shown.
+	 *
+	 * The shortcode checks that the page may show it; the card summary's editor
+	 * preview, which has no page, calls this directly.
+	 *
+	 * @param array $atts Shortcode attributes: `id`, `type` and optional `link_text`.
+	 *                    The card summary adds `classes`, its own look in place of the button's.
+	 * @return string|void
+	 */
+	public function render_button( $atts ) {
 		// check for active registration before starting - return early
 		$jtr_enabled       = \Mediavine\Settings::get_setting( self::$settings_group . '_enable_jump_to_recipe', false );
 		$api_token_setting = \Mediavine\Settings::get_settings( self::$settings_group . '_api_token' );
@@ -474,17 +530,13 @@ class Creations_Jump_To_Recipe extends Creations_Views {
 			return;
 		}
 
-		// Only display on singular posts
-		if ( ! is_singular() ) {
-			return;
-		}
-
 		$link_text = \Mediavine\Settings::get_setting( self::$settings_group . '_jump_to_recipe_text', __( 'Jump to Recipe', 'mediavine-create' ) );
 		if ( isset( $atts['type'] ) && 'diy' === $atts['type'] ) {
 			$link_text = \Mediavine\Settings::get_setting( self::$settings_group . '_jump_to_howto_text', __( 'Jump to How-To', 'mediavine-create' ) );
 		}
 
-		$btn_style = \Mediavine\Settings::get_setting( self::$settings_group . '_jump_to_btn_style' );
+		$btn_style   = \Mediavine\Settings::get_setting( self::$settings_group . '_jump_to_btn_style' );
+		$own_classes = isset( $atts['classes'] ) ? $atts['classes'] : '';
 
 		$force_uppercase = \Mediavine\Settings::get_setting( self::$settings_group . '_force_uppercase' );
 
@@ -501,11 +553,13 @@ class Creations_Jump_To_Recipe extends Creations_Views {
 		/* @since 1.9.0 'mv-create-jtr-slot-v2' is targetted by the MV Ad Wrapper. */
 		$class_names = [ 'mv-create-jtr', 'mv-create-jtr-slot-v2' ];
 
-		if ( $btn_style ) {
+		if ( $own_classes ) {
+			$class_names[] = $own_classes;
+		} elseif ( $btn_style ) {
 			$class_names[] = $btn_style;
 		}
 
-		if ( $force_uppercase ) {
+		if ( $force_uppercase && ! $own_classes ) {
 			$class_names[] = 'mv-create-jtr-button-uppercase';
 		}
 
@@ -518,6 +572,9 @@ class Creations_Jump_To_Recipe extends Creations_Views {
 			$svg_caret,
 			esc_html( $atts['link_text'] )
 		);
+		if ( $own_classes ) {
+			return $output;
+		}
 
 		// Get correct button/text colors
 		$base_color = '#333';

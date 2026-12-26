@@ -329,7 +329,8 @@ class Images {
 			$params['image_srcset']        = ''; // wpdb:insert won't insert NULL
 			$params['image_srcset_sizes']  = ''; // wpdb:insert won't insert NULL
 
-			if ( is_array( $image_meta ) ) {
+			// A video has metadata but no image source.
+			if ( is_array( $image_meta ) && $image_data ) {
 				$size_array   = [ $image_data[1], $image_data[2] ];
 				$srcset       = wp_calculate_image_srcset( $size_array, $image_data[0], $image_meta, $params['object_id'] );
 				$srcset_sizes = wp_calculate_image_sizes( $size_array, $image_data[0], $image_meta, $params['object_id'] );

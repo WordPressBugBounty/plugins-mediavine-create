@@ -594,10 +594,53 @@ class Create_Studio_Client {
 			// sends both keys; the period end is null when there is no subscription.
 			'cancel_at_period_end'         => ! empty( $data['cancel_at_period_end'] ),
 			'current_period_end'           => isset( $data['current_period_end'] ) && is_string( $data['current_period_end'] ) ? $data['current_period_end'] : '',
+			// Why a plan or trial ended; null (or an older Studio) is none.
+			'ended_reason'                 => isset( $data['ended_reason'] ) && is_string( $data['ended_reason'] ) ? $data['ended_reason'] : '',
 			// Feature promos lending Pro features to everyone until ends_at
 			// (GateKeeper::sanitize_promos()). An older Studio omits the key: none.
 			'promos'                       => isset( $data['promos'] ) && is_array( $data['promos'] ) ? $data['promos'] : [],
 		];
+	}
+
+	/**
+	 * Whether Create Studio has Interactive Mode on for a site on a plan where
+	 * the publisher controls it.
+	 *
+	 * Reads the public config the reader's card uses. On is also Studio's
+	 * default, so true means "no opt-out recorded", not "turned on".
+	 *
+	 * @param string   $site_url The site's address in Create Studio.
+	 * @param int|null $timeout  Optional request timeout in seconds.
+	 * @return bool|null Null when Studio gives no clear answer: a failed request,
+	 *                   or a (cached) config for a plan without that control.
+	 */
+	public static function is_interactive_mode_on( $site_url, $timeout = null ) {
+		if ( empty( $site_url ) ) {
+			return null;
+		}
+
+		$options = [
+			'auth'     => false,
+			'critical' => false,
+		];
+		if ( is_int( $timeout ) && $timeout > 0 ) {
+			$options['timeout'] = $timeout;
+		}
+
+		$response = self::request( 'POST', '/site-config', [ 'siteUrl' => $site_url ], null, $options );
+		$data     = ! is_wp_error( $response ) && ! empty( $response['success'] ) && isset( $response['data'] ) ? $response['data'] : [];
+		$config   = isset( $data['config'] ) && is_array( $data['config'] ) ? $data['config'] : [];
+
+		if ( ! isset( $config['showInteractiveMode'], $config['subscriptionTier'] ) ) {
+			return null;
+		}
+
+		$tier = 'trial' === $config['subscriptionTier'] ? GateKeeper::resolve_trial_tier() : GateKeeper::normalize_tier( $config['subscriptionTier'] );
+		if ( GateKeeper::TIER_FREE_PLUS === $tier || ! GateKeeper::tier_allows( $tier, GateKeeper::FEATURE_INTERACTIVE_MODE ) ) {
+			return null;
+		}
+
+		return true === $config['showInteractiveMode'];
 	}
 
 	/**

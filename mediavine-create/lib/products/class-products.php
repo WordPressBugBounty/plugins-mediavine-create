@@ -138,11 +138,32 @@ class Products extends Plugin {
 				}
 			}
 
-			$thumbnail_id            = Images::refresh_attachment_id_from_url( $product['remote_thumbnail_uri'], $product['thumbnail_id'] ?? 0 );
-			$product['thumbnail_id'] = $thumbnail_id;
+			$thumbnail_id = Images::refresh_attachment_id_from_url( $product['remote_thumbnail_uri'], $product['thumbnail_id'] ?? 0 );
+			// When the photo can't be downloaded, a saved product keeps the one it has on every card
+			$product['thumbnail_id'] = $thumbnail_id ? $thumbnail_id : self::get_saved_thumbnail_id( $product );
 		}
 
 		return $product;
+	}
+
+	/**
+	 * The photo a product has in the products table, found by its ID or link.
+	 *
+	 * @param array $product Product, or a card's copy of one.
+	 *
+	 * @return int|null
+	 */
+	private static function get_saved_thumbnail_id( $product ) {
+		if ( ! empty( $product['product_id'] ) ) {
+			$where = [ 'id' => (int) $product['product_id'] ];
+		} elseif ( ! empty( $product['id'] ) ) {
+			$where = [ 'id' => (int) $product['id'] ];
+		} else {
+			$where = [ 'link' => $product['link'] ];
+		}
+		$saved = self::$models_v2->mv_products->find_one( [ 'where' => $where ] );
+
+		return ! empty( $saved->thumbnail_id ) ? (int) $saved->thumbnail_id : null;
 	}
 
 	/**

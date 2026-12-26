@@ -270,11 +270,6 @@ class Creations_Views_Hooks extends Creations_Views {
 	public static function mv_create_schema( $args ) {
 		$schema_display = true;
 
-		// Check if schema should be output here or in wp_head
-		if ( Settings::get_setting( 'mv_create_schema_in_head', true ) ) {
-			$schema_display = false;
-		}
-
 		// Check isset so old cards still display schema,
 		// and check empty because of some PHP interpreting `! $var` as strict with 0 strings
 		if (
@@ -299,12 +294,7 @@ class Creations_Views_Hooks extends Creations_Views {
 		}
 
 		if ( empty( $args['print'] ) && $schema_display && ! empty( $args['creation']['json_ld'] ) ) {
-			$safe_json_ld = JSON_LD_Runtime::safe_json_for_script( JSON_LD_Runtime::strip_invalid_aggregate_rating( $args['creation']['json_ld'] ) );
-			if ( null !== $safe_json_ld ) {
-				$allowed_tags = [ 'script' => [ 'type' => true ] ];
-
-				echo wp_kses( '<script type="application/ld+json">' . $safe_json_ld . '</script>', $allowed_tags );
-			}
+			JSON_LD_Runtime::print_for_card( $args['creation'], get_current_post_id() );
 		}
 	}
 

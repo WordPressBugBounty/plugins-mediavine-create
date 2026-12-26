@@ -264,6 +264,54 @@ class Plan_Choice {
 	}
 
 	/**
+	 * Why the paid plan or trial ended, or empty. Empty too unless a choice is
+	 * currently required because one ended.
+	 *
+	 * @return string One of GateKeeper::ENDED_REASONS, or ''.
+	 */
+	public static function get_ended_reason() {
+		if ( self::REASON_PLAN_ENDED !== self::get_choice_reason() ) {
+			return '';
+		}
+
+		return GateKeeper::get_ended_reason();
+	}
+
+	/**
+	 * The banner's "your plan ended" sentence, saying why when Studio told us.
+	 * Twin of planEndedHeading() in admin/ui/src/helpers/planChoice.ts.
+	 *
+	 * @return string
+	 */
+	private static function get_ended_headline() {
+		$plan = self::get_ended_plan_name();
+
+		switch ( self::get_ended_reason() ) {
+			case 'payment_failed':
+				/* translators: %s: plan name, e.g. "Pro Pass". */
+				$named   = __( 'Your %s plan ended after a payment failed.', 'mediavine-create' );
+				$unnamed = __( 'Your paid plan ended after a payment failed.', 'mediavine-create' );
+				break;
+			case 'canceled':
+				/* translators: %s: plan name, e.g. "Pro Pass". */
+				$named   = __( 'Your %s plan was canceled.', 'mediavine-create' );
+				$unnamed = __( 'Your paid plan was canceled.', 'mediavine-create' );
+				break;
+			case 'trial_ended':
+				/* translators: %s: plan name, e.g. "Pro Pass". */
+				$named   = __( 'Your %s trial has ended.', 'mediavine-create' );
+				$unnamed = __( 'Your free trial has ended.', 'mediavine-create' );
+				break;
+			default:
+				/* translators: %s: plan name, e.g. "Pro Pass". */
+				$named   = __( 'Your %s plan has ended.', 'mediavine-create' );
+				$unnamed = __( 'Your paid plan has ended.', 'mediavine-create' );
+		}
+
+		return '' !== $plan ? sprintf( $named, $plan ) : $unnamed;
+	}
+
+	/**
 	 * Clear the plan-choice-required flag.
 	 *
 	 * Called by GateKeeper::set_free_plan_choice() (a local choice) and by a
@@ -504,27 +552,19 @@ class Plan_Choice {
 
 		$page_url   = admin_url( 'admin.php?page=' . self::PAGE_SLUG );
 		$plan_ended = self::REASON_PLAN_ENDED === self::get_choice_reason();
-		$ended_plan = self::get_ended_plan_name();
+		$pay_failed = 'payment_failed' === self::get_ended_reason();
 		?>
 		<div class="notice notice-warning mv-create-plan-choice-notice">
 			<p>
 				<?php if ( $plan_ended ) : ?>
-					<strong>
-						<?php
-						if ( '' !== $ended_plan ) {
-							echo esc_html(
-								sprintf(
-									/* translators: %s: plan name, e.g. "Pro Pass". */
-									__( 'Your %s plan has ended.', 'mediavine-create' ),
-									$ended_plan
-								)
-							);
-						} else {
-							esc_html_e( 'Your paid plan has ended.', 'mediavine-create' );
-						}
-						?>
-					</strong>
-					<?php esc_html_e( 'Choose a plan to keep going.', 'mediavine-create' ); ?>
+					<strong><?php echo esc_html( self::get_ended_headline() ); ?></strong>
+					<?php
+					if ( $pay_failed ) {
+						esc_html_e( 'Choose a plan to turn your features back on.', 'mediavine-create' );
+					} else {
+						esc_html_e( 'Choose a plan to keep going.', 'mediavine-create' );
+					}
+					?>
 				<?php else : ?>
 					<strong><?php esc_html_e( 'Create 3.0 needs you to choose a plan.', 'mediavine-create' ); ?></strong>
 					<?php esc_html_e( 'Premium features are paused until you do.', 'mediavine-create' ); ?>
@@ -534,6 +574,11 @@ class Plan_Choice {
 				<a href="<?php echo esc_url( $page_url ); ?>" class="button button-primary">
 					<?php esc_html_e( 'Choose your plan', 'mediavine-create' ); ?>
 				</a>
+				<?php if ( $pay_failed ) : ?>
+					<a href="<?php echo esc_url( User_Verification::open_billing_url() ); ?>" class="button button-secondary" target="_blank" rel="noopener noreferrer">
+						<?php esc_html_e( 'View billing', 'mediavine-create' ); ?>
+					</a>
+				<?php endif; ?>
 			</p>
 		</div>
 		<?php

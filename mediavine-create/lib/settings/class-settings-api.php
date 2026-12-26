@@ -7,6 +7,8 @@ defined( 'ABSPATH' ) || exit;
 use Mediavine\Create\API_Services;
 use Mediavine\Create\GateKeeper;
 use Mediavine\Create\Plugin;
+use Mediavine\Create\Recipe_Index;
+use Mediavine\Create\Site_Search;
 use Mediavine\Create\Theme_Checker;
 use Mediavine\Create\Helpers\Arr;
 
@@ -66,14 +68,22 @@ if ( class_exists( 'Mediavine\Settings' ) ) {
 				if ( $this->is_locked_interactive_mode_write( $submitted_setting['slug'], $submitted_setting['value'] ) ) {
 					return $this->locked_interactive_mode_response();
 				}
+				if ( $this->is_locked_card_summary_write( $submitted_setting['slug'], $submitted_setting['value'] ) ) {
+					return $this->locked_card_summary_response();
+				}
+				if ( $this->is_locked_site_search_write( $submitted_setting['slug'], $submitted_setting['value'] ) ) {
+					return $this->locked_site_search_response();
+				}
 			}
 
 			$collection = [];
+			$before     = Cache_Manager::snapshot_settings( array_column( wp_is_numeric_array( $params ) ? $params : [ $params ], 'slug' ) );
 
 			if ( wp_is_numeric_array( $params ) ) {
 				foreach ( $params as $setting ) {
 					$stored = self::create_settings( $setting );
 					if ( $stored ) {
+						self::note_interactive_mode_choice( $setting );
 						$stored       = self::extract( $stored );
 						$collection[] = $this->api_services->prepare_item_for_response( $stored, $request );
 					}
@@ -81,6 +91,7 @@ if ( class_exists( 'Mediavine\Settings' ) ) {
 			}
 
 			if ( ! empty( $collection ) ) {
+				Cache_Manager::purge_if_settings_changed( $before );
 				$response    = [];
 				$response    = $collection;
 				$status_code = 201;
@@ -88,8 +99,10 @@ if ( class_exists( 'Mediavine\Settings' ) ) {
 			}
 
 			$stored = self::create_settings( $params );
+			Cache_Manager::purge_if_settings_changed( $before );
 
 			if ( $stored ) {
+				self::note_interactive_mode_choice( $params );
 				$stored      = self::extract( $stored );
 				$response    = [];
 				$response    = $this->api_services->prepare_item_for_response( $stored, $request );
@@ -277,13 +290,23 @@ if ( class_exists( 'Mediavine\Settings' ) ) {
 			if ( isset( $params['value'] ) && $this->is_locked_interactive_mode_write( $slug, $params['value'] ) ) {
 				return $this->locked_interactive_mode_response();
 			}
+			if ( isset( $params['value'] ) && $this->is_locked_card_summary_write( $slug, $params['value'] ) ) {
+				return $this->locked_card_summary_response();
+			}
+			if ( isset( $params['value'] ) && $this->is_locked_site_search_write( $slug, $params['value'] ) ) {
+				return $this->locked_site_search_response();
+			}
 
 			// Funnel through create_settings so update sanitizes and invalidates like create
+			$before  = Cache_Manager::snapshot_settings( [ $slug ] );
 			$setting = self::create_settings( $params );
+			Cache_Manager::purge_if_settings_changed( $before );
 
 			if ( ! $setting || is_wp_error( $setting ) ) {
 				return new \WP_REST_Response( $response, $status_code );
 			}
+
+			self::note_interactive_mode_choice( $params );
 
 			if ( in_array( $setting->slug, \Mediavine\Create\Plugin::$create_settings_slugs, true ) ) {
 				\Mediavine\Create\Publish::add_all_to_publish_queue();
@@ -309,6 +332,18 @@ if ( class_exists( 'Mediavine\Settings' ) ) {
 			$response    = $this->api_services->prepare_item_for_response( $setting, $request );
 			$status_code = 200;
 			return new \WP_REST_Response( $response, $status_code );
+		}
+
+		/**
+		 * After a successful save: if it set Interactive Mode, that's the site's choice.
+		 *
+		 * @param mixed $setting The submitted setting.
+		 * @return void
+		 */
+		private static function note_interactive_mode_choice( $setting ) {
+			if ( isset( $setting['slug'], $setting['value'] ) && GateKeeper::note_interactive_mode_choice( $setting['slug'] ) ) {
+				\Mediavine\Create\Interactive_Mode_Notice::record_choice();
+			}
 		}
 
 		/**
@@ -605,6 +640,84 @@ if ( class_exists( 'Mediavine\Settings' ) ) {
 				$response['errors'], $status_code, [
 					'title'   => __( 'Interactive Mode Locked', 'mediavine-create' ),
 					'details' => __( 'Interactive Mode cannot be disabled or limited to one card type on the Free+ plan, because Create\'s ads served through hosted Interactive Mode are what pay for it. Upgrade to a paid plan to control this setting.', 'mediavine-create' ),
+				], 'error'
+			);
+
+			return new \WP_REST_Response( $response, $status_code );
+		}
+
+		/**
+		 * Whether a write would turn the card summary on, or save its design,
+		 * without a plan that includes it.
+		 *
+		 * Turning it off is always allowed.
+		 *
+		 * @param string|null $slug  Setting slug.
+		 * @param mixed       $value Submitted value.
+		 * @return bool
+		 */
+		private function is_locked_card_summary_write( $slug, $value ) {
+			// Cleaned the way saving does, so a padded slug is no way around.
+			return in_array( sanitize_text_field( (string) $slug ), array_merge( array_values( \Mediavine\Create\Card_Summary::SETTINGS ), [ \Mediavine\Create\Card_Summary_Config::SETTING ] ), true )
+				&& ! empty( $value )
+				&& 'false' !== $value
+				&& ! GateKeeper::can_access( GateKeeper::FEATURE_CARD_SUMMARY );
+		}
+
+		/**
+		 * Build the 403 response for a card summary write without access.
+		 *
+		 * @return \WP_REST_Response
+		 */
+		private function locked_card_summary_response() {
+			$response    = $this->api_services->default_response;
+			$status_code = 403;
+
+			$response['errors'] = $this->api_services->normalize_errors(
+				$response['errors'], $status_code, [
+					'title'   => __( 'Card Summary Locked', 'mediavine-create' ),
+					'details' => sprintf(
+						/* translators: %s: plan name(s), e.g. "Pro Pass" */
+						__( 'The card summary needs %s.', 'mediavine-create' ),
+						GateKeeper::required_tiers_label( GateKeeper::FEATURE_CARD_SUMMARY )
+					),
+				], 'error'
+			);
+
+			return new \WP_REST_Response( $response, $status_code );
+		}
+
+		/**
+		 * Whether a write would show recipes in the site's search without a plan
+		 * that includes it. Going back to the theme's results is always allowed.
+		 *
+		 * @param string|null $slug  Setting slug.
+		 * @param mixed       $value Submitted value.
+		 * @return bool
+		 */
+		private function is_locked_site_search_write( $slug, $value ) {
+			return Site_Search::SETTING === sanitize_text_field( (string) $slug )
+				&& Site_Search::THEME !== Site_Search::sanitize( Site_Search::SETTING, $value )
+				&& ! Recipe_Index::is_available();
+		}
+
+		/**
+		 * Build the 403 response for a site search write without access.
+		 *
+		 * @return \WP_REST_Response
+		 */
+		private function locked_site_search_response() {
+			$response    = $this->api_services->default_response;
+			$status_code = 403;
+
+			$response['errors'] = $this->api_services->normalize_errors(
+				$response['errors'], $status_code, [
+					'title'   => __( 'Site Search Locked', 'mediavine-create' ),
+					'details' => sprintf(
+						/* translators: %s: plan name(s), e.g. "Pro Pass" */
+						__( 'Showing recipes in your site search needs %s.', 'mediavine-create' ),
+						GateKeeper::required_tiers_label( GateKeeper::FEATURE_RECIPE_INDEX )
+					),
 				], 'error'
 			);
 

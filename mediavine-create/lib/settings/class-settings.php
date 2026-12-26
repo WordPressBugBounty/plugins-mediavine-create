@@ -226,6 +226,15 @@ class Settings {
 			return \Mediavine\Create\Settings\Print_Settings::sanitize( $slug, $value );
 		}
 
+		if ( \Mediavine\Create\Site_Search::handles( $slug ) ) {
+			return \Mediavine\Create\Site_Search::sanitize( $slug, $value );
+		}
+
+		// The card summary's design: a preset and the changes made to it.
+		if ( \Mediavine\Create\Card_Summary_Config::SETTING === $slug ) {
+			return \Mediavine\Create\Card_Summary_Config::sanitize( $value );
+		}
+
 		// Review feedback settings only accept their selectable values.
 		if ( \Mediavine\Create\Rating_Policy::SETTING_MODE === $slug ) {
 			$value = sanitize_text_field( $value );

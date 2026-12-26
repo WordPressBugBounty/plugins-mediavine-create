@@ -205,6 +205,11 @@ class Scraper_Service {
 				'remote_thumbnail_uri'   => $thumbnail,
 				'thumbnail_uri'          => $thumbnail,
 				'thumbnail_alt'          => $thumbnail_alt,
+				// Studio versions without `images` leave just the lead image here.
+				'images'                 => Scraped_Content_Normalizer::sanitize_images(
+					isset( $scraped_data['images'] ) ? $scraped_data['images'] : [],
+					$thumbnail
+				),
 				'source'                 => isset( $scraped_data['source'] ) ? $scraped_data['source'] : 'external-service',
 			]
 		);
@@ -242,6 +247,10 @@ class Scraper_Service {
 			'external_thumbnail_url' => $thumbnail,
 			'remote_thumbnail_uri'   => $thumbnail,
 			'thumbnail_uri'          => $thumbnail,
+			'images'                 => Scraped_Content_Normalizer::sanitize_images(
+				isset( $result['images'] ) ? $result['images'] : [],
+				$thumbnail
+			),
 			'source'                 => isset( $result['source'] ) ? $result['source'] : 'local-scraper',
 		];
 

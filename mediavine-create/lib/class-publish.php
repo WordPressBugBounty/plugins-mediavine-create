@@ -168,21 +168,7 @@ class Publish extends Plugin {
 			return static::add_all_to_publish_queue();
 		}
 
-		$query_args   = [
-			'where'  => [
-				'type' => $params['type'],
-			],
-			'select' => [
-				'id',
-			],
-			'limit'  => 9999,
-		];
-		$model        = new MV_DBI( 'mv_creations' );
-		$creations    = $model->find( $query_args );
-		$creation_ids = [];
-		foreach ( $creations as $creation ) {
-			$creation_ids[] = $creation->id;
-		}
+		$creation_ids = static::get_creation_ids( $params['type'] );
 		$publish_queue = static::update_publish_queue( $creation_ids );
 		$response      = API_Services::set_response_data( $publish_queue, $response );
 		return $response;
@@ -283,13 +269,25 @@ class Publish extends Plugin {
 	}
 
 	public static function add_all_to_publish_queue() {
-		$model        = new MV_DBI( 'mv_creations' );
-		$creations    = $model->find();
-		$creation_ids = [];
-		foreach ( $creations as $creation ) {
-			$creation_ids[] = $creation->id;
+		return static::update_publish_queue( static::get_creation_ids() );
+	}
+
+	/**
+	 * IDs of every card, or every card of one type. Reads only the ID column, with no row limit.
+	 *
+	 * @param string $type Card type, or empty for all.
+	 * @return string[]
+	 */
+	private static function get_creation_ids( $type = '' ) {
+		global $wpdb;
+		$table = $wpdb->prefix . 'mv_creations';
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		if ( '' === $type ) {
+			return $wpdb->get_col( "SELECT id FROM {$table}" );
 		}
-		return static::update_publish_queue( $creation_ids );
+		return $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$table} WHERE type = %s", $type ) );
+		// phpcs:enable
 	}
 
 	public static function prepare_creation( $creation ) {

@@ -9,9 +9,9 @@ use Mediavine\Create\Importers\Importers;
  * Plugin bootstrap class
  */
 class Plugin {
-	const VERSION = '3.3.1';
+	const VERSION = '3.4.0';
 
-	const DB_VERSION = '2.8.0';
+	const DB_VERSION = '2.9.0';
 
 	const TEXT_DOMAIN = 'mediavine-create';
 
@@ -83,6 +83,9 @@ class Plugin {
 
 		// One-time "What's new" modal + admin notice after a feature release.
 		\Mediavine\Create\Whats_New::get_instance();
+
+		// Offers Interactive Mode to paying sites that have it off.
+		\Mediavine\Create\Interactive_Mode_Notice::init();
 
 		// Initialize Broadcast Notice only when connected (connecting = consent to Studio contact).
 		if ( \Mediavine\Create\Create_Studio_Client::is_site_connected() ) {
@@ -184,6 +187,7 @@ class Plugin {
 		add_action( self::PLUGIN_DOMAIN . '_plugin_updated', [ Upgrader::class, 'migrate_hands_free_to_reader_experience' ], 28 );
 		add_action( self::PLUGIN_DOMAIN . '_plugin_updated', [ Upgrader::class, 'migrate_subscription_tier_to_canonical' ], 29 );
 		add_action( self::PLUGIN_DOMAIN . '_plugin_updated', [ Upgrader::class, 'create_settings' ], 30 );
+		add_action( self::PLUGIN_DOMAIN . '_plugin_updated', [ GateKeeper::class, 'flag_unchosen_interactive_mode_off' ], 31 );
 		add_action( self::PLUGIN_DOMAIN . '_plugin_updated', [ Upgrader::class, 'create_shapes' ], 35 );
 		add_action( self::PLUGIN_DOMAIN . '_plugin_updated', [ Upgrader::class, 'republish_queue' ], 40 );
 		add_action( self::PLUGIN_DOMAIN . '_plugin_updated', [ Upgrader::class, 'repair_stale_total_times' ], 41 );
@@ -255,6 +259,12 @@ class Plugin {
 
 		$Featured_Review_Block = new Featured_Review_Block();
 		$Featured_Review_Block->init();
+
+		Recipe_Index::init();
+		Site_Search::init();
+		Site_Search_Preview::init();
+		$Card_Summary = new Card_Summary();
+		$Card_Summary->init();
 
 		Shapes::get_instance();
 		Creations::get_instance();

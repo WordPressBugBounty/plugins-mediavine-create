@@ -256,19 +256,36 @@ class Creations_Views_Step_Display {
 	/**
 	 * A supply's amount as readers see it: "1 cup", "2–3 tbsp".
 	 *
+	 * The line's own text wins over the amount / unit columns when it starts with an amount and a
+	 * known unit, as in unit conversion: old imports saved columns that don't match their text.
+	 *
 	 * @param array $supply Supply row.
 	 * @return string
 	 */
 	public static function amount_text( $supply ) {
 		$amount = isset( $supply['amount'] ) ? trim( (string) $supply['amount'] ) : '';
+		$max    = isset( $supply['max_amount'] ) ? trim( (string) $supply['max_amount'] ) : '';
+		$unit   = isset( $supply['unit'] ) ? trim( (string) $supply['unit'] ) : '';
+
+		$conversion = Unit_Conversion::get_instance();
+		// A row tagged as all item has no separate amount to show.
+		$parsed = $conversion->is_excluded_from_conversion( $supply )
+			? null
+			: $conversion->read_amount_unit( self::supply_text( $supply ) );
+
+		// When the columns agree with the text, show them: they keep the author's "½".
+		if ( $parsed && ( $unit !== $parsed['unit'] || $conversion->normalize_amount( $amount ) !== $parsed['amount'] || $conversion->normalize_amount( $max ) !== (string) $parsed['max_amount'] ) ) {
+			$amount = $parsed['amount'];
+			$max    = (string) $parsed['max_amount'];
+			$unit   = $parsed['unit'];
+		}
+
 		if ( '' === $amount ) {
 			return '';
 		}
-		$max = isset( $supply['max_amount'] ) ? trim( (string) $supply['max_amount'] ) : '';
 		if ( '' !== $max && $max !== $amount ) {
 			$amount .= '–' . $max;
 		}
-		$unit = isset( $supply['unit'] ) ? trim( (string) $supply['unit'] ) : '';
 		return trim( $amount . ' ' . $unit );
 	}
 

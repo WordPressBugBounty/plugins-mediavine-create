@@ -120,6 +120,7 @@ class Admin_Init extends Plugin {
 				'current_user_authorized' => \Mediavine\Permissions::is_user_authorized(),
 			],
 			'__RELEASE_NOTES__'      => Dashboard_API::release_notes_state(),
+			'__INTERACTIVE_MODE_NOTICE__' => Interactive_Mode_Notice::data(),
 			'__FLAGS__'              => [
 				'NO_DOM_DOC'            => class_exists( 'DOMDocument' ) === false,
 				'AMAZON_PROVISION_LOCK' => $amazon_provision_lock,
@@ -171,6 +172,7 @@ class Admin_Init extends Plugin {
 				'required'   => Plan_Choice::is_choice_required(),
 				'reason'     => Plan_Choice::get_choice_reason(),
 				'ended_plan' => Plan_Choice::get_ended_plan_name(),
+				'ended_reason' => Plan_Choice::get_ended_reason(),
 				'choice'     => GateKeeper::get_free_plan_choice(),
 				'can_choose' => current_user_can( 'manage_options' ),
 				'plan_url'   => esc_url_raw( admin_url( 'admin.php?page=' . Plan_Choice::PAGE_SLUG ) ),

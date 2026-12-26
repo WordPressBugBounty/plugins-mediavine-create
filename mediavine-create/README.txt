@@ -5,7 +5,7 @@ Tags: recipe, recipe card, how to, schema, nutrition
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.3.1
+Stable tag: 3.4.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -170,6 +170,40 @@ If a card references a Mediavine-hosted video, Create requests that video's meta
 [Privacy Policy](https://www.mediavine.com/privacy-policy/)
 
 == Changelog ==
+
+= 3.4.0 =
+
+Clear your page cache after updating, so readers get every change below.
+
+**What's new**
+
+* **Recipe Index:** give readers one page to browse and search all your recipes, or pick the ingredients they have, and add your own hand-picked rows (Pro Pass)
+* **Site search:** show matching recipes above your theme's search results, or open your Recipe Index with the reader's search filled in (Pro Pass)
+* **Card summary:** show a recipe's or How-To's rating, times, Jump button, sharing and more at the top of your posts. Start from one of six designs, then drag the pieces where you want them (Pro Pass)
+* **Printing:** give How-To cards their own print layouts, with pages made for knitting, crochet and sewing patterns, and activities for crafts and classrooms (Pro Guides and Pro Pass)
+* **Printing:** pick a print layout for one recipe or How-To in the card editor, and Print opens it without asking readers to choose (Pro Pass)
+* **Lists and products:** choose which of a page's photos to use when you add a product link (Free+, Basic, Pro Guides, Pro Lists and Pro Pass), and for each link in a bulk import (Pro Lists and Pro Pass)
+
+**What's improved**
+
+* **Printing:** printouts longer than a page now say which page comes next
+
+**What's fixed**
+
+* **Printing:** Amazon links print as plain text on paper and in saved PDFs, to follow Amazon's affiliate rules. They still work on the print page
+* **Servings and units:** amounts shown inside the steps match the ingredient list, and change with it when a reader picks 2x or Metric
+* **Cards:** notes or instructions with only a video or image now show
+* **Cards:** updating a post no longer publishes changes you made to its card but haven't published yet
+* **Lists and products:** lists no longer have a white background, saved product links paste again, Amazon links bring their photo, and adding a product by hand saves again
+* **Lists and products:** when you change a list item's photo, the old photo's credit goes away too
+* **Printing:** the print layouts bold the whole amount, like "1 tbsp.", and words like "flour" copy correctly from saved PDFs
+* **Printing:** recipes and How-Tos no longer print an extra page in Safari
+* **Editor and imports:** changes you discard can be undone until you next save, How-To materials and tools edit without errors, Republish includes every card, and Bulk Import's Retry Now works
+* **Ratings:** stars stay clickable with SiteGround's optimizer on, and saved setting changes clear your page cache
+
+**Security**
+
+* **Cards:** changes you've saved to a card but not published stay private until you publish them (clear your page cache after updating)
 
 = 3.3.1 =
 

@@ -68,6 +68,8 @@ class Permissions {
 		'/mv-create/v1/creations/(?P<id>\\d+)/jsonld'    => 'Public HTML JSON-LD for crawlers',
 		'/mv-create/v1/creations/(?P<id>\\d+)/featured-review' => 'Public featured review for a published creation',
 		'/mv-create/v1/products/debug-amazon-error'      => 'WP_DEBUG-only mock Amazon error (registered only when WP_DEBUG)',
+		'/mv-create/v1/recipe-index'                    => 'Public recipe index; published recipes only (validated, page size capped)',
+		'/mv-create/v1/recipe-index/ingredients'        => 'Ingredient names used by published recipes, with how many use each',
 		'/mv-create/v1/reviews'                          => 'Public review create/list (validated and rate-limited in handlers)',
 		'/mv-create/v1/reviews/comment'                  => 'Public comments-mode rating; posts a WP comment (validated, rate-limited, WP moderation applies)',
 		'/mv-create/v1/reviews/(?P<review_id>\\d+)/responses' => 'Public GET of responses on a review (mutations use editor)',

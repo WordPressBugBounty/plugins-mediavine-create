@@ -110,6 +110,8 @@ class Creations extends Plugin {
 		// '' / null follow the site setting; 'on' or 'off' decide for this card.
 		'unit_conversion_mode'         => 'varchar(8)',
 		'servings_adjustment_mode'     => 'varchar(8)',
+		// '' / null follow the site's print settings; else a Print_Layouts slug for this card.
+		'print_layout'                 => 'varchar(50)',
 		'products_display_mode'   => 'varchar(50)',
 		'products_section_title'  => 'varchar(255)',
 		'products_position'       => 'varchar(50)',
@@ -367,9 +369,12 @@ class Creations extends Plugin {
 			$terms = [ $query->get('s') ];
 		}
 
-		$creations        = $wpdb->prefix . 'mv_creations';
-		$supplies         = $wpdb->prefix . 'mv_supplies';
-		$relations        = $wpdb->prefix . 'mv_relations';
+		// Card rows hold edits that aren't published, so only the table of published
+		// words may be matched. Until it is ready, readers get the site's own results.
+		if ( ! Recipe_Index_Table::prepare() ) {
+			return $search;
+		}
+
 		$wildcard         = $query->get('exact') ? '' : '%';
 		$exclusion_prefix = apply_filters('wp_query_search_exclusion_prefix', '-'); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core hook
 		$clauses          = [];
@@ -390,45 +395,25 @@ class Creations extends Plugin {
 			// through $wpdb->prepare(); never interpolate it into the SQL string.
 			$like = $wildcard . $wpdb->esc_like($term) . $wildcard;
 
-			// Match the card's text columns, supply lines and list item titles.
-			// Never reference `published` here: InnoDB reads the whole ~30 KB JSON
-			// blob for any row it touches (even for IS NULL), and LIKE-scanning it
-			// made searches ~5x slower than core. Keep these as flat IN subqueries;
-			// nesting them let MariaDB re-run the inner scans per row (seconds).
-			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- plugin table names only; values bound via prepare()
+			$post_ids = Recipe_Index_Table::posts_with( $like );
+			if ( null === $post_ids ) {
+				// Text the database can't read is no reason to make the table again. If
+				// the table is gone or damaged, the next search does.
+				if ( ! Recipe_Index_Table::works() ) {
+					Recipe_Index_Table::reset();
+				}
+				return $search;
+			}
+			$in_card = $post_ids ? " OR ({$wpdb->posts}.ID IN (" . implode( ',', $post_ids ) . '))' : '';
+
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $in_card is a list of integers; values bound via prepare()
 			$clause = $wpdb->prepare(
 				"(
 					({$wpdb->posts}.post_title LIKE %s) OR
 					({$wpdb->posts}.post_excerpt LIKE %s) OR
-					({$wpdb->posts}.post_content LIKE %s) OR
-					({$wpdb->posts}.ID IN (
-						SELECT c.canonical_post_id
-						FROM {$creations} c
-						WHERE c.canonical_post_id IS NOT NULL
-						AND (c.title LIKE %s OR c.description LIKE %s OR c.keywords LIKE %s OR c.instructions LIKE %s OR c.notes LIKE %s)
-					)) OR
-					({$wpdb->posts}.ID IN (
-						SELECT c.canonical_post_id
-						FROM {$supplies} s
-						JOIN {$creations} c ON c.id = s.creation
-						WHERE c.canonical_post_id IS NOT NULL
-						AND s.original_text LIKE %s
-					)) OR
-					({$wpdb->posts}.ID IN (
-						SELECT c.canonical_post_id
-						FROM {$relations} r
-						JOIN {$creations} c ON c.id = r.creation
-						WHERE c.canonical_post_id IS NOT NULL
-						AND r.title LIKE %s
-					))
+					({$wpdb->posts}.post_content LIKE %s)
+					{$in_card}
 				)",
-				$like,
-				$like,
-				$like,
-				$like,
-				$like,
-				$like,
-				$like,
 				$like,
 				$like,
 				$like
@@ -507,6 +492,8 @@ class Creations extends Plugin {
 
 		$published = wp_json_encode($creation);
 
+		$print_layout_changed = $clear_cache && Print_Layouts::card_layout_changed( $creation_id, $creation );
+
 		/**
 		 * Fires immediately before Create card is published
 		 *
@@ -534,6 +521,9 @@ class Creations extends Plugin {
 
 		if ( $clear_cache && class_exists('\Mediavine\Cache_Manager') ) {
 			\Mediavine\Cache_Manager::clear_by_id(json_decode($result->associated_posts ?: '[]'));
+			if ( $print_layout_changed ) {
+				\Mediavine\Cache_Manager::clear_print_page( (int) $creation_id );
+			}
 		}
 
 		return $result;
@@ -985,6 +975,8 @@ class Creations extends Plugin {
 
 	/**
 	 * Per-card unit conversion and servings adjustment modes are '' (use the site setting), 'on' or 'off'.
+	 * The card's print layout is '' or a slug, kept even when the layout is gone
+	 * (Print_Layouts::card_layout() ignores it then).
 	 *
 	 * @param array $data Row being written.
 	 * @return array
@@ -994,6 +986,10 @@ class Creations extends Plugin {
 			if ( is_array( $data ) && array_key_exists( $key, $data ) ) {
 				$data[ $key ] = in_array( $data[ $key ], [ 'on', 'off' ], true ) ? $data[ $key ] : '';
 			}
+		}
+		if ( is_array( $data ) && array_key_exists( 'print_layout', $data ) ) {
+			$slug                 = is_string( $data['print_layout'] ) ? $data['print_layout'] : '';
+			$data['print_layout'] = sanitize_key( $slug ) === $slug && strlen( $slug ) <= 50 ? $slug : '';
 		}
 		return $data;
 	}
@@ -1613,12 +1609,173 @@ class Creations extends Plugin {
 	}
 
 	/**
+	 * Whether a card's home post still exists. A draft or private post counts;
+	 * a deleted or trashed one doesn't, nor does a reusable block, which has no
+	 * page of its own.
+	 *
+	 * @param int|string $post_id Post ID.
+	 * @return bool
+	 */
+	public static function is_live_home_post( $post_id ) {
+		$post = (int) $post_id ? get_post( (int) $post_id ) : null;
+
+		return $post && 'trash' !== $post->post_status && 'wp_block' !== $post->post_type;
+	}
+
+	/**
+	 * Pick a home post for a card whose own was deleted: the post it was made
+	 * in, else the oldest public post whose content names the card, else the
+	 * oldest that shows it another way, such as through a page builder.
+	 *
+	 * The answer must not depend on which post is being viewed, or two posts
+	 * would each claim the card.
+	 *
+	 * @param object $creation Card row (needs id/original_post_id/associated_posts).
+	 * @param int    $post_id  Post showing the card now.
+	 * @return int 0 when no post fits.
+	 */
+	public static function find_new_home_post( $creation, $post_id ) {
+		$candidates   = self::associated_post_ids( $creation );
+		$candidates[] = (int) $post_id;
+		$original     = (int) $creation->original_post_id;
+		sort( $candidates );
+		if ( in_array( $original, $candidates, true ) ) {
+			array_unshift( $candidates, $original );
+		}
+
+		$fallback = 0;
+		foreach ( array_unique( $candidates ) as $candidate_id ) {
+			$post = $candidate_id ? get_post( $candidate_id ) : null;
+			if ( ! $post || ! self::is_post_open_to_visitors( $post ) || ! \Mediavine\Permissions::user_has_access( (int) $post->post_author ) ) {
+				continue;
+			}
+			if (
+				preg_match( '/\[mv_create[^\]]+key="' . (int) $creation->id . '"/', $post->post_content ) ||
+				false !== strpos( $post->post_content, '<!-- wp:block ' )
+			) {
+				return $candidate_id;
+			}
+			$fallback = $fallback ?: $candidate_id;
+		}
+
+		return $fallback;
+	}
+
+	/**
+	 * @param object $creation Card row (needs associated_posts).
+	 * @return int[]
+	 */
+	private static function associated_post_ids( $creation ) {
+		$associated = json_decode( $creation->associated_posts ?: '[]', true );
+
+		return array_map( 'intval', is_array( $associated ) ? $associated : [] );
+	}
+
+	/**
+	 * The home post to show a published card with. Nothing is saved: publishing
+	 * the card again could publish edits the publisher hasn't.
+	 *
+	 * @param int    $published_home Home post in the published copy.
+	 * @param object $creation       Card row.
+	 * @param int    $post_id        Post showing the card now.
+	 * @return int
+	 */
+	protected static function current_home_post( $published_home, $creation, $post_id ) {
+		$row_home = (int) $creation->canonical_post_id;
+		if ( $published_home === $row_home && $published_home === $post_id ) {
+			return $published_home;
+		}
+
+		$row_post   = $row_home ? get_post( $row_home ) : null;
+		$row_usable = $row_post && self::is_post_open_to_visitors( $row_post );
+
+		if ( self::is_live_home_post( $published_home ) ) {
+			// A different home in the row may be an unpublished choice, so it
+			// only counts once the published home stopped showing the card.
+			$associated = self::associated_post_ids( $creation );
+			$moved      = $row_usable && in_array( $row_home, $associated, true ) && ! in_array( $published_home, $associated, true );
+
+			return $moved ? $row_home : $published_home;
+		}
+
+		if ( $row_usable ) {
+			return $row_home;
+		}
+
+		// A card that never had a home gets one when its post is saved.
+		$new_home = $published_home || $row_home ? self::find_new_home_post( $creation, $post_id ) : 0;
+
+		return $new_home ?: $published_home;
+	}
+
+	/**
+	 * Point a card's published data at its current home post.
+	 *
+	 * @param array  $published Published card data.
+	 * @param object $creation  Card row (needs id/canonical_post_id/original_post_id/associated_posts).
+	 * @param int    $post_id   Post showing the card now.
+	 * @return array
+	 */
+	public static function use_current_home_post( $published, $creation, $post_id ) {
+		$old_home = (int) ( $published['canonical_post_id'] ?? 0 );
+		$home     = self::current_home_post( $old_home, $creation, (int) $post_id );
+
+		return $home === $old_home ? $published : self::set_home_post( $published, $home );
+	}
+
+	/**
+	 * Set the home post in a card's published data, and its address in the
+	 * schema. Everything else stays as published.
+	 *
+	 * @param array $published Published card data.
+	 * @param int   $home      Home post ID.
+	 * @return array
+	 */
+	private static function set_home_post( $published, $home ) {
+		$published['canonical_post_id'] = (string) $home;
+
+		$json_ld = is_string( $published['json_ld'] ?? null ) ? json_decode( $published['json_ld'], true ) : null;
+		if ( ! is_array( $json_ld ) ) {
+			return $published;
+		}
+
+		$old_url = isset( $json_ld['url'] ) && is_string( $json_ld['url'] ) ? $json_ld['url'] : '';
+		$new_url = get_permalink( $home );
+
+		// Each step's address ends in its own anchor, whatever post it named.
+		$step_anchor = '/#mv_create_' . (int) ( $published['id'] ?? 0 ) . '_\d+$/';
+		array_walk_recursive(
+			$json_ld,
+			function ( &$value ) use ( $old_url, $new_url, $step_anchor ) {
+				if ( ! is_string( $value ) ) {
+					return;
+				}
+				if ( preg_match( $step_anchor, $value, $anchor ) ) {
+					$value = $new_url . $anchor[0];
+				} elseif ( '' !== $old_url && ( $value === $old_url || 0 === strpos( $value, $old_url . '#' ) ) ) {
+					$value = $new_url . substr( $value, strlen( $old_url ) );
+				}
+			}
+		);
+		$json_ld['url']       = $new_url;
+		$published['json_ld'] = wp_json_encode( $json_ld );
+
+		// A list's text items need the post's address to be in the schema at all.
+		if ( 'list' === ( $published['type'] ?? '' ) ) {
+			$published['json_ld'] = JSON_LD_Runtime::get_instance()->build_list_json_ld_schema( [ $published ], $home ) ?: $published['json_ld'];
+		}
+
+		return $published;
+	}
+
+	/**
 	 * Function to add a post to a creation's associated_posts
 	 *
 	 * @param int $creation_id  the id of the creation we want updated with a new associated_post
 	 * @param int $post_id      the id of the post we want added
+	 * @param bool $repair_home  whether to replace a deleted home post; only when a post is saved, never on a view
 	 */
-	public static function associate_post_with_creation( $creation_id, $post_id ) {
+	public static function associate_post_with_creation( $creation_id, $post_id, $repair_home = false ) {
 		// It's now safe to set terms again
 		$creation = self::$models_v2->mv_creations->find_one($creation_id);
 
@@ -1651,11 +1808,25 @@ class Creations extends Plugin {
 			$update['canonical_post_id'] = $post_id;
 
 			$republish = true;
+		} elseif ( $repair_home && $can_claim && empty( $update['canonical_post_id'] ) && ! self::is_live_home_post( $creation->canonical_post_id ) ) {
+			// The home post was deleted. No republish: that could publish edits
+			// the publisher hasn't, and the page works out the new home itself.
+			$update['canonical_post_id'] = self::find_new_home_post( $creation, $post_id ) ?: $post_id;
 		}
 
-		// Updating the canonical requires a republish of the card
+		// The published card has to learn its new home post. Publishing it again
+		// would also publish edits the publisher hasn't, so change only that.
 		if ( $republish ) {
-			Publish::update_publish_queue([ $creation->id ]);
+			$published = json_decode( $creation->published ?: '', true );
+			if ( empty( $published ) || ! is_array( $published ) ) {
+				Publish::update_publish_queue([ $creation->id ]);
+			} else {
+				$published           = self::set_home_post( $published, (int) $update['canonical_post_id'] );
+				$update['published'] = wp_json_encode( $published );
+				if ( ! empty( $published['json_ld'] ) ) {
+					$update['json_ld'] = $published['json_ld'];
+				}
+			}
 		}
 
 		$associated = [];
@@ -1666,7 +1837,7 @@ class Creations extends Plugin {
 		$update['associated_posts'] = wp_json_encode(array_values(array_unique($associated)));
 
 		// If changes to associated posts or we had to republish because we changed the canonical
-		if ( $creation->associated_posts !== $update['associated_posts'] || $republish ) {
+		if ( $creation->associated_posts !== $update['associated_posts'] || ! empty( $update['canonical_post_id'] ) ) {
 			$do_update = function() use ( $update ) {
 				self::$models_v2->mv_creations->update_without_modified_date(
 					$update
@@ -1765,7 +1936,7 @@ class Creations extends Plugin {
 		// Make sure we have matches, including digit
 		if ( ! empty($matches[1]) ) {
 			foreach ( $matches[1] as $creation_id ) {
-				self::associate_post_with_creation($creation_id, $post_id);
+				self::associate_post_with_creation($creation_id, $post_id, true);
 			}
 		}
 
@@ -1828,6 +1999,11 @@ class Creations extends Plugin {
 						in_array($creation->original_post_id, $associated_posts, true)
 					) {
 						$creation->canonical_post_id = $creation->original_post_id;
+					}
+
+					// A reusable block can't be a home; the page using it still is
+					if ( 'wp_block' === get_post_type( (int) $creation->canonical_post_id ) ) {
+						continue;
 					}
 
 					// Update canonical post id

@@ -90,11 +90,19 @@ class Print_Payload {
 	const SUPPLY_KEYS = [ 'ingredients', 'materials', 'tools' ];
 
 	/**
+	 * Marks around a step photo's place in a How-To's instructions (private-use
+	 * characters, removed from author text first): OPEN . index . CLOSE, where
+	 * the index is into `step_photos`. Read by client/src/Print/core/card.js.
+	 */
+	const PHOTO_OPEN  = "\u{E000}";
+	const PHOTO_CLOSE = "\u{E001}";
+
+	/**
 	 * Build the payload for one print request.
 	 *
 	 * @param object     $creation Card row, already passed through Creations::find_public().
 	 * @param array      $resolved Print_Layouts::resolve() result.
-	 * @param array      $flags    `embed`, `preview` (bool each) and `image` (false hides the recipe photo).
+	 * @param array      $flags    `embed`, `preview`, `card_preview` (bool each) and `image` (false hides the recipe photo).
 	 * @param array|null $card     Print_Payload::card() result, when already built.
 	 * @return array|null Null when the card has no usable published snapshot.
 	 */
@@ -104,7 +112,10 @@ class Print_Payload {
 			return null;
 		}
 
-		$preview  = ! empty( $flags['preview'] );
+		// The card editor's preview renders like the settings one: quiet, and it reports its pages.
+		$flags['preview'] = ! empty( $flags['preview'] ) || ! empty( $flags['card_preview'] );
+
+		$preview  = $flags['preview'];
 		$branding = GateKeeper::can_access( GateKeeper::FEATURE_PRINT_BRANDING );
 		$qr       = GateKeeper::can_access( GateKeeper::FEATURE_PRINT_LAYOUTS );
 		$layout   = Print_Layouts::get_layout( $resolved['layout'] );
@@ -128,14 +139,14 @@ class Print_Payload {
 				'url'  => esc_url_raw( home_url( '/' ) ),
 			],
 			'brand'       => $branding ? self::brand() : null,
-			'qr'          => self::qr( $card['canonical_post_permalink'], Print_Layouts::GROUP_PDF === $group, $qr ),
-			'strings'     => self::strings(),
+			'qr'          => self::qr( $card['canonical_post_permalink'], Print_Layouts::GROUP_PDF === $group, $qr, $card['type'] ),
+			'strings'     => self::strings( $card['type'] ),
 			'show_image'  => ! isset( $flags['image'] ) || (bool) $flags['image'],
 			'embed'       => ! empty( $flags['embed'] ),
 			'preview'     => $preview,
 			'classic_url' => esc_url_raw( self::classic_url( (int) $creation->id ) ),
 		];
-		$payload = array_merge( $payload, self::toolbar( $flags, (int) $creation->id, ! empty( $card['image']['id'] ) ? (int) $card['image']['id'] : 0, $payload['layout'] ) );
+		$payload = array_merge( $payload, self::toolbar( $flags, (int) $creation->id, ! empty( $card['image']['id'] ) ? (int) $card['image']['id'] : 0, $payload['layout'], $card['type'], isset( $resolved['why'] ) && 'card' === $resolved['why'] ) );
 
 		/**
 		 * Filters the data a print layout renders from.
@@ -149,7 +160,15 @@ class Print_Payload {
 		 */
 		$filtered = apply_filters( 'cre_create_print_payload', $payload, $creation, $resolved );
 
-		return is_array( $filtered ) ? $filtered : $payload;
+		if ( ! is_array( $filtered ) ) {
+			return $payload;
+		}
+		// Again, for links the filter added.
+		if ( ! empty( $filtered['card']['products'] ) && is_array( $filtered['card']['products'] ) ) {
+			$filtered['card']['products'] = self::flag_amazon( $filtered['card']['products'] );
+		}
+
+		return $filtered;
 	}
 
 	/**
@@ -164,6 +183,105 @@ class Print_Payload {
 		$json = wp_json_encode( $payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE );
 
 		return is_string( $json ) ? $json : '{}';
+	}
+
+	/**
+	 * The card with sample content in place of its own, for the settings
+	 * preview of a layout made for one kind of card. Pattern is the only one: on
+	 * most How-Tos it has no sizes, gauge or rows to show. Nothing is saved.
+	 *
+	 * The sample is written the way the layout's description asks authors to
+	 * write theirs, and goes through card() like any other card.
+	 *
+	 * @param object $creation Card row.
+	 * @param string $layout   Layout slug.
+	 * @return object The same row when the layout has no sample.
+	 */
+	public static function with_sample( $creation, $layout ) {
+		if ( 'pattern' !== $layout || Print_Layouts::HOWTO !== $creation->type ) {
+			return $creation;
+		}
+
+		$lines    = static function ( array $texts, $tag ) {
+			return '<' . $tag . '><li>' . implode( '</li><li>', array_map( 'esc_html', $texts ) ) . '</li></' . $tag . '>';
+		};
+		$supplies = static function ( array $texts, $type ) {
+			$out = [];
+			foreach ( $texts as $i => $text ) {
+				$out[] = [
+					'type'          => $type,
+					'position'      => $i,
+					'original_text' => $text,
+				];
+			}
+			return $out;
+		};
+
+		$sample            = clone $creation;
+		$sample->published = wp_json_encode(
+			[
+				'type'              => Print_Layouts::HOWTO,
+				'title'             => __( 'Easy Ribbed Scarf', 'mediavine-create' ),
+				'description'       => '<p>' . esc_html__( 'A soft, stretchy scarf with just two rows to remember.', 'mediavine-create' ) . '</p>',
+				'yield'             => __( '1 scarf', 'mediavine-create' ),
+				'difficulty'        => __( 'Easy', 'mediavine-create' ),
+				'canonical_post_id' => isset( $creation->canonical_post_id ) ? $creation->canonical_post_id : 0,
+				'materials'         => $supplies(
+					[
+						__( '2 (2, 3) balls worsted weight wool, 220 yards each', 'mediavine-create' ),
+					],
+					'materials'
+				),
+				'tools'             => $supplies(
+					[
+						__( 'US 8 (5 mm) needles', 'mediavine-create' ),
+						__( 'Tapestry needle', 'mediavine-create' ),
+					],
+					'tools'
+				),
+				'instructions'      => '<h3>' . esc_html__( 'First edge', 'mediavine-create' ) . '</h3>' . $lines(
+					[
+						__( 'Cast on 30 (38, 46) stitches.', 'mediavine-create' ),
+						__( 'Rows 1–4: Knit.', 'mediavine-create' ),
+					],
+					'ol'
+				) . '<h3>' . esc_html__( 'Ribbing', 'mediavine-create' ) . '</h3>' . $lines(
+					[
+						__( 'Row 5 (RS): *K2, p2; repeat from * to last 2 sts, k2.', 'mediavine-create' ),
+						__( 'Row 6 (WS): *P2, k2; repeat from * to last 2 sts, p2.', 'mediavine-create' ),
+						__( 'Repeat Rows 5–6 ten more times, then check your width.', 'mediavine-create' ),
+						__( 'Keep repeating Rows 5–6 until the scarf measures 39 (59, 71) inches, ending with a WS row.', 'mediavine-create' ),
+					],
+					'ol'
+				) . '<h3>' . esc_html__( 'Last edge', 'mediavine-create' ) . '</h3>' . $lines(
+					[
+						__( 'Knit 4 rows.', 'mediavine-create' ),
+						__( 'Bind off loosely. Weave in the ends.', 'mediavine-create' ),
+					],
+					'ol'
+				),
+				'notes'             => '<h4>' . esc_html__( 'Sizes', 'mediavine-create' ) . '</h4>' . $lines(
+					[
+						__( 'Child: 5½ × 40 inches', 'mediavine-create' ),
+						__( 'Adult: 7 × 60 inches', 'mediavine-create' ),
+						__( 'Long: 8½ × 72 inches', 'mediavine-create' ),
+					],
+					'ul'
+				) . '<h4>' . esc_html__( 'Gauge', 'mediavine-create' ) . '</h4><p>' . esc_html__( '22 sts = 4 inches in ribbing, lightly stretched', 'mediavine-create' ) . '</p>'
+				. '<h4>' . esc_html__( 'Abbreviations', 'mediavine-create' ) . '</h4>' . $lines(
+					[
+						__( 'k = knit', 'mediavine-create' ),
+						__( 'p = purl', 'mediavine-create' ),
+						__( 'sts = stitches', 'mediavine-create' ),
+						__( 'RS = right side', 'mediavine-create' ),
+						__( 'WS = wrong side', 'mediavine-create' ),
+					],
+					'ul'
+				) . '<h4>' . esc_html__( 'Care', 'mediavine-create' ) . '</h4><p>' . esc_html__( 'Wash by hand in cool water and dry flat.', 'mediavine-create' ) . '</p>',
+			]
+		);
+
+		return $sample;
 	}
 
 	/**
@@ -198,6 +316,13 @@ class Print_Payload {
 
 		foreach ( self::HTML_FIELDS as $field ) {
 			$card[ $field ] = isset( $published[ $field ] ) && is_string( $published[ $field ] ) ? self::html( $published[ $field ] ) : '';
+		}
+		if ( Print_Layouts::HOWTO === $card['type'] && isset( $published['instructions'] ) && is_string( $published['instructions'] ) ) {
+			$card = array_merge( $card, self::howto_steps( $published['instructions'] ) );
+		}
+		// Notes print as text, but a pattern's charts can be in them (the pattern layout shows these).
+		if ( Print_Layouts::HOWTO === $card['type'] && isset( $published['notes'] ) && is_string( $published['notes'] ) ) {
+			$card['note_photos'] = self::howto_steps( $published['notes'] )['step_photos'];
 		}
 
 		$card['description_hide'] = ! empty( $published['description_hide'] ) && '0' !== (string) $published['description_hide'];
@@ -318,17 +443,20 @@ class Print_Payload {
 	 * @param string $permalink Card post URL, or ''.
 	 * @param bool   $is_pdf    "Best as PDF" layouts tag the link `utm_source=pdf`.
 	 * @param bool   $customize Whether the plan can turn the code off or change its text.
+	 * @param string $card_type `recipe` or `diy`; How-Tos have their own text.
 	 * @return array{enabled:bool,url:string,text:string,default_text:string}
 	 */
-	public static function qr( $permalink, $is_pdf, $customize ) {
+	public static function qr( $permalink, $is_pdf, $customize, $card_type = Print_Layouts::RECIPE ) {
 		$enabled = true;
 		$text    = '';
+		$setting = Print_Layouts::HOWTO === $card_type ? Print_Layouts::SETTING_HOWTO_QR_TEXT : Print_Layouts::SETTING_QR_TEXT;
+		$default = self::default_qr_text( $card_type );
 		if ( $customize ) {
 			$enabled = (bool) wp_validate_boolean( Settings::get_setting( Print_Layouts::SETTING_QR, true ) );
-			$text    = trim( wp_strip_all_tags( (string) Settings::get_setting( Print_Layouts::SETTING_QR_TEXT, '' ) ) );
+			$text    = trim( wp_strip_all_tags( (string) Settings::get_setting( $setting, '' ) ) );
 		}
 		if ( '' === $text ) {
-			$text = self::default_qr_text();
+			$text = $default;
 		}
 
 		$url = '';
@@ -355,16 +483,21 @@ class Print_Payload {
 			'enabled'      => $enabled && '' !== $url,
 			'url'          => $url,
 			'text'         => $text,
-			'default_text' => self::default_qr_text(),
+			'default_text' => $default,
 		];
 	}
 
 	/**
 	 * The QR line when the publisher leaves it blank.
 	 *
+	 * @param string $card_type `recipe` or `diy`.
 	 * @return string
 	 */
-	public static function default_qr_text() {
+	public static function default_qr_text( $card_type = Print_Layouts::RECIPE ) {
+		if ( Print_Layouts::HOWTO === $card_type ) {
+			return __( 'Scan to see the photos up close, ask a question or rate this project.', 'mediavine-create' );
+		}
+
 		return __( 'Scan to rate this recipe, see step-by-step photos, or cook hands-free on your phone.', 'mediavine-create' );
 	}
 
@@ -392,9 +525,53 @@ class Print_Payload {
 	 * Translated UI strings for the print app (client.js and its i18n aren't
 	 * loaded on print layout pages). `%s` / `%1$s` are filled in by the app.
 	 *
+	 * @param string $card_type `recipe` or `diy`.
 	 * @return array<string,string>
 	 */
-	public static function strings() {
+	public static function strings( $card_type = Print_Layouts::RECIPE ) {
+		$strings = self::recipe_strings();
+
+		return Print_Layouts::HOWTO === $card_type ? array_merge( $strings, self::howto_strings() ) : $strings;
+	}
+
+	/**
+	 * What a How-To printout says differently, plus its own headings.
+	 *
+	 * @return array<string,string>
+	 */
+	private static function howto_strings() {
+		return [
+			'materials'             => __( 'Materials', 'mediavine-create' ),
+			'tools'                 => __( 'Tools', 'mediavine-create' ),
+			'preparation'           => __( 'Instructions', 'mediavine-create' ),
+			'equipment'             => __( 'Recommended products', 'mediavine-create' ),
+			'yield'                 => __( 'Makes', 'mediavine-create' ),
+			'difficulty'            => __( 'Difficulty', 'mediavine-create' ),
+			'cost'                  => __( 'Cost', 'mediavine-create' ),
+			'about'                 => __( 'About this project', 'mediavine-create' ),
+			'measurements'          => __( 'Measurements', 'mediavine-create' ),
+			/* translators: %d: page number. On page 1 of a printed project, followed by an arrow. */
+			'steps_start'           => __( 'Steps start on page %d', 'mediavine-create' ),
+			// Pattern.
+			'not_to_size'           => __( 'Sized to fit the page, not true to size. Go by the written measurements.', 'mediavine-create' ),
+			'photo_online'          => __( 'See the photo online', 'mediavine-create' ),
+			/* translators: %s: website address */
+			'more_recipes_at'       => __( 'More projects at %s', 'mediavine-create' ),
+			'lp_foot_cta'           => __( 'Scan to open this project on your phone', 'mediavine-create' ),
+			'lp_foot_sub'           => __( 'See the photos up close, ask a question or rate this project.', 'mediavine-create' ),
+			'lp_notes_nutrition_p2' => __( 'More on page 2', 'mediavine-create' ),
+			'lp_notes_p2'           => __( 'More on page 2', 'mediavine-create' ),
+			'pp_back'               => __( 'Back to project', 'mediavine-create' ),
+			'pp_photo'              => __( 'Print photos', 'mediavine-create' ),
+		];
+	}
+
+	/**
+	 * Every string, worded for a recipe.
+	 *
+	 * @return array<string,string>
+	 */
+	private static function recipe_strings() {
 		return [
 			// Section headings.
 			'ingredients'           => __( 'Ingredients', 'mediavine-create' ),
@@ -418,6 +595,8 @@ class Print_Payload {
 			// Page 2 and trimmed notes.
 			/* translators: 1: recipe title, 2: page number */
 			'running_head'          => __( '%1$s — p. %2$s', 'mediavine-create' ),
+			/* translators: %d: page number. At the foot of a printed page, followed by an arrow. */
+			'continued_on'          => __( 'Continued on page %d', 'mediavine-create' ),
 			/* translators: %s: website address */
 			'more_tips_at'          => __( 'More tips at %s', 'mediavine-create' ),
 			/* translators: %s: website address */
@@ -562,6 +741,7 @@ class Print_Payload {
 	 * The screen-only toolbar on the print page.
 	 *
 	 * - Admin preview and embeds: none, and never the print dialog.
+	 * - The card has its own layout: one option, even in Picker mode.
 	 * - Picker mode with two or more offered layouts: the Print Picker
 	 *   (`toolbar: picker`), with every offered, accessible layout.
 	 * - Otherwise the reader has one option: a slim bar (`toolbar: slim`) and
@@ -571,9 +751,11 @@ class Print_Payload {
 	 * @param int    $id       Card ID.
 	 * @param int    $image_id Card photo attachment ID, or 0.
 	 * @param string $selected The layout on the page.
+	 * @param string $card_type `recipe` or `diy`.
+	 * @param bool   $own       The layout is the card's own choice.
 	 * @return array{toolbar:string,autoprint:bool,picker:array|null}
 	 */
-	public static function toolbar( array $flags, $id, $image_id, $selected ) {
+	public static function toolbar( array $flags, $id, $image_id, $selected, $card_type = Print_Layouts::RECIPE, $own = false ) {
 		if ( ! empty( $flags['embed'] ) || ! empty( $flags['preview'] ) ) {
 			return [
 				'toolbar'   => '',
@@ -582,7 +764,7 @@ class Print_Payload {
 			];
 		}
 
-		$choices = Print_Layouts::reader_choices();
+		$choices = $own ? [] : Print_Layouts::reader_choices( $card_type );
 		if ( count( $choices ) < 2 ) {
 			return [
 				'toolbar'   => 'slim',
@@ -756,7 +938,7 @@ class Print_Payload {
 					$out[] = [
 						'id'            => isset( $supply['id'] ) && is_numeric( $supply['id'] ) ? (int) $supply['id'] : 0,
 						'type'          => ! empty( $supply['type'] ) ? sanitize_key( (string) $supply['type'] ) : $key,
-						'group'         => ! empty( $supply['group'] ) ? self::plain( (string) $supply['group'] ) : 'mv-has-no-group',
+						'group'         => ! empty( $supply['group'] ) && '_empty_' !== $supply['group'] ? self::plain( (string) $supply['group'] ) : 'mv-has-no-group',
 						'position'      => isset( $supply['position'] ) && is_numeric( $supply['position'] ) ? (int) $supply['position'] : count( $out ),
 						'original_text' => self::html( (string) $supply['original_text'] ),
 						'amount'        => isset( $supply['amount'] ) && is_scalar( $supply['amount'] ) ? self::plain( $supply['amount'] ) : '',
@@ -769,6 +951,83 @@ class Print_Payload {
 		}
 
 		return $out;
+	}
+
+	/**
+	 * A How-To's instructions with each step photo's place marked, and the photos.
+	 *
+	 * @param string $html   Published instructions.
+	 * @param bool   $expand See html().
+	 * @return array{instructions:string,step_photos:array[]} Photos: {id, url, width, height} (0 when unknown), and `large` where there is a bigger file.
+	 */
+	private static function howto_steps( $html, $expand = false ) {
+		$photos = [];
+		$mark   = function ( $id, $url ) use ( &$photos ) {
+			$photo = $id ? self::image( $id ) : null;
+			if ( null === $photo ) {
+				$url = esc_url_raw( html_entity_decode( (string) $url, ENT_QUOTES, 'UTF-8' ), [ 'http', 'https' ] );
+				if ( '' === $url ) {
+					return '';
+				}
+				$photo = [
+					'id'     => 0,
+					'url'    => $url,
+					'width'  => 0,
+					'height' => 0,
+				];
+			}
+			// A chart prints far larger than a step photo: give it the sharpest file there is.
+			$large = $photo['id'] ? self::image( $photo['id'], 'pattern' ) : null;
+			if ( $large && $large['width'] > $photo['width'] ) {
+				$photo['large'] = $large;
+			}
+			$photos[] = $photo;
+
+			return ' ' . self::PHOTO_OPEN . ( count( $photos ) - 1 ) . self::PHOTO_CLOSE . ' ';
+		};
+
+		$html = str_replace( [ self::PHOTO_OPEN, self::PHOTO_CLOSE ], '', Creations_Views::strip_author_scripts( $html ) );
+		$html = (string) Shortcodes::unfurl_media_urls( $html );
+		$html = (string) preg_replace_callback(
+			'/' . get_shortcode_regex( [ 'mv_img' ] ) . '/s',
+			function ( $m ) use ( $mark ) {
+				if ( '[' === $m[1] && ']' === $m[6] ) {
+					return $m[0];
+				}
+				$atts = (array) shortcode_parse_atts( $m[3] );
+
+				return $mark( isset( $atts['id'] ) ? absint( $atts['id'] ) : 0, isset( $atts['url'] ) ? $atts['url'] : '' );
+			},
+			$html
+		);
+		$html = (string) preg_replace_callback(
+			'/<img\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>/i',
+			function ( $m ) use ( $mark ) {
+				$src = '';
+				// Lazy loaders keep the photo in data-src, with a placeholder in src.
+				foreach ( [ 'src', 'data-src', 'data-lazy-src' ] as $attr ) {
+					if ( preg_match( '/\s' . $attr . '\s*=\s*(["\'])(.*?)\1/is', $m[0], $found ) && 0 !== stripos( ltrim( $found[2] ), 'data:' ) ) {
+						$src = $found[2];
+						break;
+					}
+				}
+				// A card moved from another site can carry that site's image ID.
+				$id   = preg_match( '/\bwp-image-(\d+)/', $m[0], $found ) ? absint( $found[1] ) : 0;
+				$file = $id ? pathinfo( (string) get_attached_file( $id ), PATHINFO_FILENAME ) : '';
+				$file = preg_replace( '/-scaled$/', '', $file );
+				if ( '' !== $src && ( '' === $file || false === strpos( rawurldecode( $src ), '/' . $file ) ) ) {
+					$id = 0;
+				}
+
+				return $mark( $id, $src );
+			},
+			$html
+		);
+
+		return [
+			'instructions' => self::html( $html, $expand ),
+			'step_photos'  => $photos,
+		];
 	}
 
 	/**
@@ -814,7 +1073,24 @@ class Print_Payload {
 			];
 		}
 
-		return $out;
+		return self::flag_amazon( $out );
+	}
+
+	/**
+	 * Flag products whose link must not reach paper (see Amazon_Links).
+	 *
+	 * @param array $products Products with a `link`.
+	 * @return array
+	 */
+	private static function flag_amazon( array $products ) {
+		$amazon = Amazon_Links::find( array_filter( array_column( $products, 'link' ), 'is_string' ) );
+		foreach ( $products as $i => $product ) {
+			if ( isset( $product['link'] ) && in_array( $product['link'], $amazon, true ) ) {
+				$products[ $i ]['amazon'] = true;
+			}
+		}
+
+		return $products;
 	}
 
 	/**
@@ -1046,7 +1322,9 @@ class Print_Payload {
 		$published = json_decode( isset( $creation->published ) ? (string) $creation->published : '', true );
 		foreach ( self::HTML_FIELDS as $field ) {
 			if ( isset( $published[ $field ] ) && is_string( $published[ $field ] ) && false !== strpos( $published[ $field ], '[/' ) ) {
-				$card[ $field ] = self::html( $published[ $field ], true );
+				$card = 'instructions' === $field && Print_Layouts::HOWTO === $card['type']
+					? array_merge( $card, self::howto_steps( $published[ $field ], true ) )
+					: array_merge( $card, [ $field => self::html( $published[ $field ], true ) ] );
 			}
 		}
 

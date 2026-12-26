@@ -7,28 +7,16 @@
 
 namespace Mediavine\Create;
 
-use Mediavine\Settings;
-
 /**
- * Flags a release announcement when a site updates into it, then shows each
- * user a WP admin notice on non-Create screens with a short highlight of the
- * release (the branded sticker). "See what's new" opens the release notes (admin UI,
- * `components/ReleaseNotes`); the notice stays until it's dismissed or the notes are seen.
+ * Flags a release announcement when a site updates into a new minor version,
+ * then shows each user a WP admin notice on non-Create screens. "See what's new"
+ * opens the release notes (admin UI, `components/ReleaseNotes`); the notice
+ * stays until it's dismissed or the notes are seen.
  *
- * To announce a later release: bump RELEASE and RELEASE_VERSION, and update
- * the highlight in notice().
+ * The version follows Plugin::VERSION, so nothing here changes at release.
+ * Patch releases announce nothing new.
  */
 class Whats_New {
-
-	/**
-	 * Announcement key. Stored as the site flag and the per-user dismissed
-	 * value, so a new release's notice shows again even to users who
-	 * dismissed the last.
-	 */
-	const RELEASE = '3.2';
-
-	/** Updating from below this version flags the announcement. */
-	const RELEASE_VERSION = '3.2.0';
 
 	/** Site option: the release whose announcement is live. */
 	const OPTION = 'cre_create_whats_new';
@@ -38,9 +26,6 @@ class Whats_New {
 
 	/** Nonce action / query arg for the notice's dismiss link. */
 	const DISMISS_ACTION = 'cre_create_whats_new_dismiss';
-
-	/** The new editor's setting; the highlight mentions it only where it exists. */
-	const SETTING_NEW_EDITOR = 'mv_create_new_editor';
 
 	/** Query arg the admin UI reads to open the release notes. */
 	const OPEN_PARAM = 'cre_release_notes';
@@ -66,6 +51,27 @@ class Whats_New {
 	}
 
 	/**
+	 * The announced release: the running minor, e.g. "3.4". Stored as the site
+	 * flag and the per-user dismissed value, so each minor's notice shows again
+	 * to users who dismissed the last.
+	 *
+	 * @return string
+	 */
+	public static function release() {
+		return self::minor_of( Plugin::VERSION );
+	}
+
+	/**
+	 * "3.4.1" becomes "3.4".
+	 *
+	 * @param string $version Version number.
+	 * @return string
+	 */
+	private static function minor_of( $version ) {
+		return implode( '.', array_slice( explode( '.', (string) $version ), 0, 2 ) );
+	}
+
+	/**
 	 * Register hooks.
 	 *
 	 * @return void
@@ -77,8 +83,8 @@ class Whats_New {
 	}
 
 	/**
-	 * Whether updating from $last_version to $current_version should announce
-	 * this release. Fresh installs report their own version as the last one,
+	 * Whether updating from $last_version to $current_version crosses into a
+	 * new minor, which gets announced. Fresh installs report their own version as the last one,
 	 * so they're never flagged.
 	 *
 	 * @param string $last_version    Previously installed version.
@@ -86,19 +92,18 @@ class Whats_New {
 	 * @return bool
 	 */
 	public static function should_flag( $last_version, $current_version ) {
-		return version_compare( (string) $last_version, self::RELEASE_VERSION, '<' )
-			&& version_compare( (string) $current_version, self::RELEASE_VERSION, '>=' );
+		return version_compare( self::minor_of( $last_version ), self::minor_of( $current_version ), '<' );
 	}
 
 	/**
-	 * Flag the announcement on an update into this release.
+	 * Flag the announcement on an update into a new minor.
 	 *
 	 * @param string $last_version Previously installed version.
 	 * @return void
 	 */
 	public function maybe_flag( $last_version ) {
 		if ( self::should_flag( $last_version, Plugin::VERSION ) ) {
-			update_option( self::OPTION, self::RELEASE );
+			update_option( self::OPTION, self::release() );
 		}
 	}
 
@@ -108,7 +113,7 @@ class Whats_New {
 	 * @return bool
 	 */
 	public static function is_live() {
-		return self::RELEASE === get_option( self::OPTION );
+		return self::release() === get_option( self::OPTION );
 	}
 
 	/**
@@ -124,12 +129,12 @@ class Whats_New {
 		}
 
 		$user_id = get_current_user_id();
-		if ( ! $user_id || self::RELEASE === get_user_meta( $user_id, self::USER_META_NOTICE_DISMISSED, true ) ) {
+		if ( ! $user_id || self::release() === get_user_meta( $user_id, self::USER_META_NOTICE_DISMISSED, true ) ) {
 			return false;
 		}
 
 		$seen = (string) get_user_meta( $user_id, Dashboard_API::USER_META_RELEASE_NOTES_SEEN, true );
-		if ( '' !== $seen && version_compare( $seen, self::RELEASE_VERSION, '>=' ) ) {
+		if ( '' !== $seen && version_compare( $seen, self::release() . '.0', '>=' ) ) {
 			return false;
 		}
 
@@ -148,7 +153,7 @@ class Whats_New {
 		if ( ! $user_id ) {
 			return false;
 		}
-		update_user_meta( $user_id, self::USER_META_NOTICE_DISMISSED, self::RELEASE );
+		update_user_meta( $user_id, self::USER_META_NOTICE_DISMISSED, self::release() );
 		update_user_meta( $user_id, Dashboard_API::USER_META_RELEASE_NOTES_SEEN, Plugin::VERSION );
 		return true;
 	}
@@ -195,8 +200,7 @@ class Whats_New {
 	}
 
 	/**
-	 * The admin notice on non-Create screens: a short highlight of the
-	 * release, "See what's new" and "Dismiss". Stays until dismissed.
+	 * The admin notice on non-Create screens: the release's version, "See what's new" and "Dismiss". Stays until dismissed.
 	 *
 	 * @return void
 	 */
@@ -205,9 +209,6 @@ class Whats_New {
 			return;
 		}
 
-		// The editor is Pro (or lent by a Create Studio promo): don't invite a site to try one it can't turn on.
-		$has_editor = ! empty( Settings::get_settings( self::SETTING_NEW_EDITOR ) )
-			&& GateKeeper::can_access( GateKeeper::FEATURE_NEW_EDITOR );
 		Admin_Notice_Helper::print_branded_notice_styles();
 		?>
 		<div class="notice cre-brand-notice cre-whats-new-notice">
@@ -220,16 +221,10 @@ class Whats_New {
 					<strong>
 						<?php
 						/* translators: %s: Create version, e.g. "3.2". */
-						echo esc_html( sprintf( __( 'New in Create %s:', 'mediavine-create' ), self::RELEASE ) );
+						echo esc_html( sprintf( __( 'New in Create %s:', 'mediavine-create' ), self::release() ) );
 						?>
 					</strong>
-					<?php
-					if ( $has_editor ) {
-						esc_html_e( 'ratings from WordPress comments, and a new card editor to try.', 'mediavine-create' );
-					} else {
-						esc_html_e( 'ratings from WordPress comments.', 'mediavine-create' );
-					}
-					?>
+					<?php esc_html_e( 'see what this update adds.', 'mediavine-create' ); ?>
 				</p>
 			</div>
 			<div class="cre-brand-actions">

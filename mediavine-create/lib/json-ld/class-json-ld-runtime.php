@@ -13,6 +13,49 @@ class JSON_LD_Runtime extends Plugin {
 	public $json_ld_types;
 	public static $instance = null;
 
+	/** Schema.org type each card type prints. */
+	const SCHEMA_TYPES = [
+		'recipe' => 'Recipe',
+		'diy'    => 'HowTo',
+		'list'   => 'ItemList',
+	];
+
+	/**
+	 * Whether the wp_head output ran for this page.
+	 *
+	 * @var bool
+	 */
+	private static $head_ran = false;
+
+	/**
+	 * Schema of cards a block theme rendered before the head, by card type.
+	 *
+	 * @var array
+	 */
+	private static $pending = [];
+
+	/**
+	 * First card of each type in renders that never reach the page.
+	 *
+	 * @var array
+	 */
+	private static $hidden = [];
+
+	/**
+	 * Card types whose schema this page already has. Keyed by the card's own
+	 * type, since a shortcode can name a different one.
+	 *
+	 * @var array
+	 */
+	private static $printed = [];
+
+	/**
+	 * Schema types an SEO plugin already put in its own output.
+	 *
+	 * @var array
+	 */
+	private static $seo_types = [];
+
 	/**
 	 * Singleton factory.
 	 *
@@ -35,6 +78,189 @@ class JSON_LD_Runtime extends Plugin {
 		$this->json_ld_types = JSON_LD_Types::get_instance();
 
 		add_action( 'wp_head', [ $this, 'output_json_ld' ] );
+		add_action( 'wp_head', [ __CLASS__, 'print_pending' ], PHP_INT_MAX );
+
+		foreach ( [ 'wpseo_schema_graph', 'rank_math/json_ld', 'aioseo_schema_output' ] as $seo_filter ) {
+			add_filter( $seo_filter, [ __CLASS__, 'note_seo_schema' ], PHP_INT_MAX );
+		}
+	}
+
+	/**
+	 * Forget what this request printed.
+	 */
+	public static function reset_request_state() {
+		self::$head_ran  = false;
+		self::$pending   = [];
+		self::$hidden    = [];
+		self::$printed   = [];
+		self::$seo_types = [];
+	}
+
+	/**
+	 * Remember which schema types an SEO plugin outputs. Never changes its data.
+	 *
+	 * @param mixed $graph Schema pieces.
+	 * @return mixed
+	 */
+	public static function note_seo_schema( $graph ) {
+		if ( is_array( $graph ) ) {
+			foreach ( $graph as $piece ) {
+				if ( is_array( $piece ) && ! empty( $piece['@type'] ) ) {
+					self::$seo_types = array_merge( self::$seo_types, array_values( (array) $piece['@type'] ) );
+				}
+			}
+		}
+		return $graph;
+	}
+
+	/**
+	 * Whether the post is the one this page is about.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	private static function is_page_post( $post_id ) {
+		return is_singular() && (int) get_queried_object_id() === (int) $post_id;
+	}
+
+	/**
+	 * Whether a card belongs to another post, shown on the page of a post that
+	 * has a card of its own.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	public static function is_beside_page_card( $post_id ) {
+		if ( ! is_singular() || self::is_page_post( $post_id ) ) {
+			return false;
+		}
+
+		$post = get_queried_object();
+
+		return $post instanceof \WP_Post && preg_match( '/\[mv_(create|recipe)\s/', $post->post_content );
+	}
+
+	/**
+	 * Whether a card is rendering for something other than the page itself: an
+	 * SEO plugin building a description in the head, or an excerpt.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	public static function is_hidden_render( $post_id ) {
+		return self::is_page_post( $post_id ) && ( \doing_action( 'wp_head' ) || \doing_filter( 'get_the_excerpt' ) );
+	}
+
+	/**
+	 * Whether a hidden render's card keeps its schema, in case a plugin saves
+	 * the result and shows it as the page's content. One card per type does.
+	 *
+	 * @param array  $creation Published creation card data
+	 * @param string $type     Card type
+	 * @return bool
+	 */
+	public static function is_main_hidden_card( $creation, $type ) {
+		if ( \doing_filter( 'get_the_excerpt' ) ) {
+			return false;
+		}
+		if ( ! isset( self::$hidden[ $type ] ) ) {
+			self::$hidden[ $type ] = $creation['id'];
+		}
+
+		return self::$hidden[ $type ] === $creation['id'];
+	}
+
+	/**
+	 * Print a rendered card's schema beside it.
+	 *
+	 * With schema in the head, this only covers cards the head could not find,
+	 * such as one placed by a page builder or inside another shortcode.
+	 *
+	 * @param array $creation Published creation card data
+	 * @param int   $post_id  ID of the current post
+	 */
+	public static function print_for_card( $creation, $post_id ) {
+		$type = $creation['type'];
+
+		if ( ! Settings::get_setting( 'mv_create_schema_in_head', true ) ) {
+			// Schema a hidden render used to swallow steps aside for an SEO plugin's.
+			if ( ! isset( self::$hidden[ $type ] ) || self::is_hidden_render( $post_id ) || ! self::seo_plugin_has( $type ) ) {
+				self::print_tag( $creation, $post_id, false );
+			}
+			return;
+		}
+
+		if ( ! isset( self::SCHEMA_TYPES[ $type ] ) || ! self::is_page_post( $post_id ) || isset( self::$printed[ $type ] ) || self::is_hidden_render( $post_id ) ) {
+			return;
+		}
+
+		// Block themes render the content first. Wait to see what the head finds.
+		if ( ! did_action( 'wp_head' ) ) {
+			// The first card of a type is the page's main one.
+			if ( ! isset( self::$pending[ $type ] ) ) {
+				self::$pending[ $type ] = [
+					'creation' => $creation,
+					'post_id'  => $post_id,
+				];
+			}
+			return;
+		}
+
+		if ( self::$head_ran && ! self::seo_plugin_has( $type ) ) {
+			self::print_tag( $creation, $post_id, true );
+		}
+	}
+
+	/**
+	 * At the end of the head, print schema for rendered cards it didn't find.
+	 */
+	public static function print_pending() {
+		$pending       = self::$pending;
+		self::$pending = [];
+		foreach ( $pending as $type => $card ) {
+			if ( self::$head_ran && ! isset( self::$printed[ $type ] ) && ! self::seo_plugin_has( $type ) && ! post_password_required( $card['post_id'] ) ) {
+				self::print_tag( $card['creation'], $card['post_id'], true );
+			}
+		}
+	}
+
+	/**
+	 * Whether an SEO plugin already printed this card type's schema.
+	 *
+	 * @param string $type Card type.
+	 * @return bool
+	 */
+	private static function seo_plugin_has( $type ) {
+		return isset( self::SCHEMA_TYPES[ $type ] ) && in_array( self::SCHEMA_TYPES[ $type ], self::$seo_types, true );
+	}
+
+	/**
+	 * @param array $creation Published creation card data
+	 * @param int   $post_id  ID of the current post
+	 * @param bool  $in_head  Whether the site prints schema in the head
+	 */
+	private static function print_tag( $creation, $post_id, $in_head ) {
+		$json_ld = self::strip_invalid_aggregate_rating( $creation['json_ld'] );
+
+		self::$printed[ $creation['type'] ] = true;
+
+		if ( $in_head ) {
+			$creations = [ $creation['id'] => wp_json_encode( $creation ) ];
+			$tag       = self::get_instance()->build_json_ld_schema_script_tag( $json_ld, $creation['type'], $creations, $post_id );
+		} else {
+			$json_ld = self::safe_json_for_script( $json_ld );
+			$tag     = null === $json_ld ? '' : '<script type="application/ld+json">' . $json_ld . '</script>';
+		}
+
+		echo wp_kses(
+			$tag,
+			[
+				'script' => [
+					'class' => true,
+					'type'  => true,
+				],
+			]
+		);
 	}
 
 	/**
@@ -45,6 +271,7 @@ class JSON_LD_Runtime extends Plugin {
 	 */
 	public function find_create_cards( $content ) {
 		$card_ids = [];
+		$added    = [];
 
 		// Does the Create shortcode exist on the page?
 		if ( ! has_shortcode( $content, 'mv_create' ) && ! has_shortcode( $content, 'mv_recipe' ) ) {
@@ -76,19 +303,43 @@ class JSON_LD_Runtime extends Plugin {
 						$create_id = $shortcode_atts['key'];
 					}
 
-					// If no key, check for post_id which was part of original mv_recipe shortcode
-					if ( empty( $create_id ) && ! empty( $shortcode_atts['post_id'] ) ) {
-						$create_id = $shortcode_atts['post_id'];
+					// Parsing the whole shortcode loses its last attribute, because of
+					// the closing bracket. Read the attributes alone, as the card does.
+					if ( empty( $create_id ) ) {
+						// [[mv_create]] shows the shortcode as text
+						if ( '[' === $matches[1][ $i ] ) {
+							continue;
+						}
+						$atts      = (array) shortcode_parse_atts( $matches[3][ $i ] );
+						$create_id = empty( $atts['key'] ) ? null : $atts['key'];
+						if ( 'mv_recipe' === $handle ) {
+							$create_id = empty( $atts['post_id'] ) ? null : $this->find_legacy_card_id( $atts['post_id'] );
+						}
+						if ( ! empty( $create_id ) ) {
+							$added[] = $create_id;
+						}
+						continue;
 					}
 
-					if ( ! empty( $create_id ) ) {
-						$card_ids[] = $create_id;
-					}
+					$card_ids[] = $create_id;
 				}
 			}
 		}
 
-		return $card_ids;
+		// Last, so a post with several cards keeps the main card it had.
+		return array_merge( $card_ids, $added );
+	}
+
+	/**
+	 * The card imported from an old recipe, which [mv_recipe post_id=""] names.
+	 *
+	 * @param int|string $original_id ID of the old recipe
+	 * @return int|null
+	 */
+	private function find_legacy_card_id( $original_id ) {
+		$creation = self::$models_v2->mv_creations->find_one( [ 'where' => [ 'original_object_id' => $original_id ] ] );
+
+		return empty( $creation->id ) ? null : (int) $creation->id;
 	}
 
 	/**
@@ -123,12 +374,18 @@ class JSON_LD_Runtime extends Plugin {
 		// 100 lists on a page because they put each item into its own list, plus some change.
 		// Placeholders are located within $where_statement.
 		$creations = self::$models_v2->mv_creations->find([
-			'sql'    => "SELECT id, published FROM $creations_table WHERE $where_statement LIMIT 300",
+			'sql'    => "SELECT id, published, canonical_post_id, original_post_id, associated_posts FROM $creations_table WHERE $where_statement LIMIT 300",
 			'params' => $prepared_values,
 		]);
 
 		// Key the creations with their ID number so we pull published data by an id
-		$keyed_creations = wp_list_pluck( $creations, 'published', 'id' );
+		$keyed_creations = [];
+		foreach ( (array) $creations as $creation ) {
+			$published = json_decode( $creation->published ?: '', true );
+			$current   = is_array( $published ) ? Creations::use_current_home_post( $published, $creation, get_current_post_id() ) : $published;
+
+			$keyed_creations[ $creation->id ] = $current === $published ? $creation->published : wp_json_encode( $current );
+		}
 
 		return $keyed_creations;
 	}
@@ -379,6 +636,9 @@ class JSON_LD_Runtime extends Plugin {
 		// Build schema into string
 		if ( ! empty( $json_ld_strings ) ) {
 			foreach ( $json_ld_strings as $type => $json_ld ) {
+				if ( ! empty( $json_ld ) ) {
+					self::$printed[ $type ] = true;
+				}
 				$json_ld_string .= $this->build_json_ld_schema_script_tag( $json_ld, $type, $creations, $post_id );
 			}
 		}
@@ -415,6 +675,8 @@ class JSON_LD_Runtime extends Plugin {
 		if ( empty( $post_data ) || post_password_required( $post_data ) ) {
 			return;
 		}
+
+		self::$head_ran = true;
 
 		// Find all Create cards attached to post.
 		$card_ids = $this->find_create_cards( $post_data->post_content );

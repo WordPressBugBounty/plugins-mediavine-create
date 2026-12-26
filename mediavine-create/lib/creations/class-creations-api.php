@@ -143,6 +143,35 @@ class Creations_API extends Creations {
 	}
 
 	/**
+	 * Checks a card's own print layout on an editor write.
+	 *
+	 * Clearing it is always allowed. A new choice needs the plan, and a layout
+	 * that prints this type of card. Anything else leaves the stored choice
+	 * alone, so it survives a downgrade or a removed layout.
+	 *
+	 * @param array       $data   Request params.
+	 * @param object|null $stored Card being updated, if any.
+	 * @return array
+	 */
+	private static function restrict_print_layout( array $data, $stored = null ) {
+		if ( empty( $data['print_layout'] ) ) {
+			return $data;
+		}
+
+		$type = $stored && ! empty( $stored->type ) ? $stored->type : ( isset( $data['type'] ) ? $data['type'] : '' );
+		if (
+			! in_array( $type, Print_Layouts::CARD_TYPES, true )
+			|| ! GateKeeper::can_access( GateKeeper::FEATURE_PRINT_CARD_LAYOUT )
+			|| '' === Print_Layouts::sanitize_layout_slug( $data['print_layout'], $type )
+			|| ! GateKeeper::can_access_print_layout( $data['print_layout'], $type )
+		) {
+			unset( $data['print_layout'] );
+		}
+
+		return $data;
+	}
+
+	/**
 	 * Whether a post's title may be shown to the current reader.
 	 *
 	 * @param int $post_id Post ID.
@@ -155,6 +184,7 @@ class Creations_API extends Creations {
 
 	public function create( \WP_REST_Request $request, \WP_REST_Response $response ) {
 		$params = $this->restrict_editor_fields( $request->get_params() );
+		$params = self::restrict_print_layout( $params );
 		$params = $this->sideload_external_thumbnails( $params );
 		do_action( 'mv_pre_create_card', $params );
 		if ( ! empty( $params['type'] ) ) {
@@ -217,6 +247,7 @@ class Creations_API extends Creations {
 		$data   = $request->get_params();
 		$stored = ! empty( $data['id'] ) ? self::$models_v2->mv_creations->find_one_by_id( intval( $data['id'] ) ) : null;
 		$data   = self::restrict_editor_fields( $data, $stored ? $stored->canonical_post_id : null );
+		$data   = self::restrict_print_layout( $data, $stored );
 
 		$remove_original_object_id = apply_filters( 'mv_create_dbi_update_remove_original_object_id', true );
 		if ( $remove_original_object_id ) {
@@ -613,6 +644,16 @@ class Creations_API extends Creations {
 			$product->thumbnail_uri = Products_Map::get_correct_thumbnail_src( $product );
 		}
 
+		return self::bind_display_fields( $creation );
+	}
+
+	/**
+	 * Add the image address, term names and post titles a card's own columns point at.
+	 *
+	 * @param object $creation Card.
+	 * @return object
+	 */
+	private static function bind_display_fields( $creation ) {
 		$creation->thumbnail_uri       = ! empty( $creation->thumbnail_id ) ? \wp_get_attachment_url( $creation->thumbnail_id ) : '';
 		$creation->category_name       = self::$api_services->get_term_name( $creation->category ?? null );
 		$creation->secondary_term_name = self::$api_services->get_term_name( $creation->secondary_term ?? null );
@@ -634,6 +675,98 @@ class Creations_API extends Creations {
 		return $creation;
 	}
 
+	/**
+	 * Columns that are never unpublished edits: Create keeps them up to date itself.
+	 */
+	const LIVE_FIELDS = [
+		'id',
+		'object_id',
+		'original_object_id',
+		'original_post_id',
+		'associated_posts',
+		'type',
+		'created',
+		'rating',
+		'rating_count',
+		'published',
+		'json_ld',
+	];
+
+	/**
+	 * A card as last published, in the shape the single-card route returns.
+	 *
+	 * The row and its supplies, products, nutrition and list items hold edits
+	 * the publisher may not have published, so readers get all of those from
+	 * the published copy. A column that copy doesn't have is null, never the
+	 * row's value.
+	 *
+	 * @param object $row Card row.
+	 * @return object|null Null when the published copy can't be read.
+	 */
+	private static function as_published( $row ) {
+		$published = json_decode( $row->published ?: '', false );
+		if ( ! is_object( $published ) ) {
+			return null;
+		}
+
+		$creation = new \stdClass();
+		foreach ( array_keys( get_object_vars( $row ) ) as $field ) {
+			$creation->{$field} = in_array( $field, self::LIVE_FIELDS, true ) ? $row->{$field} : ( $published->{$field} ?? null );
+		}
+
+		$home                        = self::current_home_post( (int) ( $published->canonical_post_id ?? 0 ), $row, 0 );
+		$creation->canonical_post_id = $home ? (string) $home : null;
+
+		// Publishing splits times into units; this route sends seconds.
+		foreach ( [ 'prep_time', 'active_time', 'additional_time', 'total_time' ] as $field ) {
+			if ( is_object( $creation->{$field} ?? null ) ) {
+				$creation->{$field} = isset( $creation->{$field}->original ) ? (string) $creation->{$field}->original : null;
+			}
+		}
+
+		// A new rating stamps the published copy with a unix time.
+		if ( is_numeric( $creation->modified ?? null ) ) {
+			$creation->modified = gmdate( 'Y-m-d H:i:s', (int) $creation->modified );
+		}
+
+		$creation->supplies = [];
+		foreach ( [ 'ingredients', 'materials', 'tools' ] as $type ) {
+			$creation->supplies = array_merge( $creation->supplies, self::ungroup_supplies( $published->{$type} ?? [] ) );
+		}
+		$creation->nutrition = $published->nutrition ?? [];
+		$creation->products  = $published->products ?? [];
+		$creation->relations = $published->list_items ?? [];
+
+		return self::bind_display_fields( $creation );
+	}
+
+	/**
+	 * Flatten published supplies (group => rows) into one list, by position.
+	 *
+	 * @param object|array $groups Published groups.
+	 * @return object[]
+	 */
+	private static function ungroup_supplies( $groups ) {
+		$rows = [];
+		foreach ( (array) $groups as $group ) {
+			foreach ( (array) $group as $row ) {
+				$rows[] = (object) $row;
+			}
+		}
+
+		// Rows can share a position, and PHP 7.4 doesn't keep the order of equal items.
+		$positions = array_map(
+			function ( $row ) {
+				return (int) ( $row->position ?? 0 );
+			},
+			$rows
+		);
+		$order     = array_keys( $rows );
+		array_multisort( $positions, $order, $rows );
+
+		return $rows;
+	}
+
 	public function find_one_by_object_id( \WP_REST_Request $request, \WP_REST_Response $response ) {
 		$creation = self::$models_v2->mv_creations->find_one(
 			[
@@ -649,6 +782,9 @@ class Creations_API extends Creations {
 	/**
 	 * Get pagination details for create cards neighboring given card.
 	 *
+	 * Only the editor uses these. The neighbors can be cards nobody else may
+	 * see, so readers get an empty list.
+	 *
 	 * @param Request  $request
 	 * @param Response $response
 	 * @return Response $response
@@ -662,7 +798,8 @@ class Creations_API extends Creations {
 			$creation = $creation['data'];
 		}
 
-		$args = [
+		$can_edit = \Mediavine\Permissions::is_user_authorized();
+		$args     = [
 			'table'  => 'mv_creations',
 			'fields' => [ 'id', 'object_id', 'title', 'type' ],
 		];
@@ -670,14 +807,14 @@ class Creations_API extends Creations {
 		if ( is_array( $creation ) ) {
 			$args['id']        = $creation['id'];
 			$args['type']      = $creation['type'];
-			$creation['links'] = Paginator::make_links( $args );
+			$creation['links'] = $can_edit ? Paginator::make_links( $args ) : [];
 		}
 
 		if ( is_object( $creation ) ) {
 			$args['id']   = $creation->id;
 			$args['type'] = $creation->type;
 
-			$creation->links = Paginator::make_links( $args );
+			$creation->links = $can_edit ? Paginator::make_links( $args ) : [];
 		}
 
 		return API_Services::set_response_data( $creation, $response );
@@ -704,7 +841,8 @@ class Creations_API extends Creations {
 		// Authorized Create editors still receive drafts — the admin editor
 		// loads them for editing. Create Studio forwards the token a
 		// password-protected post gave an unlocked reader, so Interactive Mode
-		// can load the card for them.
+		// can load the card for them. Everyone but editors gets the card as last
+		// published, never edits still waiting to be published.
 		$creation = self::find_public( $params['id'], (string) $request->get_header( 'x-create-card-access' ) );
 		if ( empty( $creation ) ) {
 			return new \WP_Error( 404, __( 'The Create Card could not be found', 'mediavine-create' ), [ 'request_params' => $params ] );
@@ -712,7 +850,11 @@ class Creations_API extends Creations {
 
 		$creation = \Mediavine\Create\Publish::maybe_republish( $creation );
 
-		$creation->relations = Relations::get_creation_relations( $params['id'] );
+		$can_edit = \Mediavine\Permissions::is_user_authorized();
+		$creation = $can_edit ? static::bind_creation_relationships( $creation ) : self::as_published( $creation );
+		if ( empty( $creation ) ) {
+			return new \WP_Error( 404, __( 'The Create Card could not be found', 'mediavine-create' ), [ 'request_params' => $params ] );
+		}
 
 		if ( ! empty( $creation->pinterest_img_id ) ) {
 			$creation->pinterest_img_uri = wp_get_attachment_url( $creation->pinterest_img_id );
@@ -722,9 +864,7 @@ class Creations_API extends Creations {
 			$creation->canonical_post_permalink = get_permalink( $creation->canonical_post_id );
 		}
 
-		$creation = static::bind_creation_relationships( $creation );
-
-		if ( ! empty( $creation->custom_fields ) ) {
+		if ( ! empty( $creation->custom_fields ) && is_string( $creation->custom_fields ) ) {
 			$creation->custom_fields = json_decode($creation->custom_fields ?: '{}');
 		}
 
@@ -737,8 +877,8 @@ class Creations_API extends Creations {
 		// Editors always get the automatic amounts (the editor shows them next to a card set to Off, and
 		// reads them while the site setting is off). Everyone else, Create Studio included, gets them
 		// only when unit conversion is actually on for this card.
-		if ( 'recipe' === $creation->type && (
-			\Mediavine\Permissions::is_user_authorized()
+		if ( 'recipe' === $creation->type && ( $can_edit || $creation->supplies ) && (
+			$can_edit
 				? (
 					GateKeeper::can_access( GateKeeper::FEATURE_UNIT_CONVERSION ) &&
 					! Settings::get_setting( 'mv_create_unit_conversion_force_off', false ) &&
@@ -746,11 +886,12 @@ class Creations_API extends Creations {
 				)
 				: Creations_Views::feature_active_for_card( $creation, 'unit_conversion' )
 		) ) {
-			$conversion_data = Creations_Views::get_unit_conversion_data( intval( $creation->id ) );
-			$conversion_data = Unit_Conversion::get_instance()->apply_overrides(
-				$conversion_data,
-				(array) Supplies::get_creation_supplies( intval( $creation->id ), 'ingredients' )
+			$ingredients     = $can_edit ? (array) Supplies::get_creation_supplies( intval( $creation->id ), 'ingredients' ) : $creation->supplies;
+			$conversion_data = Creations_Views::get_unit_conversion_data(
+				intval( $creation->id ),
+				$can_edit ? null : [ array_map( 'get_object_vars', $ingredients ) ]
 			);
+			$conversion_data = Unit_Conversion::get_instance()->apply_overrides( $conversion_data, $ingredients );
 			if ( ! empty( $conversion_data ) ) {
 				$creation->unit_conversions = $conversion_data;
 			}

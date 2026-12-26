@@ -874,7 +874,7 @@ The print layout registry. Relabel or describe layouts, or remove ones you never
 
 **Parameters**
 
-- `$layouts` Slug => `{label, reader_label (the short name readers see in the Print Picker; defaults to label), description, orientation (portrait|landscape), group (quick|binder|pdf), image_size, photo (whether it has a photo slot; defaults to whether it sets image_size)}`
+- `$layouts` Slug => `{label, reader_label (the short name readers see in the Print Picker; defaults to label), description, orientation (portrait|landscape), group (quick|binder|pdf), image_size, photo (whether it has a photo slot; defaults to whether it sets image_size), card_types (the cards it prints: `recipe`, `diy` or both; defaults to `recipe`), howto_description (its description for How-Tos, where that differs)}`
 
 **Returns**
 
@@ -909,7 +909,7 @@ apply_filters( 'cre_create_print_payload', $payload, $creation, $resolved ) : ar
 
 Applied in `lib/print/class-print-payload.php` (`Print_Payload::build()`), used by the print page for every layout but Classic
 
-The data a print layout renders from: the card (from its published version only), branding, QR code, translated strings and page flags. It reaches the page as JSON; text is escaped and HTML fields are re-sanitized to inline-only markup by the print script, so keep any HTML you add simple.
+The data a print layout renders from: the card (from its published version only), branding, QR code, translated strings and page flags. It reaches the page as JSON; text is escaped and HTML fields are re-sanitized to inline-only markup by the print script, so keep any HTML you add simple. Products whose link goes to Amazon are flagged `amazon` (again after this filter): their link works on screen but is left off paper and PDFs.
 
 **Parameters**
 

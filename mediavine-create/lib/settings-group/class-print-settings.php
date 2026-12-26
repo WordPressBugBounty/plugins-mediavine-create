@@ -299,6 +299,96 @@ class Print_Settings implements Settings_Group {
 					'dependent_on'  => Print_Layouts::SETTING_QR,
 				],
 			],
+			// How-To cards: their own choice, so recipe layouts never change them (CRE-409).
+			[
+				'slug'  => Print_Layouts::SETTING_HOWTO_MODE,
+				'value' => Print_Layouts::DEFAULT_HOWTO_MODE,
+				'group' => $group,
+				'order' => 120,
+				'data'  => [
+					'type'          => 'select',
+					'subgroup'      => self::SUBGROUP,
+					'label'         => __( 'How Readers Print How-Tos', 'mediavine-create' ),
+					'instructions'  => __( 'The same three choices as recipes, for your How-To cards.', 'mediavine-create' ),
+					'default_label' => __( 'Use the classic print page', 'mediavine-create' ),
+					'gated'         => GateKeeper::FEATURE_PRINT_HOWTO,
+					'options'       => [
+						[
+							'label'       => __( 'Use the classic print page', 'mediavine-create' ),
+							'value'       => Print_Layouts::MODE_CLASSIC,
+							'description' => __( 'Readers get the original print page for How-Tos.', 'mediavine-create' ),
+						],
+						[
+							'label'       => __( 'Choose for the reader', 'mediavine-create' ),
+							'value'       => Print_Layouts::MODE_CHOOSE,
+							'gated'       => GateKeeper::FEATURE_PRINT_HOWTO,
+							'description' => __( 'Print gives every reader the layout you pick.', 'mediavine-create' ),
+						],
+						[
+							'label'       => __( 'Let readers choose', 'mediavine-create' ),
+							'value'       => Print_Layouts::MODE_PICKER,
+							'gated'       => GateKeeper::FEATURE_PRINT_HOWTO,
+							'description' => __( 'The print page opens with the Print Picker: readers pick from layouts you offer.', 'mediavine-create' ),
+						],
+					],
+				],
+			],
+			[
+				'slug'  => Print_Layouts::SETTING_HOWTO_LAYOUT,
+				'value' => Print_Layouts::DEFAULT_HOWTO_LAYOUT,
+				'group' => $group,
+				'order' => 130,
+				'data'  => [
+					'type'               => 'select',
+					'subgroup'           => self::SUBGROUP,
+					'label'              => __( 'How-To Layout', 'mediavine-create' ),
+					'instructions'       => __( 'The layout readers get when they print a How-To, or the one the Print Picker starts on.', 'mediavine-create' ),
+					'default_label'      => __( 'Photo steps', 'mediavine-create' ),
+					'gated'              => GateKeeper::FEATURE_PRINT_HOWTO,
+					'dependent_on_value' => [
+						'slug'  => Print_Layouts::SETTING_HOWTO_MODE,
+						'oneOf' => [ Print_Layouts::MODE_CHOOSE, Print_Layouts::MODE_PICKER ],
+					],
+					'options'            => Print_Layouts::setting_options( null, Print_Layouts::HOWTO ),
+					'groups'             => Print_Layouts::setting_groups(),
+				],
+			],
+			[
+				'slug'  => Print_Layouts::SETTING_HOWTO_OFFERED,
+				'value' => wp_json_encode( Print_Layouts::DEFAULT_HOWTO_OFFERED ),
+				'group' => $group,
+				'order' => 140,
+				'data'  => [
+					'type'               => 'multiselect',
+					'subgroup'           => self::SUBGROUP,
+					'label'              => __( 'How-To Layouts Readers Can Choose From', 'mediavine-create' ),
+					'instructions'       => __( 'The layouts offered in the Print Picker on How-Tos. Offer at least one. Pattern suits knitting, crochet and sewing, and Activity suits crafts and classrooms, so add them if that’s what you publish.', 'mediavine-create' ),
+					'default_label'      => __( 'Ink saver, Two-column, Large print, Photo steps, Project', 'mediavine-create' ),
+					'gated'              => GateKeeper::FEATURE_PRINT_HOWTO,
+					'dependent_on_value' => [
+						'slug'  => Print_Layouts::SETTING_HOWTO_MODE,
+						'oneOf' => [ Print_Layouts::MODE_PICKER ],
+					],
+					'options'            => Print_Layouts::setting_options( null, Print_Layouts::HOWTO ),
+					'groups'             => Print_Layouts::setting_groups(),
+				],
+			],
+			[
+				'slug'  => Print_Layouts::SETTING_HOWTO_QR_TEXT,
+				'value' => '',
+				'group' => $group,
+				'order' => 150,
+				'data'  => [
+					'type'          => 'text',
+					'subgroup'      => self::SUBGROUP,
+					'label'         => __( 'QR Code Text on How-Tos', 'mediavine-create' ),
+					'instructions'  => __( 'If left blank, "Scan to see the photos up close, ask a question or rate this project." will display.', 'mediavine-create' ),
+					'default_label' => Print_Payload::default_qr_text( Print_Layouts::HOWTO ),
+					'placeholder'   => Print_Payload::default_qr_text( Print_Layouts::HOWTO ),
+					'gated'         => GateKeeper::FEATURE_PRINT_HOWTO,
+					'dependent_on'  => Print_Layouts::SETTING_QR,
+				],
+			],
 		];
 	}
 
@@ -321,6 +411,9 @@ class Print_Settings implements Settings_Group {
 				Print_Layouts::SETTING_LOGO,
 				Print_Layouts::SETTING_ACCENT_COLOR,
 				Print_Layouts::SETTING_HEADING_COLOR,
+				Print_Layouts::SETTING_HOWTO_MODE,
+				Print_Layouts::SETTING_HOWTO_LAYOUT,
+				Print_Layouts::SETTING_HOWTO_OFFERED,
 			],
 			true
 		);
@@ -361,6 +454,17 @@ class Print_Settings implements Settings_Group {
 				// offered + default as separate debounced writes, so checking it
 				// here would race and could overwrite a fresh "Make default".
 				return self::allowlist( $value, Print_Layouts::get_slugs(), Print_Layouts::DEFAULT_PICKER_DEFAULT );
+
+			case Print_Layouts::SETTING_HOWTO_MODE:
+				return self::allowlist( $value, [ Print_Layouts::MODE_CHOOSE, Print_Layouts::MODE_PICKER, Print_Layouts::MODE_CLASSIC ], Print_Layouts::DEFAULT_HOWTO_MODE );
+
+			case Print_Layouts::SETTING_HOWTO_LAYOUT:
+				return self::allowlist( $value, Print_Layouts::get_slugs( null, null, Print_Layouts::HOWTO ), Print_Layouts::DEFAULT_HOWTO_LAYOUT );
+
+			case Print_Layouts::SETTING_HOWTO_OFFERED:
+				$offered = Print_Layouts::decode_layout_list( $value, Print_Layouts::HOWTO );
+
+				return wp_json_encode( $offered ? $offered : Print_Layouts::DEFAULT_HOWTO_OFFERED );
 
 			case Print_Layouts::SETTING_LOGO:
 				$id = absint( $value );

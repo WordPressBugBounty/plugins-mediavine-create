@@ -1,0 +1,1467 @@
+/**
+ * Recipe index (mv/recipe-index).
+ *
+ * Fonts, sizes and link colors come from the theme. Lines and quiet
+ * backgrounds are mixes of the text color, so they suit light and dark themes.
+ * Everything answers to the block's own width, not the window's.
+ */
+.cre-ri-inner {
+	--cre-ri-line: color-mix(in srgb, currentColor 22%, transparent);
+	--cre-ri-soft: color-mix(in srgb, currentColor 7%, transparent);
+	--cre-ri-star: #c8a951;
+	--cre-ri-radius: 6px;
+	container: cre-ri / inline-size;
+	line-height: 1.5;
+}
+
+/* Some themes run wide blocks to the very edge of a phone. Keep 16px from it. */
+.cre-ri-inner > :is(.cre-ri-layout, .cre-ri-bar, .cre-ri-results) {
+	padding-inline: max(0px, 16px - (100vw - 100cqi) / 2);
+}
+
+/* Hello Elementor pulls wide blocks 80px out on each side, even where there is no room and the page would scroll sideways. */
+.hello-elementor-default .cre-ri.alignwide {
+	margin-inline: clamp(-80px, 50% - 50vw + 10px, 0px);
+}
+
+/* Others put the page in a box of its own color and run wide blocks to its edge. The script finds those. */
+.cre-ri-inner.cre-ri-boxed > :is(.cre-ri-layout, .cre-ri-bar, .cre-ri-results) {
+	padding-inline: clamp(16px, 2.5cqi, 32px);
+}
+
+.cre-ri-inner *,
+.cre-ri-inner *::before,
+.cre-ri-inner *::after {
+	box-sizing: border-box;
+}
+
+.cre-ri-inner [hidden] {
+	display: none !important;
+}
+
+.cre-ri-inner .cre-ri-sr {
+	position: absolute !important;
+	width: 1px;
+	min-width: 0;
+	height: 1px;
+	min-height: 0;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* Written twice to win from themes that indent every list in a page. */
+.cre-ri-inner :is(ul, li):is(ul, li) {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.cre-ri-inner .cre-ri-form {
+	position: relative;
+	margin: 0;
+}
+
+.cre-ri-main {
+	min-width: 0;
+}
+
+.cre-ri-inner .cre-ri-heading {
+	margin: 0;
+	padding: 0;
+	font-size: 1.35em;
+	line-height: 1.25;
+}
+
+.cre-ri-n {
+	font-family: inherit;
+	font-size: 0.875em;
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+	opacity: 0.75;
+}
+
+.cre-ri-icon {
+	flex: none;
+	width: 20px;
+	height: 20px;
+}
+
+.cre-ri-inner :is(input, select, button, a, summary, ul):focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+/* Search box */
+
+.cre-ri-search {
+	display: flex;
+	gap: 10px;
+}
+
+.cre-ri-field {
+	position: relative;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.cre-ri-inner .cre-ri-input {
+	width: 100%;
+	max-width: none;
+	height: 50px;
+	margin: 0;
+	padding: 0 14px 0 48px;
+	border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+	border-radius: var(--cre-ri-radius);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	/* Under 16px, iPhones zoom the page on focus. */
+	font-size: max(16px, 1em);
+	line-height: 1.4;
+	box-shadow: none;
+	appearance: none;
+}
+
+.cre-ri-inner .cre-ri-input::placeholder {
+	color: inherit;
+	opacity: 0.65;
+}
+
+.cre-ri-inner .cre-ri-submit.cre-ri-submit.cre-ri-submit {
+	position: absolute;
+	inset-block: 1px;
+	inset-inline-start: 1px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 46px;
+	min-width: 0;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	color: inherit;
+	cursor: pointer;
+}
+
+.cre-ri-inner .cre-ri-open {
+	display: flex;
+	flex: none;
+	gap: 8px;
+	align-items: center;
+	height: 50px;
+	padding: 0 16px;
+	border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+	border-radius: var(--cre-ri-radius);
+	color: inherit;
+}
+
+/* Themes underline links in a page. */
+.cre-ri-inner .cre-ri-search .cre-ri-open {
+	text-decoration: none;
+}
+
+.cre-ri-inner .cre-ri-open:hover {
+	background: var(--cre-ri-soft);
+}
+
+.cre-ri-open[data-count]::after {
+	content: attr(data-count);
+	min-width: 22px;
+	padding: 0 6px;
+	border: 1px solid currentColor;
+	border-radius: 99px;
+	font-size: 13px;
+	line-height: 20px;
+	text-align: center;
+}
+
+@container cre-ri (max-width: 420px) {
+	.cre-ri-open > span {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+}
+
+/* Chips */
+
+/* Named three times: some themes style every button with long selectors. */
+.cre-ri-inner .cre-ri-chip.cre-ri-chip.cre-ri-chip {
+	display: inline-flex;
+	flex: none;
+	gap: 7px;
+	align-items: center;
+	width: auto;
+	min-width: 0;
+	min-height: 42px;
+	margin: 0;
+	padding: 0 15px;
+	border: 1px solid var(--cre-ri-line);
+	border-radius: 99px;
+	background: transparent;
+	box-shadow: none;
+	color: inherit;
+	font: inherit;
+	font-size: 0.94em;
+	font-weight: 400;
+	letter-spacing: normal;
+	line-height: 1.2;
+	text-transform: none;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.cre-ri-inner .cre-ri-chip.cre-ri-chip.cre-ri-chip:hover {
+	border-color: currentColor;
+	background: transparent;
+	color: inherit;
+}
+
+.cre-ri-inner .cre-ri-chip.cre-ri-chip.cre-ri-chip[aria-pressed="true"] {
+	border-color: currentColor;
+	background: color-mix(in srgb, currentColor 14%, transparent);
+	font-weight: 600;
+	/* Bold is wider; keep the row from moving. */
+	letter-spacing: -0.015em;
+}
+
+.cre-ri-inner .cre-ri-chip.cre-ri-chip.cre-ri-chip:disabled {
+	border-color: var(--cre-ri-line);
+	opacity: 0.45;
+	cursor: default;
+}
+
+.cre-ri-inner .cre-ri-tag.cre-ri-tag.cre-ri-chip.cre-ri-chip {
+	min-height: 38px;
+	padding-inline-end: 9px;
+	border-color: transparent;
+	background: var(--cre-ri-soft);
+}
+
+.cre-ri-inner .cre-ri-tag.cre-ri-tag.cre-ri-chip.cre-ri-chip:hover {
+	background: var(--cre-ri-soft);
+}
+
+.cre-ri-tag .cre-ri-icon {
+	width: 18px;
+	height: 18px;
+}
+
+.cre-ri-quick,
+.cre-ri-scroll,
+.cre-ri-names > ul,
+.cre-ri-tiles > ul,
+.cre-ri-row > .cre-ri-items {
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scrollbar-width: none;
+}
+
+:is(.cre-ri-quick, .cre-ri-scroll, .cre-ri-names > ul, .cre-ri-tiles > ul, .cre-ri-row > .cre-ri-items, .cre-ri-strip .cre-ri-items)::-webkit-scrollbar {
+	display: none;
+}
+
+.cre-ri-quick,
+.cre-ri-scroll {
+	display: flex;
+	gap: 8px;
+	/* Room for focus rings inside the scrolling row. */
+	margin-inline: -4px;
+	padding: 4px;
+}
+
+/* That room is for the ring alone: otherwise what scrolls ends where the content does, and passes right under the line of courses. */
+.cre-ri-inner :is(.cre-ri-quick, .cre-ri-scroll, .cre-ri-tiles > ul, .cre-ri-row > .cre-ri-items):not(:has(:focus-visible)) {
+	clip-path: inset(0 4px);
+}
+
+.cre-ri-quick {
+	margin-top: 10px;
+}
+
+.cre-ri-quick:empty,
+.cre-ri-names:empty,
+.cre-ri-names:empty + .cre-ri-find {
+	display: none;
+}
+
+.cre-ri-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	margin-top: 14px;
+}
+
+.cre-ri-inner .cre-ri-clear {
+	padding: 9px 4px;
+	font-size: 0.94em;
+}
+
+.cre-ri-narrow {
+	margin-top: 14px;
+}
+
+.cre-ri-narrow-label {
+	font-size: 0.9em;
+	opacity: 0.8;
+}
+
+@container cre-ri (min-width: 700px) {
+	.cre-ri-scroll {
+		flex-wrap: wrap;
+	}
+}
+
+/* Ingredients */
+
+.cre-ri-pantry {
+	margin-top: 22px;
+}
+
+.cre-ri-inner .cre-ri-picker {
+	position: relative;
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	max-width: 460px;
+	margin-top: 10px;
+}
+
+.cre-ri-inner .cre-ri-picker .cre-ri-input {
+	flex: 1 1 auto;
+	min-width: 0;
+	padding-inline: 14px;
+}
+
+.cre-ri-inner .cre-ri-pick.cre-ri-pick.cre-ri-chip.cre-ri-chip {
+	min-height: 50px;
+	border-color: color-mix(in srgb, currentColor 50%, transparent);
+	border-radius: var(--cre-ri-radius);
+}
+
+.cre-ri-inner .cre-ri-suggestions {
+	position: absolute;
+	z-index: 20;
+	inset: calc(100% + 4px) 0 auto;
+	padding: 4px;
+	overflow: hidden;
+	border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+	border-radius: var(--cre-ri-radius);
+	background: var(--cre-ri-page, var(--wp--preset--color--base, Canvas));
+	box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+}
+
+.cre-ri-inner .cre-ri-suggestions li {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 6px 12px;
+	border-radius: 4px;
+	line-height: 1.3;
+	cursor: pointer;
+}
+
+.cre-ri-inner .cre-ri-suggestions li:is(:hover, [aria-selected="true"]):not([aria-disabled]) {
+	background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.cre-ri-inner .cre-ri-suggestions li[aria-disabled] {
+	opacity: 0.75;
+	cursor: default;
+}
+
+.cre-ri-picked {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 10px;
+}
+
+.cre-ri-picked > .cre-ri-scroll {
+	flex: 1 1 100%;
+	min-width: 0;
+}
+
+.cre-ri-picked:empty {
+	display: none;
+}
+
+.cre-ri-leave {
+	margin-top: 10px;
+}
+
+.cre-ri-inner .cre-ri-leave summary {
+	width: fit-content;
+	padding: 10px 0;
+	font-size: 0.94em;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.cre-ri-leave .cre-ri-picker {
+	margin-top: 4px;
+}
+
+.cre-ri-inner .cre-ri-caution {
+	max-width: 60ch;
+	margin: 10px 0 0;
+	font-size: 0.875em;
+}
+
+.cre-ri-inner .cre-ri-lacks {
+	margin: 4px 0 0;
+	font-size: 0.875em;
+	line-height: 1.35;
+	opacity: 0.8;
+}
+
+/* Filter panel. Hidden until its button is pressed; :target opens it without JavaScript. */
+
+.cre-ri-panel {
+	display: none;
+}
+
+.cre-ri-panel:target,
+.cre-ri-dialog .cre-ri-panel {
+	display: block;
+}
+
+.cre-ri-panel:target {
+	margin-bottom: 24px;
+}
+
+.cre-ri-groups {
+	display: grid;
+	gap: 26px;
+}
+
+.cre-ri-inner .cre-ri-group {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.cre-ri-inner .cre-ri-group legend {
+	margin: 0 0 6px;
+	padding: 0;
+	font-size: 1em;
+	font-weight: 600;
+}
+
+.cre-ri-inner .cre-ri-check {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	min-height: 36px;
+	margin: 0;
+	font-size: 0.97em;
+	font-weight: 400;
+	line-height: 1.3;
+	cursor: pointer;
+}
+
+.cre-ri-inner .cre-ri-check input {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	margin: 0;
+	accent-color: currentColor;
+}
+
+.cre-ri-check > span:nth-child(2) {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.cre-ri-check:hover > span:nth-child(2) {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.cre-ri-check:has(:disabled) {
+	opacity: 0.45;
+	cursor: default;
+}
+
+.cre-ri-check:has(:disabled) > span {
+	text-decoration: none !important;
+}
+
+.cre-ri-rest summary {
+	padding: 8px 0;
+	font-size: 0.94em;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+/* Lengths of time run from short to long, so they read as one scale. */
+.cre-ri-inner .cre-ri-group-time {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.cre-ri-inner .cre-ri-group-time legend {
+	float: left;
+	width: 100%;
+	margin-bottom: 0;
+}
+
+.cre-ri-inner .cre-ri-group-time .cre-ri-check {
+	position: relative;
+	min-height: 40px;
+	padding: 0 12px;
+	border: 1px solid var(--cre-ri-line);
+	border-radius: var(--cre-ri-radius);
+}
+
+.cre-ri-inner .cre-ri-group-time .cre-ri-check:has(:checked) {
+	border-color: currentColor;
+	background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.cre-ri-inner .cre-ri-group-time .cre-ri-check:has(:focus-visible) {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+.cre-ri-inner .cre-ri-group-time input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+	cursor: inherit;
+}
+
+.cre-ri-foot {
+	display: flex;
+	gap: 16px;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: 18px;
+}
+
+.cre-ri-inner .cre-ri-show {
+	min-height: 46px;
+	margin: 0;
+	padding: 0 22px;
+	font-size: 1em;
+	cursor: pointer;
+}
+
+/* Opened as a sheet on phones and a window elsewhere */
+
+.cre-ri-inner .cre-ri-dialog {
+	/* --cre-ri-page is the theme's page color, found by the script. */
+	width: 100%;
+	max-width: none;
+	max-height: 86dvh;
+	margin: auto 0 0;
+	padding: 0;
+	overflow: hidden;
+	border: 0;
+	border-radius: 14px 14px 0 0;
+	background: var(--cre-ri-page, var(--wp--preset--color--base, Canvas));
+	color: inherit;
+}
+
+.cre-ri-dialog[open] {
+	display: flex;
+	flex-direction: column;
+}
+
+.cre-ri-dialog::backdrop {
+	background: rgb(0 0 0 / 0.45);
+}
+
+.cre-ri-inner .cre-ri-close {
+	position: absolute;
+	z-index: 1;
+	top: 8px;
+	inset-inline-end: 8px;
+	width: 44px;
+	min-width: 0;
+	height: 44px;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	box-shadow: none;
+	color: inherit;
+	font: 28px/1 sans-serif;
+	cursor: pointer;
+}
+
+.cre-ri-inner .cre-ri-close:hover {
+	background: var(--cre-ri-soft);
+}
+
+.cre-ri-dialog .cre-ri-panel {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	margin: 0;
+}
+
+.cre-ri-dialog .cre-ri-groups {
+	padding: 20px 20px 24px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+.cre-ri-dialog .cre-ri-foot {
+	flex: none;
+	margin: 0;
+	padding: 10px 20px max(10px, env(safe-area-inset-bottom));
+	border-top: 1px solid var(--cre-ri-line);
+}
+
+.cre-ri-inner .cre-ri-dialog .cre-ri-check {
+	min-height: 44px;
+}
+
+@media (min-width: 700px) {
+	.cre-ri-inner .cre-ri-dialog {
+		width: 680px;
+		margin: auto;
+		border-radius: 10px;
+	}
+
+	.cre-ri-dialog .cre-ri-groups {
+		grid-template-columns: 1fr 1fr;
+		gap: 26px 40px;
+	}
+
+	.cre-ri-inner .cre-ri-dialog .cre-ri-group-time {
+		grid-column: 1 / -1;
+	}
+
+	.cre-ri-inner .cre-ri-dialog .cre-ri-check {
+		min-height: 36px;
+	}
+}
+
+/* Beside the results, when the block itself is wide enough for both */
+
+@container cre-ri (min-width: 820px) {
+	.cre-ri-has-side .cre-ri-layout {
+		display: grid;
+		grid-template-columns: 232px minmax(0, 1fr);
+		gap: 44px;
+		align-items: start;
+	}
+
+	.cre-ri-has-side .cre-ri-layout > .cre-ri-panel {
+		display: block;
+		margin: 0;
+	}
+
+	/* Stays in view, clear of what the script finds at the top and bottom of the window. */
+	.cre-ri-has-side .cre-ri-layout > .cre-ri-panel.is-kept {
+		position: sticky;
+		top: calc(var(--cre-ri-over, 0px) + 12px);
+		max-height: max(200px, calc(100vh - var(--cre-ri-over, 0px) - var(--cre-ri-below, 0px) - 24px));
+		/* Room for focus rings, which would be cut off. */
+		margin: -4px;
+		padding: 4px;
+		overflow-y: auto;
+		scrollbar-width: thin;
+		transition: top 0.2s, max-height 0.2s;
+	}
+
+	.cre-ri-has-side .cre-ri-main:only-child {
+		grid-column: 2;
+	}
+
+	/* The list already holds these. */
+	.cre-ri-has-side .cre-ri-open,
+	.cre-ri-has-side .cre-ri-quick,
+	.cre-ri-has-side .cre-ri-layout > .cre-ri-panel .cre-ri-foot {
+		display: none;
+	}
+}
+
+/* Courses */
+
+.cre-ri-tiles {
+	margin-top: 20px;
+}
+
+.cre-ri-inner .cre-ri-tiles > ul {
+	display: grid;
+	grid-auto-columns: 100px;
+	grid-auto-flow: column;
+	gap: 12px;
+}
+
+.cre-ri-inner .cre-ri-tiles > ul {
+	/* Some themes indent every list in a page. */
+	margin: 0 -4px;
+	padding: 4px;
+}
+
+.cre-ri-inner .cre-ri-tiles a {
+	display: block;
+	color: inherit;
+	line-height: 1.3;
+	text-decoration: none;
+}
+
+.cre-ri-inner .cre-ri-tiles .cre-ri-photo {
+	margin-bottom: 8px;
+}
+
+.cre-ri-tile-name {
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.cre-ri-tiles a:hover .cre-ri-tile-name {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.cre-ri-follow {
+	position: relative;
+	margin-top: 8px;
+}
+
+.cre-ri-names > ul {
+	position: relative;
+	display: flex;
+	gap: 22px;
+	border-bottom: 1px solid var(--cre-ri-line);
+}
+
+.cre-ri-inner .cre-ri-names > ul {
+	margin: 0;
+	padding: 0;
+}
+
+.cre-ri-inner .cre-ri-names :is(a, .cre-ri-off) {
+	display: flex;
+	gap: 5px;
+	align-items: center;
+	min-height: 46px;
+	border-bottom: 3px solid transparent;
+	color: inherit;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.cre-ri-inner .cre-ri-names a:hover {
+	border-color: var(--cre-ri-line);
+}
+
+.cre-ri-inner .cre-ri-names a[aria-current] {
+	border-color: currentColor;
+}
+
+.cre-ri-inner .cre-ri-names a:focus-visible {
+	outline-offset: -3px;
+}
+
+.cre-ri-off {
+	opacity: 0.45;
+}
+
+.cre-ri-follow.is-stuck {
+	position: sticky;
+	z-index: 5;
+	top: var(--cre-ri-top, 0);
+}
+
+/* Only while recipes pass under it, so a page with a picture behind it stays whole. */
+.cre-ri-follow.is-stuck.is-fixed {
+	background: var(--cre-ri-page, var(--wp--preset--color--base, Canvas));
+}
+
+/* Search at the end of that line, once it follows. The courses pass under it, and the last one can still be scrolled clear of it. */
+.cre-ri-follow {
+	--cre-ri-find: 74px;
+}
+
+.cre-ri-inner .cre-ri-follow.is-stuck .cre-ri-names > ul {
+	padding-inline-end: var(--cre-ri-find);
+	scroll-padding-inline: 24px var(--cre-ri-find);
+}
+
+.cre-ri-find {
+	position: absolute;
+	inset-block: 0 1px;
+	inset-inline-end: 0;
+	display: flex;
+	align-items: center;
+	background: var(--cre-ri-page, var(--wp--preset--color--base, Canvas));
+	visibility: hidden;
+}
+
+.cre-ri-find::before {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-end: 100%;
+	width: 28px;
+	background: linear-gradient(to left, var(--cre-ri-page, var(--wp--preset--color--base, Canvas)), transparent);
+	content: "";
+	pointer-events: none;
+}
+
+[dir="rtl"] .cre-ri-find::before {
+	transform: scaleX(-1);
+}
+
+:is(.is-fixed, .is-finding) > .cre-ri-find,
+.cre-ri-find:focus-within {
+	visibility: visible;
+}
+
+.cre-ri-inner :is(.cre-ri-find-open, .cre-ri-find-close):is(button):is(button):is(button) {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 46px;
+	min-width: 0;
+	height: 46px;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	color: inherit;
+	cursor: pointer;
+}
+
+.cre-ri-inner :is(.cre-ri-find-open, .cre-ri-find-close):focus-visible {
+	outline-offset: -3px;
+}
+
+.cre-ri-inner .cre-ri-find-close:is(button):is(button):is(button) {
+	width: auto;
+	padding: 0 4px 0 12px;
+	padding-inline: 12px 4px;
+	font: inherit;
+	font-size: 0.94em;
+	letter-spacing: normal;
+	text-transform: none;
+}
+
+.cre-ri-inner .cre-ri-find-box .cre-ri-input:focus-visible {
+	outline-offset: -2px;
+}
+
+/* There is a search on: the button is all that says so. */
+.cre-ri-find-open[data-on] {
+	box-shadow: inset 0 -3px currentColor !important;
+}
+
+.cre-ri-find-box {
+	position: relative;
+	display: none;
+	flex: 1 1 auto;
+	align-items: center;
+	min-width: 0;
+}
+
+.cre-ri-find-box > .cre-ri-icon {
+	position: absolute;
+	inset-inline-start: 11px;
+	pointer-events: none;
+}
+
+.cre-ri-inner .cre-ri-find-box .cre-ri-input {
+	height: 38px;
+	padding: 0 8px 0 38px;
+	padding-inline: 38px 8px;
+}
+
+.is-finding > .cre-ri-find {
+	inset-inline-start: 0;
+}
+
+.cre-ri-inner .is-finding .cre-ri-find-open:is(button):is(button):is(button) {
+	display: none;
+}
+
+.is-finding .cre-ri-find-box {
+	display: flex;
+}
+
+@container cre-ri (min-width: 620px) {
+	.cre-ri-follow {
+		--cre-ri-find: 272px;
+	}
+
+	.cre-ri-inner .cre-ri-follow > .cre-ri-find > button:is(button):is(button):is(button),
+	.cre-ri-inner .cre-ri-find-box .cre-ri-find-close:is(button):is(button):is(button) {
+		display: none;
+	}
+
+	.cre-ri-find-box {
+		display: flex;
+		width: 240px;
+	}
+}
+
+/* An ad between recipes stays under the line of courses, whatever its z-index. */
+.cre-ri-results {
+	isolation: isolate;
+}
+
+/* Someone tabbing back up shouldn't land behind it. */
+.cre-ri-follow.is-stuck ~ .cre-ri-results a {
+	scroll-margin-block: var(--cre-ri-under, 100px) 80px;
+}
+
+@container cre-ri (max-width: 420px) {
+	:is(.cre-ri-row .cre-ri-count, .cre-ri-tiles .cre-ri-n) {
+		display: none;
+	}
+}
+
+/* Rows to browse */
+
+.cre-ri-row {
+	margin-top: 36px;
+}
+
+.cre-ri-row-head {
+	display: flex;
+	gap: 16px;
+	align-items: baseline;
+	justify-content: space-between;
+	margin-bottom: 12px;
+}
+
+.cre-ri-row-head > a {
+	flex: none;
+	padding: 6px 0;
+	font-size: 0.94em;
+}
+
+.cre-ri-inner .cre-ri-row > .cre-ri-items {
+	display: grid;
+	grid-auto-columns: 43%;
+	grid-auto-flow: column;
+	gap: 14px;
+	margin-inline: -4px;
+	padding: 4px;
+	scroll-padding: 4px;
+	scroll-snap-type: x proximity;
+}
+
+.cre-ri-row .cre-ri-item {
+	scroll-snap-align: start;
+}
+
+@container cre-ri (min-width: 600px) {
+	.cre-ri-inner .cre-ri-row > .cre-ri-items {
+		grid-auto-columns: 29%;
+		gap: 20px;
+	}
+
+	.cre-ri-inner .cre-ri-tiles > ul {
+		grid-auto-columns: minmax(112px, 1fr);
+		gap: 16px;
+	}
+}
+
+@container cre-ri (min-width: 960px) {
+	.cre-ri-inner .cre-ri-row > .cre-ri-items {
+		grid-auto-columns: 21.3%;
+	}
+}
+
+.cre-ri-inner .cre-ri-all {
+	margin-top: 40px;
+}
+
+/* Above the theme's own search results: a row to swipe on phones, a grid with more room */
+
+.cre-ri-strip {
+	/* The theme may lay its results out as a grid or in columns. */
+	flex: 0 0 100%;
+	grid-column: 1 / -1;
+	clear: both;
+	box-sizing: border-box;
+	width: 100%;
+	margin-block: 16px 32px;
+	text-align: start;
+}
+
+.cre-ri-strip .cre-ri-results {
+	padding-bottom: 28px;
+	border-bottom: 1px solid var(--cre-ri-line);
+}
+
+.cre-ri-strip .cre-ri-heading {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.cre-ri-strip .cre-ri-inner .cre-ri-items {
+	display: grid;
+	grid-auto-columns: 43%;
+	grid-auto-flow: column;
+	gap: 14px;
+	margin-inline: -4px;
+	padding: 4px;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scroll-padding: 4px;
+	scroll-snap-type: x proximity;
+	scrollbar-width: none;
+}
+
+.cre-ri-strip .cre-ri-item {
+	scroll-snap-align: start;
+}
+
+@container cre-ri (min-width: 600px) {
+	.cre-ri-strip .cre-ri-inner .cre-ri-items {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		grid-auto-flow: row;
+		gap: 24px 20px;
+	}
+}
+
+.cre-ri-inner .cre-ri-everything {
+	margin: 0 0 14px;
+	font-size: 0.94em;
+	overflow-wrap: anywhere;
+}
+
+/* Count and order */
+
+.cre-ri-bar {
+	display: flex;
+	gap: 16px;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 44px;
+	margin: 12px 0;
+}
+
+/* A little under the line of courses, so that line has begun to follow. */
+.cre-ri-inner .cre-ri-bar {
+	scroll-margin-top: calc(var(--cre-ri-under, 100px) - 8px);
+}
+
+.cre-ri-inner .cre-ri-chosen {
+	scroll-margin-top: calc(var(--cre-ri-under, 100px) - 16px);
+}
+
+.cre-ri-all + .cre-ri-chosen + .cre-ri-bar {
+	margin-top: 2px;
+}
+
+.cre-ri-inner .cre-ri-status {
+	min-width: 0;
+	margin: 0;
+	font-size: 0.94em;
+	overflow-wrap: anywhere;
+}
+
+.cre-ri-inner .cre-ri-sort {
+	flex: none;
+	width: auto;
+	max-width: 180px;
+	height: 44px;
+	min-height: 0;
+	margin: 0;
+	padding: 0 22px 0 8px;
+	border: 0;
+	background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 9px center / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, currentColor 50%) right 4px center / 5px 5px no-repeat;
+	box-shadow: none;
+	color: inherit;
+	font: inherit;
+	font-size: max(16px, 0.94em);
+	text-overflow: ellipsis;
+	appearance: none;
+	cursor: pointer;
+}
+
+.cre-ri-sort option {
+	background: Canvas;
+	color: CanvasText;
+}
+
+/* Recipes */
+
+.cre-ri-results {
+	transition: opacity 0.15s;
+}
+
+.cre-ri-results:focus {
+	outline: none;
+}
+
+.cre-ri-results[aria-busy="true"] {
+	opacity: 0.45;
+}
+
+.cre-ri-inner .cre-ri-items {
+	display: grid;
+	/* Some themes indent every list in a page. */
+	margin: 0;
+	padding: 0;
+	gap: 28px 16px;
+}
+
+.cre-ri-inner .cre-ri-item {
+	position: relative;
+	min-width: 0;
+}
+
+/* Anything an ad network puts between recipes gets a full row, and the next recipes fill the one it cut short. */
+.cre-ri-results .cre-ri-items:has(> :not(.cre-ri-item)) {
+	grid-auto-flow: row dense;
+}
+
+/* Anything an ad network puts between recipes gets a full row. */
+.cre-ri-results .cre-ri-items > :not(.cre-ri-item) {
+	grid-column: 1 / -1;
+}
+
+.cre-ri-photo {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	aspect-ratio: 1;
+	overflow: hidden;
+	border-radius: var(--cre-ri-radius);
+	background: var(--cre-ri-soft);
+}
+
+.cre-ri-inner .cre-ri-photo .cre-ri-img {
+	display: block;
+	/* Some themes write the photo's own proportions into its style attribute. */
+	width: 100% !important;
+	max-width: none;
+	height: 100% !important;
+	margin: 0;
+	border-radius: 0;
+	object-fit: cover;
+}
+
+.cre-ri-no-photo {
+	width: 36px;
+	max-width: 50%;
+	height: 36px;
+	opacity: 0.4;
+}
+
+.cre-ri-inner .cre-ri-title {
+	margin: 0;
+	padding: 0;
+	font-size: 1.05em;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.cre-ri-inner .cre-ri-title a {
+	color: inherit;
+	text-decoration: none;
+}
+
+/* The whole card opens the recipe, with one link for keyboards and screen readers. */
+.cre-ri-inner .cre-ri-title a::after {
+	position: absolute;
+	inset: 0;
+	border-radius: var(--cre-ri-radius);
+	content: "";
+}
+
+.cre-ri-inner .cre-ri-title a:focus-visible {
+	outline: none;
+}
+
+.cre-ri-inner .cre-ri-title a:focus-visible::after {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+.cre-ri-item:hover .cre-ri-title a {
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 3px;
+}
+
+.cre-ri-inner .cre-ri-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 12px;
+	margin: 3px 0 0;
+	font-size: 0.875em;
+	line-height: 1.6;
+}
+
+.cre-ri-rating,
+.cre-ri-time {
+	white-space: nowrap;
+}
+
+.cre-ri-star {
+	color: var(--cre-ri-star);
+}
+
+.cre-ri-count {
+	opacity: 0.75;
+}
+
+.cre-ri-inner .cre-ri-description {
+	display: -webkit-box;
+	margin: 4px 0 0;
+	overflow: hidden;
+	font-size: 0.9em;
+	line-height: 1.5;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+/* Photo grid */
+
+.cre-ri-inner .cre-ri-grid {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+:is(.cre-ri-grid, .cre-ri-row, .cre-ri-strip) .cre-ri-text {
+	padding-top: 10px;
+}
+
+/* One very long name shouldn't stretch its whole row. */
+:is(.cre-ri-grid, .cre-ri-row, .cre-ri-strip) .cre-ri-title {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+}
+
+@container cre-ri (min-width: 600px) {
+	.cre-ri-inner .cre-ri-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		column-gap: 20px;
+	}
+}
+
+@container cre-ri (min-width: 960px) {
+	.cre-ri-inner:not(.cre-ri-has-side) .cre-ri-grid {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+
+/* Photo and text rows */
+
+.cre-ri-inner .cre-ri-rows {
+	gap: 0;
+}
+
+.cre-ri-inner .cre-ri-rows .cre-ri-item {
+	display: grid;
+	grid-template-columns: 112px minmax(0, 1fr);
+	gap: 14px;
+	align-items: center;
+	padding: 16px 0;
+	border-top: 1px solid var(--cre-ri-line);
+}
+
+@container cre-ri (min-width: 600px) {
+	.cre-ri-inner .cre-ri-rows .cre-ri-item {
+		grid-template-columns: 220px minmax(0, 1fr);
+		gap: 24px;
+		padding: 20px 0;
+	}
+
+	.cre-ri-rows .cre-ri-photo {
+		aspect-ratio: 4 / 3;
+	}
+
+	.cre-ri-inner .cre-ri-rows .cre-ri-title {
+		font-size: 1.3em;
+	}
+}
+
+/* Grouped by course */
+
+.cre-ri-section {
+	padding-top: 26px;
+}
+
+/* Themes set this for anything with an ID. */
+.cre-ri-inner .cre-ri-results .cre-ri-section:is(section) {
+	scroll-margin-top: calc(var(--cre-ri-under, 60px) - 16px);
+}
+
+.cre-ri-section > .cre-ri-heading {
+	margin-bottom: 14px;
+	font-size: 1.6em;
+}
+
+.cre-ri-section > .cre-ri-heading .cre-ri-n {
+	font-size: 0.6em;
+}
+
+.cre-ri-inner .cre-ri-menu {
+	gap: 0 32px;
+}
+
+.cre-ri-inner .cre-ri-menu .cre-ri-item:not(.cre-ri-lead) {
+	display: grid;
+	grid-template-columns: 72px minmax(0, 1fr);
+	gap: 14px;
+	align-items: center;
+	padding: 9px 0;
+}
+
+.cre-ri-lead .cre-ri-photo {
+	aspect-ratio: 16 / 9;
+	margin-bottom: 10px;
+}
+
+.cre-ri-inner .cre-ri-lead .cre-ri-title {
+	font-size: 1.3em;
+}
+
+.cre-ri-inner .cre-ri-lead {
+	margin-bottom: 8px;
+}
+
+.cre-ri-inner .cre-ri-more {
+	display: inline-block;
+	padding: 10px 0;
+}
+
+.cre-ri-inner .cre-ri-every {
+	margin: 32px 0 0;
+}
+
+@container cre-ri (min-width: 600px) {
+	.cre-ri-inner .cre-ri-menu {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.cre-ri-inner .cre-ri-lead {
+		grid-column: 1 / -1;
+	}
+}
+
+@container cre-ri (min-width: 900px) {
+	.cre-ri-inner .cre-ri-menu {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	.cre-ri-inner .cre-ri-has-lead {
+		grid-template-columns: minmax(0, 5fr) repeat(2, minmax(0, 4fr));
+		align-items: start;
+	}
+
+	.cre-ri-inner .cre-ri-lead {
+		grid-row: 1 / span 3;
+		grid-column: 1;
+	}
+
+	.cre-ri-lead .cre-ri-photo {
+		aspect-ratio: 4 / 3;
+	}
+}
+
+/* Nothing found */
+
+.cre-ri-empty {
+	padding: 28px 0 40px;
+}
+
+.cre-ri-inner .cre-ri-empty p {
+	margin: 0 0 10px;
+}
+
+.cre-ri-ways {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-bottom: 16px;
+}
+
+/* Page links */
+
+.cre-ri-pages {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	align-items: center;
+	justify-content: center;
+	margin: 32px 0 0;
+}
+
+.cre-ri-inner .cre-ri-pages :is(a, .cre-ri-page) {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 44px;
+	height: 44px;
+	padding: 0 10px;
+	border: 1px solid transparent;
+	border-radius: var(--cre-ri-radius);
+	color: inherit;
+	text-decoration: none;
+}
+
+.cre-ri-inner .cre-ri-pages a:hover {
+	background: var(--cre-ri-soft);
+}
+
+.cre-ri-inner .cre-ri-pages .cre-ri-page[aria-current] {
+	border-color: currentColor;
+	font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cre-ri-results,
+	.cre-ri-inner .cre-ri-layout > .cre-ri-panel.is-kept {
+		transition: none;
+	}
+}
+
+@media print {
+	.cre-ri-search,
+	.cre-ri-panel,
+	.cre-ri-quick,
+	.cre-ri-chosen,
+	.cre-ri-find,
+	.cre-ri-pages {
+		display: none;
+	}
+
+	.cre-ri-follow.is-stuck {
+		position: static;
+	}
+}
+
+/* Shown in the editor only. */
+.cre-ri-notice {
+	margin: 0 0 16px;
+	padding: 12px 16px;
+	border-left: 4px solid #dba617;
+	background: #fcf9e8;
+	color: #1e1e1e;
+	font-size: 14px;
+	line-height: 1.5;
+}

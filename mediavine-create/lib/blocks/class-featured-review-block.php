@@ -700,6 +700,20 @@ class Featured_Review_Block extends Plugin {
 	 * @return string
 	 */
 	private static function insert_at_top( $content, $block ) {
+		// The card summary holds the Jump button: go below the whole summary
+		// when it leads the post, and never inside one placed further down.
+		$summary_end = Card_Summary::end_of_leading_summary( $content );
+		if ( $summary_end ) {
+			// A summary that quotes the review has said it already.
+			if ( false !== strpos( substr( $content, 0, $summary_end ), '<div class="cs-p cs-quote">' ) ) {
+				return $content;
+			}
+			return substr( $content, 0, $summary_end ) . $block . substr( $content, $summary_end );
+		}
+		if ( false !== strpos( $content, Card_Summary::CSS_CLASS ) ) {
+			return $block . $content;
+		}
+
 		// The JTR button renders as <div class="mv-create-jtr-wrapper">...</div>
 		// prepended to the content. Place the review just after it.
 		$pos = strpos( $content, 'mv-create-jtr-wrapper' );

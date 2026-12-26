@@ -1286,6 +1286,13 @@ class Webhook_Handler {
 			],
 		];
 
+		// Why a plan or trial ended. Always written: absent or null clears it.
+		$writes[] = [
+			'slug'  => GateKeeper::SETTING_ENDED_REASON,
+			'value' => GateKeeper::sanitize_ended_reason( isset( $data['ended_reason'] ) ? $data['ended_reason'] : '' ),
+			'group' => 'mv_create_subscription',
+		];
+
 		if ( isset( $data['active_paid_count'] ) ) {
 			$writes[] = [
 				'slug'  => GateKeeper::SETTING_ACTIVE_PAID_COUNT,
@@ -1325,6 +1332,11 @@ class Webhook_Handler {
 
 		// On a genuine downgrade to the free floor, reset gated settings; otherwise preserve.
 		GateKeeper::enforce_feature_fallbacks( $previous_tier );
+
+		// Only a sync can check with Create Studio whether Interactive Mode was chosen off.
+		if ( get_option( GateKeeper::OPTION_UNCHOSEN_INTERACTIVE_MODE_OFF ) ) {
+			GateKeeper::request_subscription_sync();
+		}
 
 		return new \WP_REST_Response( [ 'success' => true, 'tier' => $tier ], 200 );
 	}
@@ -1396,6 +1408,7 @@ class Webhook_Handler {
 		GateKeeper::$syncing_from_studio = true;
 
 		$updated = [];
+		$before  = \Mediavine\Cache_Manager::snapshot_settings( array_column( array_intersect_key( self::$allowed_webhook_settings, $data['settings'] ), 'slug' ) );
 
 		try {
 			foreach ( $data['settings'] as $key => $value ) {
@@ -1415,12 +1428,17 @@ class Webhook_Handler {
 				}
 
 				Settings::update_setting( $slug, $sanitized );
+				if ( GateKeeper::note_interactive_mode_choice( $slug ) ) {
+					Interactive_Mode_Notice::set_studio_state( (bool) $sanitized );
+				}
 				$updated[ $key ] = $sanitized;
 			}
 		} finally {
 			// Always clear guard flag, even if an exception occurs.
 			GateKeeper::$syncing_from_studio = false;
 		}
+
+		\Mediavine\Cache_Manager::purge_if_settings_changed( $before );
 
 		if ( empty( $updated ) ) {
 			return new \WP_REST_Response( [ 'error' => 'No recognized settings in payload' ], 400 );

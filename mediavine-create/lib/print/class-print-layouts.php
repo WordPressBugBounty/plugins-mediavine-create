@@ -42,6 +42,15 @@ class Print_Layouts {
 	const SETTING_QR_TEXT          = 'mv_create_print_qr_text';
 
 	/**
+	 * How-To cards have their own choice, so a site's recipe layouts never
+	 * change its How-To printouts. Branding and the QR switch are shared.
+	 */
+	const SETTING_HOWTO_MODE    = 'mv_create_print_howto_mode';
+	const SETTING_HOWTO_LAYOUT  = 'mv_create_print_howto_layout';
+	const SETTING_HOWTO_OFFERED = 'mv_create_print_howto_offered_layouts';
+	const SETTING_HOWTO_QR_TEXT = 'mv_create_print_howto_qr_text';
+
+	/**
 	 * Today's print page. Always available, never gated, the last fallback.
 	 */
 	const CLASSIC = 'classic';
@@ -81,14 +90,17 @@ class Print_Layouts {
 	const DEFAULT_LAYOUT_LANDSCAPE = 'landscape-columns';
 	const DEFAULT_OFFERED_LAYOUTS  = [ 'ink-saver', 'two-column', 'large-print', 'pdf-recipe-binder', 'landscape-columns', 'pdf-cookbook', 'pdf-minimal', 'pdf-magazine-spread' ];
 	const DEFAULT_PICKER_DEFAULT   = 'two-column';
+	const DEFAULT_HOWTO_MODE       = self::MODE_CLASSIC;
+	const DEFAULT_HOWTO_LAYOUT     = 'photo-steps';
+	const DEFAULT_HOWTO_OFFERED    = [ 'ink-saver', 'two-column', 'large-print', 'photo-steps', 'project-checklist' ];
 
 	/**
-	 * Card types the new layouts render.
-	 *
-	 * TODO(CRE-408 follow-up): How-To (diy) and List cards stay on Classic in
-	 * v1 (DECISIONS 5); add them here once the layouts render them.
+	 * Card types the new layouts render. List cards stay on Classic. Each
+	 * layout says which of these it prints (`card_types`).
 	 */
-	const CARD_TYPES = [ 'recipe' ];
+	const RECIPE     = 'recipe';
+	const HOWTO      = 'diy';
+	const CARD_TYPES = [ self::RECIPE, self::HOWTO ];
 
 	/**
 	 * Photo sizes for a layout's photo slot, best first. Large slots ask for
@@ -107,11 +119,13 @@ class Print_Layouts {
 	 * registered size name, or a list of them best first, matched to the
 	 * layout's photo slot; layouts without a photo use `large`), `photo`
 	 * (whether the layout has a photo slot: defaults to whether it declares an
-	 * `image_size`) and `gated` (GateKeeper feature, or null when free).
+	 * `image_size`), `card_types` (the cards it prints, `recipe` unless set),
+	 * `howto_description` (its description for How-Tos, where that differs)
+	 * and `gated` (GateKeeper feature, or null when free).
 	 * Filterable through `cre_create_print_layouts`; `gated` always comes from
 	 * GateKeeper and `classic` can't be removed.
 	 *
-	 * @return array<string,array{label:string,reader_label:string,description:string,orientation:string,group:string,image_size:string[],photo:bool,gated:string|null}>
+	 * @return array<string,array{label:string,reader_label:string,description:string,orientation:string,group:string,image_size:string[],photo:bool,card_types:string[],howto_description:string,gated:string|null}>
 	 */
 	public static function get_layouts() {
 		$layouts = [
@@ -120,25 +134,65 @@ class Print_Layouts {
 				'description' => __( 'Today’s print page: your card as it looks on your site.', 'mediavine-create' ),
 				'orientation' => self::PORTRAIT,
 				'group'       => self::GROUP_QUICK,
+				'card_types'  => self::CARD_TYPES,
 			],
 			'ink-saver'           => [
 				'label'       => __( 'Ink saver', 'mediavine-create' ),
 				'description' => __( 'Text only with light rules. Uses the least ink.', 'mediavine-create' ),
 				'orientation' => self::PORTRAIT,
 				'group'       => self::GROUP_QUICK,
+				'card_types'  => self::CARD_TYPES,
 			],
 			'two-column'          => [
-				'label'       => __( 'Two-column', 'mediavine-create' ),
-				'description' => __( 'Ingredients on the left, steps on the right. Fits one page.', 'mediavine-create' ),
+				'label'             => __( 'Two-column', 'mediavine-create' ),
+				'description'       => __( 'Ingredients on the left, steps on the right. Fits one page.', 'mediavine-create' ),
+				'orientation'       => self::PORTRAIT,
+				'group'             => self::GROUP_QUICK,
+				'image_size'        => 'mv_create_4x3_high_res',
+				'card_types'        => self::CARD_TYPES,
+
+				'howto_description' => __( 'Materials and tools on the left, steps with small photos on the right.', 'mediavine-create' ),
+			],
+			'large-print'         => [
+				'label'             => __( 'Large print', 'mediavine-create' ),
+				'description'       => __( 'Big type and checkboxes for reading at the counter.', 'mediavine-create' ),
+				'orientation'       => self::PORTRAIT,
+				'group'             => self::GROUP_QUICK,
+				'card_types'        => self::CARD_TYPES,
+
+				'howto_description' => __( 'Big type and checkboxes for reading from across the workbench.', 'mediavine-create' ),
+			],
+			'photo-steps'         => [
+				'label'       => __( 'Photo steps', 'mediavine-create' ),
+				'description' => __( 'A photo beside every step, so readers can match their work to yours.', 'mediavine-create' ),
 				'orientation' => self::PORTRAIT,
 				'group'       => self::GROUP_QUICK,
 				'image_size'  => 'mv_create_4x3_high_res',
+				'card_types'  => [ self::HOWTO ],
 			],
-			'large-print'         => [
-				'label'       => __( 'Large print', 'mediavine-create' ),
-				'description' => __( 'Big type and checkboxes for reading at the counter.', 'mediavine-create' ),
+			'pattern'             => [
+				'label'       => __( 'Pattern', 'mediavine-create' ),
+				'description' => __( 'For knitting, crochet and sewing: materials, sizes, gauge and abbreviations at the top, then rows in two columns with boxes to tick. Put sizes, gauge and abbreviations in the card’s Notes, and start each row with its number, like “Row 1:”.', 'mediavine-create' ),
 				'orientation' => self::PORTRAIT,
 				'group'       => self::GROUP_QUICK,
+				'image_size'  => self::SIZES_LARGE,
+				'card_types'  => [ self::HOWTO ],
+			],
+			// Activity: cards and settings keep the slug it was saved with first.
+			'kids-activity'       => [
+				'label'       => __( 'Activity', 'mediavine-create' ),
+				'description' => __( 'For crafts, classrooms and group projects: a big picture, what you need, then large numbers and large type. Looks good with or without step photos.', 'mediavine-create' ),
+				'orientation' => self::PORTRAIT,
+				'group'       => self::GROUP_QUICK,
+				'image_size'  => 'mv_create_4x3_high_res',
+				'card_types'  => [ self::HOWTO ],
+			],
+			'project-checklist'   => [
+				'label'       => __( 'Project', 'mediavine-create' ),
+				'description' => __( 'Materials and tools to gather, then steps to tick off, with room for measurements.', 'mediavine-create' ),
+				'orientation' => self::PORTRAIT,
+				'group'       => self::GROUP_QUICK,
+				'card_types'  => [ self::HOWTO ],
 			],
 			'pdf-recipe-binder'   => [
 				'label'       => __( 'Recipe binder', 'mediavine-create' ),
@@ -205,7 +259,7 @@ class Print_Layouts {
 		 * Gates can't be changed here: every layout's `gated` comes from
 		 * GateKeeper (unknown slugs are premium). `classic` is always kept.
 		 *
-		 * @param array $layouts Slug => {label, reader_label, description, orientation, group, image_size, photo}.
+		 * @param array $layouts Slug => {label, reader_label, description, orientation, group, image_size, photo, card_types, howto_description}.
 		 */
 		$filtered = apply_filters( 'cre_create_print_layouts', $layouts );
 		$filtered = is_array( $filtered ) ? $filtered : $layouts;
@@ -220,27 +274,34 @@ class Print_Layouts {
 			$image_size = isset( $layout['image_size'] ) ? $layout['image_size'] : null;
 
 			$normalized[ $slug ] = [
-				'label'        => $label,
-				'reader_label' => isset( $layout['reader_label'] ) && '' !== (string) $layout['reader_label'] ? (string) $layout['reader_label'] : $label,
-				'description'  => isset( $layout['description'] ) ? (string) $layout['description'] : '',
-				'orientation'  => ( isset( $layout['orientation'] ) && self::LANDSCAPE === $layout['orientation'] ) ? self::LANDSCAPE : self::PORTRAIT,
-				'group'        => ( isset( $layout['group'] ) && in_array( $layout['group'], self::GROUPS, true ) ) ? $layout['group'] : self::GROUP_QUICK,
-				'image_size'   => self::normalize_image_sizes( $image_size ),
-				'photo'        => isset( $layout['photo'] ) ? (bool) $layout['photo'] : ! empty( $image_size ),
-				'gated'        => GateKeeper::print_layout_feature( $slug ),
+				'label'             => $label,
+				'reader_label'      => isset( $layout['reader_label'] ) && '' !== (string) $layout['reader_label'] ? (string) $layout['reader_label'] : $label,
+				'description'       => isset( $layout['description'] ) ? (string) $layout['description'] : '',
+				'orientation'       => ( isset( $layout['orientation'] ) && self::LANDSCAPE === $layout['orientation'] ) ? self::LANDSCAPE : self::PORTRAIT,
+				'group'             => ( isset( $layout['group'] ) && in_array( $layout['group'], self::GROUPS, true ) ) ? $layout['group'] : self::GROUP_QUICK,
+				'image_size'        => self::normalize_image_sizes( $image_size ),
+				'photo'             => isset( $layout['photo'] ) ? (bool) $layout['photo'] : ! empty( $image_size ),
+				'card_types'        => isset( $layout['card_types'] ) ? array_values( array_intersect( self::CARD_TYPES, (array) $layout['card_types'] ) ) : [ self::RECIPE ],
+
+				'howto_description' => isset( $layout['howto_description'] ) ? (string) $layout['howto_description'] : '',
+
+				'gated'             => GateKeeper::print_layout_feature( $slug ),
 			];
 		}
 
 		// Classic is the last fallback everywhere: always present, portrait, ungated.
 		if ( isset( $normalized[ self::CLASSIC ] ) ) {
 			$normalized[ self::CLASSIC ]['orientation'] = self::PORTRAIT;
+			$normalized[ self::CLASSIC ]['card_types']  = self::CARD_TYPES;
 		} else {
 			$classic                 = $layouts[ self::CLASSIC ];
 			$classic['reader_label'] = $classic['label'];
 			$classic['image_size']   = self::normalize_image_sizes( null );
 			$classic['photo']        = false;
-			$classic['gated']        = null;
-			$normalized              = [ self::CLASSIC => $classic ] + $normalized;
+
+			$classic['howto_description'] = '';
+			$classic['gated']             = null;
+			$normalized                   = [ self::CLASSIC => $classic ] + $normalized;
 		}
 
 		return $normalized;
@@ -301,9 +362,10 @@ class Print_Layouts {
 	 *
 	 * @param string|null $orientation `portrait`, `landscape`, or null for both.
 	 * @param string|null $group       `quick`, `binder`, `pdf`, or null for all.
+	 * @param string      $card_type   Only layouts that print this card type.
 	 * @return string[]
 	 */
-	public static function get_slugs( $orientation = null, $group = null ) {
+	public static function get_slugs( $orientation = null, $group = null, $card_type = self::RECIPE ) {
 		$layouts = self::get_layouts();
 		$slugs   = [];
 		foreach ( self::GROUPS as $g ) {
@@ -311,7 +373,7 @@ class Print_Layouts {
 				continue;
 			}
 			foreach ( $layouts as $slug => $layout ) {
-				if ( $g !== $layout['group'] ) {
+				if ( $g !== $layout['group'] || ! in_array( $card_type, $layout['card_types'], true ) ) {
 					continue;
 				}
 				if ( null !== $orientation && $orientation !== $layout['orientation'] ) {
@@ -332,22 +394,25 @@ class Print_Layouts {
 	 * needs no copy of the registry.
 	 *
 	 * @param string|null $orientation `portrait`, `landscape`, or null for both.
+	 * @param string      $card_type   `recipe` or `diy`.
 	 * @return array[]
 	 */
-	public static function setting_options( $orientation = null ) {
+	public static function setting_options( $orientation = null, $card_type = self::RECIPE ) {
 		$layouts = self::get_layouts();
 		$options = [];
 
-		foreach ( self::get_slugs( $orientation ) as $slug ) {
+		foreach ( self::get_slugs( $orientation, null, $card_type ) as $slug ) {
+			$howto  = self::HOWTO === $card_type && '' !== $layouts[ $slug ]['howto_description'];
+			$gate   = GateKeeper::print_layout_feature( $slug, $card_type );
 			$option = [
 				'label'       => $layouts[ $slug ]['label'],
 				'value'       => $slug,
-				'description' => $layouts[ $slug ]['description'],
+				'description' => $layouts[ $slug ][ $howto ? 'howto_description' : 'description' ],
 				'orientation' => $layouts[ $slug ]['orientation'],
 				'group'       => $layouts[ $slug ]['group'],
 			];
-			if ( null !== $layouts[ $slug ]['gated'] ) {
-				$option['gated'] = $layouts[ $slug ]['gated'];
+			if ( null !== $gate ) {
+				$option['gated'] = $gate;
 			}
 			$options[] = $option;
 		}
@@ -377,25 +442,25 @@ class Print_Layouts {
 	 *
 	 * Never echoes the input: returns a registered slug or ''.
 	 *
-	 * @param mixed $raw Raw value.
+	 * @param mixed  $raw       Raw value.
+	 * @param string $card_type The layout must print this card type.
 	 * @return string Registered slug, or '' when invalid.
 	 */
-	public static function sanitize_layout_slug( $raw ) {
-		if ( ! is_string( $raw ) || '' === $raw ) {
-			return '';
-		}
+	public static function sanitize_layout_slug( $raw, $card_type = self::RECIPE ) {
+		$layout = is_string( $raw ) && '' !== $raw ? self::get_layout( $raw ) : null;
 
-		return null === self::get_layout( $raw ) ? '' : $raw;
+		return null !== $layout && in_array( $card_type, $layout['card_types'], true ) ? $raw : '';
 	}
 
 	/**
 	 * Decode a stored layout list (JSON string or array) into registered
 	 * print layout slugs, in display order, without duplicates.
 	 *
-	 * @param mixed $value Stored value.
+	 * @param mixed  $value     Stored value.
+	 * @param string $card_type `recipe` or `diy`.
 	 * @return string[] Possibly empty.
 	 */
-	public static function decode_layout_list( $value ) {
+	public static function decode_layout_list( $value, $card_type = self::RECIPE ) {
 		if ( is_string( $value ) ) {
 			$value = json_decode( $value, true );
 		}
@@ -405,28 +470,38 @@ class Print_Layouts {
 
 		$wanted = array_filter( $value, 'is_string' );
 
-		return array_values( array_intersect( self::get_slugs(), $wanted ) );
+		return array_values( array_intersect( self::get_slugs( null, null, $card_type ), $wanted ) );
 	}
 
 	/**
 	 * The publisher's print mode, as stored (`choose`, `picker` or `classic`).
 	 *
+	 * @param string $card_type `recipe` or `diy`.
 	 * @return string
 	 */
-	public static function get_stored_mode() {
-		$mode = Settings::get_setting( self::SETTING_MODE, self::DEFAULT_MODE );
+	public static function get_stored_mode( $card_type = self::RECIPE ) {
+		$howto   = self::HOWTO === $card_type;
+		$default = $howto ? self::DEFAULT_HOWTO_MODE : self::DEFAULT_MODE;
+		$mode    = Settings::get_setting( $howto ? self::SETTING_HOWTO_MODE : self::SETTING_MODE, $default );
 
-		return in_array( $mode, [ self::MODE_CHOOSE, self::MODE_PICKER, self::MODE_CLASSIC ], true ) ? $mode : self::DEFAULT_MODE;
+		return in_array( $mode, [ self::MODE_CHOOSE, self::MODE_PICKER, self::MODE_CLASSIC ], true ) ? $mode : $default;
 	}
 
 	/**
 	 * The print mode readers get: `picker` only while the Print Picker is accessible.
 	 *
-	 * @param bool $bypass_gates Ignore gating (admin preview).
+	 * How-Tos stay on Classic, whatever is stored, until the plan has their layouts.
+	 *
+	 * @param bool   $bypass_gates Ignore gating (admin preview).
+	 * @param string $card_type    `recipe` or `diy`.
 	 * @return string
 	 */
-	public static function get_mode( $bypass_gates = false ) {
-		$mode = self::get_stored_mode();
+	public static function get_mode( $bypass_gates = false, $card_type = self::RECIPE ) {
+		$mode = self::get_stored_mode( $card_type );
+
+		if ( self::HOWTO === $card_type ) {
+			return $bypass_gates || GateKeeper::can_access( GateKeeper::FEATURE_PRINT_HOWTO ) ? $mode : self::MODE_CLASSIC;
+		}
 
 		if ( self::MODE_PICKER === $mode && ! $bypass_gates && ! GateKeeper::can_access( GateKeeper::FEATURE_PRINT_PICKER ) ) {
 			return self::MODE_CHOOSE;
@@ -440,10 +515,21 @@ class Print_Layouts {
 	 * of them: a saved list that names it gets Two-column there instead. The
 	 * stored value is left as the publisher saved it.
 	 *
-	 * @param bool $apply_gates Drop layouts the site can't access (render time).
+	 * @param bool   $apply_gates Drop layouts the site can't access (render time).
+	 * @param string $card_type   `recipe` or `diy`.
 	 * @return string[] Never empty.
 	 */
-	public static function get_offered_layouts( $apply_gates = true ) {
+	public static function get_offered_layouts( $apply_gates = true, $card_type = self::RECIPE ) {
+		if ( self::HOWTO === $card_type ) {
+			if ( $apply_gates && ! GateKeeper::can_access( GateKeeper::FEATURE_PRINT_HOWTO ) ) {
+				return [ self::CLASSIC ];
+			}
+			$offered = array_values( array_diff( self::decode_layout_list( Settings::get_setting( self::SETTING_HOWTO_OFFERED ), self::HOWTO ), [ self::CLASSIC ] ) );
+			$offered = $offered ? $offered : self::decode_layout_list( self::DEFAULT_HOWTO_OFFERED, self::HOWTO );
+
+			return $offered ? $offered : [ self::CLASSIC ];
+		}
+
 		$offered = self::decode_layout_list( Settings::get_setting( self::SETTING_OFFERED_LAYOUTS ) );
 		if ( empty( $offered ) ) {
 			$offered = self::decode_layout_list( self::DEFAULT_OFFERED_LAYOUTS );
@@ -464,17 +550,67 @@ class Print_Layouts {
 	 * The layout the Print Picker starts on: the stored default when it is
 	 * offered (and accessible), else the first offered layout.
 	 *
-	 * @param bool $apply_gates Drop layouts the site can't access (render time).
+	 * @param bool   $apply_gates Drop layouts the site can't access (render time).
+	 * @param string $card_type   `recipe` or `diy`.
 	 * @return string
 	 */
-	public static function get_picker_default( $apply_gates = true ) {
-		$offered = self::get_offered_layouts( $apply_gates );
-		$default = Settings::get_setting( self::SETTING_PICKER_DEFAULT, self::DEFAULT_PICKER_DEFAULT );
+	public static function get_picker_default( $apply_gates = true, $card_type = self::RECIPE ) {
+		$offered = self::get_offered_layouts( $apply_gates, $card_type );
+		$default = self::HOWTO === $card_type
+			? self::get_howto_layout()
+			: Settings::get_setting( self::SETTING_PICKER_DEFAULT, self::DEFAULT_PICKER_DEFAULT );
 		if ( self::CLASSIC === $default ) {
 			$default = self::TWO_COLUMN;
 		}
 
 		return in_array( $default, $offered, true ) ? $default : $offered[0];
+	}
+
+	/**
+	 * The publisher's How-To layout: what readers get, or what the Print
+	 * Picker starts on.
+	 *
+	 * @return string
+	 */
+	public static function get_howto_layout() {
+		$stored = self::sanitize_layout_slug( Settings::get_setting( self::SETTING_HOWTO_LAYOUT, self::DEFAULT_HOWTO_LAYOUT ), self::HOWTO );
+
+		return '' !== $stored ? $stored : self::DEFAULT_HOWTO_LAYOUT;
+	}
+
+	/**
+	 * The card's own print layout, or '' when it follows the site's settings:
+	 * nothing chosen, no plan for it, or a layout that is gone, locked or for
+	 * another card type. The stored choice is never changed.
+	 *
+	 * @param mixed  $stored    The published card's `print_layout`.
+	 * @param string $card_type `recipe` or `diy`.
+	 * @return string
+	 */
+	public static function card_layout( $stored, $card_type = self::RECIPE ) {
+		$slug = self::sanitize_layout_slug( $stored, $card_type );
+		if ( '' === $slug || ! GateKeeper::can_access( GateKeeper::FEATURE_PRINT_CARD_LAYOUT ) ) {
+			return '';
+		}
+
+		return GateKeeper::can_access_print_layout( $slug, $card_type ) ? $slug : '';
+	}
+
+	/**
+	 * Whether publishing gives the card a different print layout than readers have now.
+	 *
+	 * @param int    $creation_id Card ID.
+	 * @param object $new         The card about to be published.
+	 * @return bool
+	 */
+	public static function card_layout_changed( $creation_id, $new ) {
+		$row = Plugin::$models_v2->mv_creations->find_one( $creation_id );
+		$old = $row && ! empty( $row->published ) ? json_decode( $row->published, true ) : null;
+		if ( ! is_array( $old ) ) {
+			return false;
+		}
+
+		return ( empty( $old['print_layout'] ) ? '' : $old['print_layout'] ) !== ( empty( $new->print_layout ) ? '' : $new->print_layout );
 	}
 
 	/**
@@ -500,7 +636,8 @@ class Print_Layouts {
 	/**
 	 * Resolve the one layout a print request renders.
 	 *
-	 * Order: card type (non-recipe ⇒ classic) ⇒ `layout` param ⇒
+	 * Order: card type (Lists ⇒ classic; How-Tos read their own settings) ⇒ the card's own
+	 * layout (`print_layout`, see card_layout()) ⇒ `layout` param ⇒
 	 * mode default (Picker default, or the orientation's layout with Auto
 	 * deciding per recipe) ⇒ GateKeeper::get_accessible_print_layout().
 	 *
@@ -510,7 +647,9 @@ class Print_Layouts {
 	 * hatch): an offered layout in Picker mode, the configured
 	 * portrait/landscape layout otherwise. Anything else falls back to the
 	 * default. With `$bypass_gates` (nonce-checked admin preview) any
-	 * registered layout is honored ungated.
+	 * registered layout is honored ungated. `card_preview` (an editor previewing
+	 * a card) honors any layout the plan has. Neither preview uses the card's own
+	 * layout: they show the site's settings unless `layout` names one.
 	 *
 	 * @param array             $params           Request params: `layout` (string).
 	 * @param array|object|null $creation_payload The card (array or object) with at least `type`;
@@ -518,7 +657,7 @@ class Print_Layouts {
 	 *                                            `notes` and an image (see suggest_orientation()).
 	 * @param bool              $bypass_gates     Ignore gating (admin preview only).
 	 * @return array{layout:string,orientation:string,why:string,requested:string,downgraded:bool,suggestion:array|null}
-	 *     `why` is one of: card_type, param, picker_default, setting, auto.
+	 *     `why` is one of: card_type, card, param, picker_default, setting, auto.
 	 *     `requested` is the slug before gating; `downgraded` is true when gating changed it.
 	 *     `suggestion` is the suggest_orientation() result when Auto decided, else null.
 	 */
@@ -535,21 +674,40 @@ class Print_Layouts {
 		}
 
 		// The classic print page: no param or other print setting changes it.
-		if ( '' === $why && ! $bypass_gates && self::MODE_CLASSIC === self::get_mode() ) {
+		$type  = self::HOWTO === $type ? self::HOWTO : self::RECIPE;
+		$howto = self::HOWTO === $type;
+
+		$card_preview = ! empty( $params['card_preview'] );
+		// The print page's own way out when a layout can't render still gets Classic.
+		$escape = ! empty( $params['fallback'] ) && isset( $params['layout'] ) && self::CLASSIC === $params['layout'];
+		if ( '' === $why && ! $bypass_gates && ! $card_preview && ! $escape ) {
+			$own = self::card_layout( isset( $payload['print_layout'] ) ? $payload['print_layout'] : '', $type );
+			if ( '' !== $own ) {
+				$why       = 'card';
+				$requested = $own;
+			}
+		}
+
+		if ( '' === $why && $card_preview && isset( $params['layout'] ) ) {
+			$requested = self::sanitize_layout_slug( $params['layout'], $type );
+			$why       = '' !== $requested ? 'param' : '';
+		}
+
+		if ( '' === $why && ! $bypass_gates && self::MODE_CLASSIC === self::get_mode( false, $type ) ) {
 			$why       = 'setting';
 			$requested = self::CLASSIC;
 		}
 
 		// Explicit layout param.
 		if ( '' === $why && isset( $params['layout'] ) ) {
-			$param = self::sanitize_layout_slug( $params['layout'] );
+			$param = self::sanitize_layout_slug( $params['layout'], $type );
 			// Classic left the Print Picker, so an old link to it gets Two-column
 			// (the picker's default where Two-column isn't offered).
 			// The print page's own fallback to Classic says so and still gets it.
-			if ( self::CLASSIC === $param && ! $bypass_gates && empty( $params['fallback'] ) && self::MODE_PICKER === self::get_mode() ) {
-				$param = self::TWO_COLUMN;
+			if ( self::CLASSIC === $param && ! $bypass_gates && empty( $params['fallback'] ) && self::MODE_PICKER === self::get_mode( false, $type ) ) {
+				$param = $howto ? '' : self::TWO_COLUMN;
 			}
-			if ( '' !== $param && ( $bypass_gates || self::param_is_exposed( $param ) ) ) {
+			if ( '' !== $param && ( $bypass_gates || self::param_is_exposed( $param, $type ) ) ) {
 				$why       = 'param';
 				$requested = $param;
 			}
@@ -557,9 +715,12 @@ class Print_Layouts {
 
 		// Publisher defaults.
 		if ( '' === $why ) {
-			if ( self::MODE_PICKER === self::get_mode( $bypass_gates ) ) {
+			if ( self::MODE_PICKER === self::get_mode( $bypass_gates, $type ) ) {
 				$why       = 'picker_default';
-				$requested = self::get_picker_default( ! $bypass_gates );
+				$requested = self::get_picker_default( ! $bypass_gates, $type );
+			} elseif ( $howto ) {
+				$why       = 'setting';
+				$requested = self::get_howto_layout();
 			} else {
 				$orientation = self::get_effective_orientation_setting( $bypass_gates );
 				$why         = 'setting';
@@ -572,7 +733,7 @@ class Print_Layouts {
 			}
 		}
 
-		$layout = ( $bypass_gates || 'card_type' === $why ) ? $requested : GateKeeper::get_accessible_print_layout( $requested );
+		$layout = ( $bypass_gates || 'card_type' === $why ) ? $requested : GateKeeper::get_accessible_print_layout( $requested, $type );
 
 		$result = [
 			'layout'      => $layout,
@@ -612,16 +773,21 @@ class Print_Layouts {
 	/**
 	 * Whether a reader-supplied layout param names a layout the publisher exposes.
 	 *
-	 * @param string $slug Registered print layout slug.
+	 * @param string $slug      Registered print layout slug.
+	 * @param string $card_type `recipe` or `diy`.
 	 * @return bool
 	 */
-	private static function param_is_exposed( $slug ) {
+	private static function param_is_exposed( $slug, $card_type = self::RECIPE ) {
 		if ( self::CLASSIC === $slug ) {
 			return true;
 		}
 
-		if ( self::MODE_PICKER === self::get_mode() ) {
-			return in_array( $slug, self::get_offered_layouts(), true );
+		if ( self::MODE_PICKER === self::get_mode( false, $card_type ) ) {
+			return in_array( $slug, self::get_offered_layouts( true, $card_type ), true );
+		}
+
+		if ( self::HOWTO === $card_type ) {
+			return self::get_howto_layout() === $slug;
 		}
 
 		$exposed = [ self::get_orientation_layout( self::PORTRAIT ) ];
@@ -655,10 +821,11 @@ class Print_Layouts {
 	 * Layouts the reader can switch between on the print page: the offered,
 	 * accessible layouts in picker mode. Empty in "Choose for the reader" mode.
 	 *
+	 * @param string $card_type `recipe` or `diy`.
 	 * @return string[]
 	 */
-	public static function reader_choices() {
-		return self::MODE_PICKER === self::get_mode() ? self::get_offered_layouts() : [];
+	public static function reader_choices( $card_type = self::RECIPE ) {
+		return self::MODE_PICKER === self::get_mode( false, $card_type ) ? self::get_offered_layouts( true, $card_type ) : [];
 	}
 
 	/**

@@ -17,6 +17,9 @@ use Mediavine\Create\Plugin;
 use Mediavine\Create\Theme_Checker;
 use Mediavine\Create\GateKeeper;
 use Mediavine\Create\Rating_Policy;
+use Mediavine\Create\Site_Search;
+use Mediavine\Create\Card_Summary;
+use Mediavine\Create\Card_Summary_Config;
 
 /**
  * Class Reader_Experience
@@ -40,6 +43,8 @@ class Reader_Experience implements Settings_Group {
 	public static function settings() {
 		return array_merge(
 			self::jump_to_recipe_settings(),
+			self::site_search_settings(),
+			self::card_summary_settings(),
 			self::interactive_features_settings(),
 			self::reviews_settings(),
 			self::other_settings(),
@@ -183,6 +188,156 @@ class Reader_Experience implements Settings_Group {
 							'value' => 'mv-create-jtr-button',
 						],
 					],
+				],
+			],
+		];
+	}
+
+	/**
+	 * Card Summary settings: the summary at the top of recipe and How-To posts.
+	 *
+	 * @return array[]
+	 */
+	private static function card_summary_settings() {
+		return [
+			[
+				'slug'  => Card_Summary::SETTINGS['recipe'],
+				'value' => false,
+				'group' => Plugin::$settings_group . '_reader_experience',
+				'order' => 31,
+				'data'  => [
+					'type'          => 'checkbox',
+					'subgroup'      => 'card_summary',
+					'gated'         => GateKeeper::FEATURE_CARD_SUMMARY,
+					'label'         => __( 'Show a Card Summary on Recipes', 'mediavine-create' ),
+					'instructions'  => __( 'Adds a summary with the rating, times and Jump Button to the top of every post with a recipe card. Details a recipe doesn\'t have are left out.', 'mediavine-create' ),
+					'default_label' => __( 'Disabled', 'mediavine-create' ),
+				],
+			],
+			[
+				'slug'  => Card_Summary::SETTINGS['diy'],
+				'value' => false,
+				'group' => Plugin::$settings_group . '_reader_experience',
+				'order' => 32,
+				'data'  => [
+					'type'          => 'checkbox',
+					'subgroup'      => 'card_summary',
+					'gated'         => GateKeeper::FEATURE_CARD_SUMMARY,
+					'label'         => __( 'Show a Card Summary on How-Tos', 'mediavine-create' ),
+					'instructions'  => __( 'The same for posts with a How-To card. If a post has both, its main card, the one the Jump Button goes to, decides.', 'mediavine-create' ),
+					'default_label' => __( 'Disabled', 'mediavine-create' ),
+				],
+			],
+			[
+				// JSON: a preset and the changes made to it, see Card_Summary_Config. Edited on the summary itself.
+				'slug'  => Card_Summary_Config::SETTING,
+				'value' => '',
+				'group' => Plugin::$settings_group . '_reader_experience',
+				'order' => 33,
+				'data'  => [
+					'type'          => 'text',
+					'subgroup'      => 'card_summary',
+					'gated'         => GateKeeper::FEATURE_CARD_SUMMARY,
+					'label'         => __( 'Card Summary Design', 'mediavine-create' ),
+					'instructions'  => __( 'Pick a starting point, then drag the pieces where you want them. It matches your card\'s style and colors, and recipes and How-Tos share it.', 'mediavine-create' ),
+					'default_label' => Card_Summary_Config::presets()[0]['label'],
+					'presets'       => Card_Summary_Config::presets(),
+					'pieces'        => Card_Summary_Config::pieces(),
+				],
+			],
+		];
+	}
+
+	/**
+	 * What readers see when they search the site.
+	 *
+	 * @return array[]
+	 */
+	private static function site_search_settings() {
+		return [
+			[
+				// On every plan. The name in the database is from when this was all of it.
+				'slug'  => Plugin::$settings_group . '_enhanced_search',
+				'value' => false,
+				'group' => Plugin::$settings_group . '_reader_experience',
+				'order' => 34,
+				'data'  => [
+					'type'          => 'checkbox',
+					'subgroup'      => 'site_search',
+					'label'         => __( 'Look inside recipe cards', 'mediavine-create' ),
+					'instructions'  => __( 'Readers can find a post by what’s in its card. A search for “paprika” brings up every recipe that uses it.', 'mediavine-create' ),
+					'default_label' => __( 'Disabled', 'mediavine-create' ),
+				],
+			],
+			[
+				'slug'  => Site_Search::SETTING,
+				'value' => Site_Search::THEME,
+				'group' => Plugin::$settings_group . '_reader_experience',
+				'order' => 35,
+				'data'  => [
+					'type'          => 'select',
+					'subgroup'      => 'site_search',
+					'gated'         => GateKeeper::FEATURE_RECIPE_INDEX,
+					'label'         => __( 'When readers search your site, show', 'mediavine-create' ),
+					'instructions'  => __( 'Show matching recipes above your search results, or send searches to your Recipe Index.', 'mediavine-create' ),
+					'default_label' => __( 'Your theme’s results', 'mediavine-create' ),
+					'options'       => [
+						[
+							'label'       => __( 'Your theme’s results', 'mediavine-create' ),
+							'value'       => Site_Search::THEME,
+							'description' => __( 'Your search page stays as it is.', 'mediavine-create' ),
+						],
+						[
+							'label'       => __( 'Recipes above your results', 'mediavine-create' ),
+							'value'       => Site_Search::STRIP,
+							'description' => __( 'A row of matching recipes first, then the posts readers see now.', 'mediavine-create' ),
+							'gated'       => GateKeeper::FEATURE_RECIPE_INDEX,
+						],
+						[
+							'label'       => __( 'The Recipe Index', 'mediavine-create' ),
+							'value'       => Site_Search::INDEX,
+							'description' => __( 'Readers go to your Recipe Index page, with their search filled in.', 'mediavine-create' ),
+							'gated'       => GateKeeper::FEATURE_RECIPE_INDEX,
+						],
+					],
+				],
+			],
+			[
+				'slug'  => Site_Search::SETTING_COUNT,
+				'value' => Site_Search::COUNTS[0],
+				'group' => Plugin::$settings_group . '_reader_experience',
+				'order' => 36,
+				'data'  => [
+					'type'          => 'select',
+					'subgroup'      => 'site_search',
+					'gated'         => GateKeeper::FEATURE_RECIPE_INDEX,
+					'label'         => __( 'Recipes to show', 'mediavine-create' ),
+					'instructions'  => __( 'The most readers see above your results.', 'mediavine-create' ),
+					'default_label' => Site_Search::COUNTS[0],
+					'options'       => array_map(
+						static function ( $count ) {
+							return [
+								'label' => $count,
+								'value' => $count,
+							];
+						},
+						Site_Search::COUNTS
+					),
+				],
+			],
+			[
+				// Page ID. The settings screen lists the pages.
+				'slug'  => Site_Search::SETTING_PAGE,
+				'value' => '',
+				'group' => Plugin::$settings_group . '_reader_experience',
+				'order' => 37,
+				'data'  => [
+					'type'          => 'text',
+					'subgroup'      => 'site_search',
+					'gated'         => GateKeeper::FEATURE_RECIPE_INDEX,
+					'label'         => __( 'Recipe Index page', 'mediavine-create' ),
+					'instructions'  => __( 'The page readers go to from a search or from “See all”.', 'mediavine-create' ),
+					'default_label' => __( 'The first page with a Recipe Index', 'mediavine-create' ),
 				],
 			],
 		];

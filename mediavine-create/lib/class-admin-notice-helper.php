@@ -142,6 +142,9 @@ class Admin_Notice_Helper {
 			.cre-brand-notice .cre-brand-button:focus{outline:2px solid var(--cre-ink);outline-offset:3px}
 			.cre-brand-notice .cre-brand-dismiss{color:#5c717e}
 			.cre-brand-notice .cre-brand-dismiss:hover,.cre-brand-notice .cre-brand-dismiss:focus{color:var(--cre-ink)}
+			.cre-brand-notice button.cre-brand-button,.cre-brand-notice button.cre-brand-dismiss{cursor:pointer}
+			.cre-brand-notice button.cre-brand-dismiss{padding:4px;border:0;background:none;font:inherit;text-decoration:underline}
+			.cre-brand-notice .cre-brand-error{color:#b32d2e;font-weight:600}
 			@media (prefers-reduced-motion:reduce){.cre-brand-notice .cre-brand-button{transition:none}}
 		</style>
 		<?php

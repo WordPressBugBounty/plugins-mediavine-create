@@ -387,6 +387,32 @@ class GateKeeper {
 	const FEATURE_PRINT_PDF = 'print_pdf';
 
 	/**
+	 * Feature identifier for the card summary at the top of posts: the setting,
+	 * the block and the shortcode. feature_matrix() is the only place that says
+	 * which plans include it.
+	 */
+	const FEATURE_CARD_SUMMARY = 'card_summary';
+
+	/**
+	 * Feature identifier for every print layout, and the Print Picker, on
+	 * How-To cards (CRE-409). The feature matrix is the one place that says
+	 * which plans have it; Classic is never gated.
+	 */
+	const FEATURE_PRINT_HOWTO = 'print_howto';
+
+	/**
+	 * Feature identifier for choosing a print layout for one card. The feature
+	 * matrix is the one place that says which plans have it. The layout a card
+	 * picks still needs its own plan (print_layout_feature()).
+	 */
+	const FEATURE_PRINT_CARD_LAYOUT = 'print_card_layout';
+
+	/**
+	 * Feature identifier for the recipe index (block and shortcode).
+	 */
+	const FEATURE_RECIPE_INDEX = 'recipe_index';
+
+	/**
 	 * TTL for subscription cache in seconds (1 hour).
 	 */
 	const SUBSCRIPTION_TTL = 3600;
@@ -531,6 +557,15 @@ class GateKeeper {
 	const SETTING_CURRENT_PERIOD_END = 'mv_create_current_period_end';
 
 	/**
+	 * Setting slug for why the last paid plan or trial ended, as Create Studio
+	 * reports it. '' when Studio gave no reason.
+	 */
+	const SETTING_ENDED_REASON = 'mv_create_ended_reason';
+
+	/** Values SETTING_ENDED_REASON can hold besides ''. */
+	const ENDED_REASONS = [ 'payment_failed', 'canceled', 'trial_ended' ];
+
+	/**
 	 * Setting slug for the pre-downgrade settings snapshot.
 	 *
 	 * JSON object of setting suffix => stored value, captured by the free-floor
@@ -582,6 +617,13 @@ class GateKeeper {
 	 * plan" from a real plan change (see enter_basic_interactive_mode_reset()).
 	 */
 	const OPTION_LAST_PLAN_TIER = 'mv_create_last_plan_tier';
+
+	/**
+	 * Option: Interactive Mode is off on this site, and the publisher never had
+	 * a plan that let them turn it off. Set once, on the update to 3.4.0 (see
+	 * flag_unchosen_interactive_mode_off()); without it an off is always kept.
+	 */
+	const OPTION_UNCHOSEN_INTERACTIVE_MODE_OFF = 'cre_create_unchosen_interactive_mode_off';
 
 	/**
 	 * Cron hook fired when a trial's stored end date passes.
@@ -639,6 +681,25 @@ class GateKeeper {
 		return in_array( $interval, [ 'monthly', 'yearly' ], true ) ? $interval : '';
 	}
 
+	/**
+	 * A known "why the plan ended" value, or '' for anything else.
+	 *
+	 * @param mixed $reason Reported reason.
+	 * @return string
+	 */
+	public static function sanitize_ended_reason( $reason ) {
+		return in_array( $reason, self::ENDED_REASONS, true ) ? $reason : '';
+	}
+
+	/**
+	 * Why the last paid plan or trial ended, or ''.
+	 *
+	 * @return string
+	 */
+	public static function get_ended_reason() {
+		return self::sanitize_ended_reason( Settings::get_setting( self::SETTING_ENDED_REASON ) );
+	}
+
 	public static function get_subscription_setting_slugs() {
 		return [
 			self::SETTING_SUBSCRIPTION_TIER,
@@ -657,6 +718,7 @@ class GateKeeper {
 			self::SETTING_FREE_PLAN_CHOICE_REPORTED,
 			self::SETTING_MULTI_SITE_DISCOUNT_ELIGIBLE,
 			self::SETTING_FEATURE_PROMOS,
+			self::SETTING_ENDED_REASON,
 		];
 	}
 
@@ -751,6 +813,16 @@ class GateKeeper {
 			self::FEATURE_PRINT_PICKER                 => self::GUIDES_TIERS,
 			self::FEATURE_PRINT_BRANDING               => self::PRO_PASS_TIERS,
 			self::FEATURE_PRINT_PDF                    => self::GUIDES_TIERS,
+			// How-To cards: every layout and the Print Picker, whatever the
+			// layout needs on a recipe (CRE-409).
+			self::FEATURE_PRINT_HOWTO                  => self::GUIDES_TIERS,
+			// A card's own print layout, over the site's print settings. Lower the plan here.
+			self::FEATURE_PRINT_CARD_LAYOUT            => self::PRO_PASS_TIERS,
+
+			// Recipe index — Pro Pass only.
+			self::FEATURE_RECIPE_INDEX                => self::PRO_PASS_TIERS,
+			// Card summary at the top of posts. Pro Pass only for now.
+			self::FEATURE_CARD_SUMMARY                 => self::PRO_PASS_TIERS,
 
 			// Lists-only premium — Pro Lists / Pro Pass.
 			self::FEATURE_PREMIUM_LIST_LAYOUTS         => self::LIST_TIERS,
@@ -833,6 +905,11 @@ class GateKeeper {
 		'pdf-minimal'         => self::FEATURE_PRINT_PDF,
 		'pdf-cookbook'        => self::FEATURE_PRINT_PDF,
 		'pdf-magazine-spread' => self::FEATURE_PRINT_PDF,
+		// How-To cards only (Print_Layouts `card_types`).
+		'photo-steps'         => self::FEATURE_PRINT_HOWTO,
+		'project-checklist'   => self::FEATURE_PRINT_HOWTO,
+		'pattern'             => self::FEATURE_PRINT_HOWTO,
+		'kids-activity'       => self::FEATURE_PRINT_HOWTO,
 	];
 
 	/**
@@ -916,6 +993,9 @@ class GateKeeper {
 		// Print_Payload::build() for branding), so a downgraded site prints
 		// Two-column or Classic without branding and the saved choices return
 		// after an upgrade.
+		// Deliberately absent: the card summary settings. Card_Summary checks
+		// access when it renders, so the saved choice waits for an upgrade. The
+		// site search settings likewise (Site_Search::mode()).
 		// Deliberately absent: 'allow_reviews' / 'reviews_ctas' / 'review_mode' /
 		// 'review_required_at_or_below'. FEATURE_REVIEW_COLLECTION gates review
 		// INTAKE at render/submit time only; flipping allow_reviews off would
@@ -1628,6 +1708,8 @@ class GateKeeper {
 			// period ends, so these only drive the "plan cancels on" notice.
 			self::SETTING_CANCEL_AT_PERIOD_END   => ! empty( $status['cancel_at_period_end'] ) ? '1' : '',
 			self::SETTING_CURRENT_PERIOD_END     => ! empty( $status['current_period_end'] ) ? (string) $status['current_period_end'] : '',
+			// Why a plan or trial ended. A sync without one clears it.
+			self::SETTING_ENDED_REASON           => self::sanitize_ended_reason( isset( $status['ended_reason'] ) ? $status['ended_reason'] : '' ),
 			self::SETTING_SUBSCRIPTION_SYNCED_AT => gmdate( 'c' ),
 		];
 
@@ -1665,6 +1747,10 @@ class GateKeeper {
 		self::enforce_feature_fallbacks( $previous_tier );
 
 		self::floor_newly_lent_features();
+
+		$site_url = isset( $status['site_url'] ) ? $status['site_url'] : '';
+		self::restore_unchosen_interactive_mode( $site_url, $timeout );
+		Interactive_Mode_Notice::refresh_studio_state( $site_url, $timeout );
 
 		return true;
 	}
@@ -1837,6 +1923,7 @@ class GateKeeper {
 			self::SETTING_GRACE_UNTIL            => '',
 			self::SETTING_CANCEL_AT_PERIOD_END   => '',
 			self::SETTING_CURRENT_PERIOD_END     => '',
+			self::SETTING_ENDED_REASON           => '',
 			self::SETTING_SUBSCRIPTION_SYNCED_AT => '',
 		];
 
@@ -1845,6 +1932,10 @@ class GateKeeper {
 		$writes[ self::SETTING_FEATURE_PROMOS ] = '';
 
 		self::update_subscription_settings( $writes );
+
+		// It was checked against this connection; a later one may be another account.
+		delete_option( self::OPTION_UNCHOSEN_INTERACTIVE_MODE_OFF );
+		delete_option( Interactive_Mode_Notice::OPTION_STUDIO_STATE );
 	}
 
 	/**
@@ -2756,6 +2847,118 @@ class GateKeeper {
 	}
 
 	/**
+	 * Remember that Interactive Mode is off without the publisher having chosen it.
+	 *
+	 * Before 3.0, every plan sync on Free switched Interactive Mode (on by
+	 * default) off and kept no copy, so a site that pays later stays without it.
+	 * The toggle has always been locked without a plan, so on a site with no
+	 * sign of ever having had one, the off is the plugin's. Any other site may
+	 * have chosen it, and is left alone.
+	 *
+	 * @param string $last_plugin_version The version being updated from.
+	 * @return void
+	 */
+	public static function flag_unchosen_interactive_mode_off( $last_plugin_version ) {
+		// The second check is for a site that chose on 3.4, went back a version and updated again.
+		if ( ! version_compare( $last_plugin_version, '3.4.0', '<' ) || Interactive_Mode_Notice::has_chosen() ) {
+			return;
+		}
+
+		if ( ! in_array( self::get_effective_tier(), [ self::TIER_FREE, self::TIER_FREE_PLUS ], true ) || self::may_have_had_a_plan() ) {
+			return;
+		}
+
+		// Free+ forces the toggle on and keeps the earlier value in the snapshot.
+		$snapshot = self::get_pre_downgrade_snapshot();
+		$value    = array_key_exists( 'enable_interactive_mode', $snapshot )
+			? $snapshot['enable_interactive_mode']
+			: Settings::get_setting( Plugin::$settings_group . '_enable_interactive_mode' );
+
+		// null is a site with no saved value yet, not an off.
+		if ( null !== $value && empty( $value ) ) {
+			update_option( self::OPTION_UNCHOSEN_INTERACTIVE_MODE_OFF, '1', false );
+		}
+	}
+
+	/**
+	 * Whether anything says this unpaid site had a trial or paid plan before.
+	 *
+	 * @return bool
+	 */
+	private static function may_have_had_a_plan() {
+		return ! Settings::get_setting( self::SETTING_TRIAL_ELIGIBLE )
+			|| '' !== self::get_ended_reason()
+			|| get_option( Plan_Choice::OPTION_ENDED_PLAN )
+			|| in_array( get_option( self::OPTION_LAST_PLAN_TIER, '' ), self::PAID_TIERS, true );
+	}
+
+	/**
+	 * The publisher (here or in Create Studio) set Interactive Mode: from now on
+	 * its value is their choice. Free+ locks the toggle, so a save there isn't one.
+	 *
+	 * @param string|null $slug Slug of the setting being saved.
+	 * @return bool Whether it was such a choice.
+	 */
+	public static function note_interactive_mode_choice( $slug ) {
+		if ( Plugin::$settings_group . '_enable_interactive_mode' !== $slug || self::TIER_FREE_PLUS === self::get_effective_tier() ) {
+			return false;
+		}
+
+		delete_option( self::OPTION_UNCHOSEN_INTERACTIVE_MODE_OFF );
+		return true;
+	}
+
+	/**
+	 * Turn Interactive Mode back on when a flagged site gets a plan with it.
+	 *
+	 * Create Studio hears about every turn-off, so it has the last word: an
+	 * opt-out there is a choice, and no clear answer leaves it off until a later
+	 * sync gets one. Hands-free Mode, which the settings page advises against
+	 * combining with it, also leaves it off, and so does Basic, where it starts
+	 * off and the publisher can turn it on.
+	 *
+	 * @param string   $site_url The site's address in Create Studio.
+	 * @param int|null $timeout  Optional request timeout in seconds.
+	 * @return void
+	 */
+	private static function restore_unchosen_interactive_mode( $site_url, $timeout = null ) {
+		if ( ! get_option( self::OPTION_UNCHOSEN_INTERACTIVE_MODE_OFF ) ) {
+			return;
+		}
+
+		$tier = self::get_effective_tier();
+		if ( in_array( $tier, [ self::TIER_FREE, self::TIER_FREE_PLUS ], true ) ) {
+			// This sync may know about a plan the flag was set without.
+			if ( self::may_have_had_a_plan() ) {
+				delete_option( self::OPTION_UNCHOSEN_INTERACTIVE_MODE_OFF );
+			}
+			return;
+		}
+		if ( ! self::tier_allows( $tier, self::FEATURE_INTERACTIVE_MODE ) ) {
+			return;
+		}
+
+		$slug = Plugin::$settings_group . '_enable_interactive_mode';
+		if ( self::TIER_BASIC === $tier || Settings::get_setting( $slug ) || Settings::get_setting( Plugin::$settings_group . '_enable_hands_free_mode' ) ) {
+			delete_option( self::OPTION_UNCHOSEN_INTERACTIVE_MODE_OFF );
+			return;
+		}
+
+		$studio_has_it_on = Create_Studio_Client::is_interactive_mode_on( $site_url, $timeout );
+		if ( null === $studio_has_it_on ) {
+			return;
+		}
+
+		delete_option( self::OPTION_UNCHOSEN_INTERACTIVE_MODE_OFF );
+
+		if ( $studio_has_it_on ) {
+			$before = \Mediavine\Cache_Manager::snapshot_settings( [ $slug ] );
+			Settings::update_setting( $slug, '1' );
+			\Mediavine\Cache_Manager::purge_if_settings_changed( $before );
+		}
+	}
+
+	/**
 	 * Force the Interactive Mode toggle ON for free-plus.
 	 *
 	 * See the dispatcher above for why (ads-subsidized plan) and how the
@@ -3045,12 +3248,19 @@ class GateKeeper {
 	 * Only `classic` is free. Unknown slugs (e.g. added through the
 	 * `cre_create_print_layouts` filter) are premium print layouts.
 	 *
-	 * @param string $layout The print layout slug.
+	 * On a How-To every layout needs FEATURE_PRINT_HOWTO instead of its own gate.
+	 *
+	 * @param string $layout    The print layout slug.
+	 * @param string $card_type Card type the layout prints: `recipe` or `diy`.
 	 * @return string|null The gating feature identifier, or null if ungated.
 	 */
-	public static function print_layout_feature( $layout ) {
+	public static function print_layout_feature( $layout, $card_type = 'recipe' ) {
 		if ( 'classic' === $layout ) {
 			return null;
+		}
+
+		if ( 'diy' === $card_type ) {
+			return self::FEATURE_PRINT_HOWTO;
 		}
 
 		return isset( self::$gated_print_layouts[ $layout ] )
@@ -3063,11 +3273,12 @@ class GateKeeper {
 	 *
 	 * Mirrors can_access_list_layout() / can_access_theme().
 	 *
-	 * @param string $layout The print layout slug.
+	 * @param string $layout    The print layout slug.
+	 * @param string $card_type Card type: `recipe` or `diy`.
 	 * @return bool True if the site can print with the layout.
 	 */
-	public static function can_access_print_layout( $layout ) {
-		$feature = self::print_layout_feature( $layout );
+	public static function can_access_print_layout( $layout, $card_type = 'recipe' ) {
+		$feature = self::print_layout_feature( $layout, $card_type );
 
 		return null === $feature || self::can_access( $feature );
 	}
@@ -3080,15 +3291,16 @@ class GateKeeper {
 	 * only; the stored settings are never rewritten. Mirrors
 	 * get_accessible_list_layout() / get_accessible_theme().
 	 *
-	 * @param string $layout The requested print layout slug.
+	 * @param string $layout    The requested print layout slug.
+	 * @param string $card_type Card type: `recipe` or `diy`.
 	 * @return string The accessible print layout slug.
 	 */
-	public static function get_accessible_print_layout( $layout ) {
-		if ( self::can_access_print_layout( $layout ) ) {
+	public static function get_accessible_print_layout( $layout, $card_type = 'recipe' ) {
+		if ( self::can_access_print_layout( $layout, $card_type ) ) {
 			return $layout;
 		}
 
-		return self::can_access_print_layout( 'two-column' ) ? 'two-column' : 'classic';
+		return self::can_access_print_layout( 'two-column', $card_type ) ? 'two-column' : 'classic';
 	}
 
 	/**

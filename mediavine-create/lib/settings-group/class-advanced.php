@@ -153,19 +153,6 @@ class Advanced implements Settings_Group {
 				],
 			],
 			[
-				'slug'  => Plugin::$settings_group . '_enhanced_search',
-				'value' => false,
-				'group' => Plugin::$settings_group . '_advanced',
-				'order' => 80,
-				'data'  => [
-					'type'          => 'checkbox',
-					'subgroup'      => 'performance',
-					'label'         => __( 'Use Enhanced Search', 'mediavine-create' ),
-					'instructions'  => __( 'Create has a search feature that allows users to match posts based on the content of the recipe cards included in the post. If you notice that this feature is causing an issue with other themes or plugins that modify the search query, you can disable this feature.', 'mediavine-create' ),
-					'default_label' => __( 'Disabled', 'mediavine-create' ),
-				],
-			],
-			[
 				'slug'  => Plugin::$settings_group . '_autosave',
 				'value' => true,
 				'group' => Plugin::$settings_group . '_advanced',

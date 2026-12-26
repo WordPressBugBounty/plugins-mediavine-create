@@ -120,12 +120,87 @@ class LinkScraper {
 
 		// Relative image paths are useless to the editor; resolve them against
 		// the URL the page was actually served from (after redirects).
+		$base           = isset( $response['mv_create_final_url'] ) ? $response['mv_create_final_url'] : $url;
+		$data['images'] = $this->find_images( $response['body'], $base );
+
 		if ( ! empty( $data['remote_thumbnail_uri'] ) ) {
-			$base                         = isset( $response['mv_create_final_url'] ) ? $response['mv_create_final_url'] : $url;
 			$data['remote_thumbnail_uri'] = \WP_Http::make_absolute_url( $data['remote_thumbnail_uri'], $base );
 		}
 
 		return array_merge( $data, [ 'source' => $method ] );
+	}
+
+	/**
+	 * Every photo the page names for itself: its social images, then the photos in
+	 * its product data. Unchecked; Scraped_Content_Normalizer::sanitize_images() does that.
+	 *
+	 * @param string $body HTML document.
+	 * @param string $base URL that relative addresses are resolved against.
+	 * @return string[]
+	 */
+	private function find_images( $body, $base ) {
+		$images = [];
+
+		preg_match_all( '/<meta\b[^>]*>/i', $body, $tags );
+		foreach ( $tags[0] as $tag ) {
+			if (
+				preg_match( '/\b(?:property|name)\s*=\s*(["\'])(?:og:image(?::url|:secure_url)?|twitter:image(?::src)?)\1/i', $tag ) &&
+				preg_match( '/\bcontent\s*=\s*(["\'])(.*?)\1/is', $tag, $content )
+			) {
+				$images[] = html_entity_decode( $content[2], ENT_QUOTES, 'UTF-8' );
+			}
+		}
+
+		preg_match_all( '/<script\b[^>]*application\/ld\+json[^>]*>(.*?)<\/script>/is', $body, $scripts );
+		foreach ( $scripts[1] as $json ) {
+			$this->collect_product_images( json_decode( trim( $json ), true ), $images );
+		}
+
+		$absolute = [];
+		foreach ( $images as $image ) {
+			$image = trim( $image );
+			if ( '' !== $image ) {
+				$absolute[] = \WP_Http::make_absolute_url( $image, $base );
+			}
+		}
+
+		return $absolute;
+	}
+
+	/**
+	 * Add the photos of the first product found in a page's JSON-LD. Later products
+	 * are usually "you may also like", so their photos would be the wrong item.
+	 *
+	 * @param mixed    $node   Decoded JSON-LD.
+	 * @param string[] $images Addresses found so far, added to in place.
+	 * @return bool True once a product with photos was found.
+	 */
+	private function collect_product_images( $node, &$images ) {
+		if ( ! is_array( $node ) ) {
+			return false;
+		}
+
+		$types = isset( $node['@type'] ) ? (array) $node['@type'] : [];
+		if ( array_intersect( [ 'Product', 'ProductGroup' ], $types ) && ! empty( $node['image'] ) ) {
+			$list = is_array( $node['image'] ) && wp_is_numeric_array( $node['image'] ) ? $node['image'] : [ $node['image'] ];
+			foreach ( $list as $image ) {
+				if ( is_array( $image ) ) {
+					$image = isset( $image['contentUrl'] ) ? $image['contentUrl'] : ( isset( $image['url'] ) ? $image['url'] : '' );
+				}
+				if ( is_string( $image ) ) {
+					$images[] = $image;
+				}
+			}
+			return true;
+		}
+
+		foreach ( $node as $child ) {
+			if ( $this->collect_product_images( $child, $images ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
