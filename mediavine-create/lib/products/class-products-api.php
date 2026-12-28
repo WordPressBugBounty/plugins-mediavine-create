@@ -294,7 +294,8 @@ class Products_API extends Products {
 		}
 
 		if ( wp_is_numeric_array( $products ) ) {
-			$data = [];
+			$data      = [];
+			$creations = Products::get_products_creations( wp_list_pluck( $products, 'id' ) );
 			foreach ( $products as $product ) {
 				// Thumbnail order: local, external, null
 				$product->thumbnail_uri = null;
@@ -305,7 +306,7 @@ class Products_API extends Products {
 					$product->thumbnail_uri = wp_get_attachment_url( $product->thumbnail_id );
 				}
 
-				$product->creations = Products::get_product_creations( $product->id );
+				$product->creations = $creations[ (int) $product->id ] ?? [];
 				$data[]             = self::$api_services->prepare_item_for_response( $product, $request );
 			}
 
@@ -351,6 +352,26 @@ class Products_API extends Products {
 
 		$data     = self::$api_services->prepare_item_for_response( $product, $request );
 		$response = API_Services::set_response_data( $data, $response );
+		$response->set_status( 200 );
+
+		return $response;
+	}
+
+	/**
+	 * How many cards use a product, for the note shown while editing it
+	 *
+	 * @param Request  $request WordPress Request object, `creation` being the card open in the editor
+	 * @param Response $response WordPress Response object
+	 *
+	 * @return Response
+	 */
+	public function usage( Request $request, Response $response ) {
+		$count = Products::count_product_cards(
+			absint( $request->get_param( 'id' ) ),
+			absint( $request->get_param( 'creation' ) )
+		);
+
+		$response = API_Services::set_response_data( [ 'count' => $count ], $response );
 		$response->set_status( 200 );
 
 		return $response;

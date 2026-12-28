@@ -3,6 +3,12 @@
 namespace Mediavine\Create;
 
 class LinkScraper {
+	/**
+	 * Most of a page to read, in bytes. What we look for sits near the top, and a link
+	 * can point at a huge file, which would run PHP out of memory if read whole.
+	 */
+	const MAX_PAGE_BYTES = 5 * MB_IN_BYTES;
+
 	private $defaults;
 	private $methods;
 
@@ -63,7 +69,7 @@ class LinkScraper {
 		// response. The helper validates the initial URL *and every redirect hop*
 		// against a guard that (unlike WP's) also blocks link-local (169.254.x) and
 		// CGNAT, returning a WP_Error for any unsafe hop.
-		$response = mv_create_safe_remote_get( $url );
+		$response = mv_create_safe_remote_get( $url, [ 'limit_response_size' => self::MAX_PAGE_BYTES ] );
 
 		// Early return if request fails or was blocked as unsafe.
 		if ( is_wp_error( $response ) ) {

@@ -9,7 +9,7 @@ use Mediavine\Create\Importers\Importers;
  * Plugin bootstrap class
  */
 class Plugin {
-	const VERSION = '3.4.0';
+	const VERSION = '3.4.1';
 
 	const DB_VERSION = '2.9.0';
 

@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator:  \n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-26T21:17:26+00:00\n"
-"Project-Id-Version: Create 3.4.0\n"
+"POT-Creation-Date: 2026-12-28T03:03:33+00:00\n"
+"Project-Id-Version: Create 3.4.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mediavine-create\n"
 "X-Domain: mediavine-create\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -117,7 +117,7 @@ msgstr ""
 
 #: admin/class-admin-init.php:716
 #: admin/class-admin-init.php:717
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Create 3.0"
 msgstr ""
 
@@ -488,9 +488,9 @@ msgid "No thanks"
 msgstr ""
 
 #: lib/class-interactive-mode-notice.php:147
-#: admin/ui/build/app.build.3.4.0.js:16047
-#: admin/ui/build/app.build.3.4.0.js:16153
-#: admin/ui/build/app.build.3.4.0.js:18020
+#: admin/ui/build/app.build.3.4.1.js:16060
+#: admin/ui/build/app.build.3.4.1.js:16166
+#: admin/ui/build/app.build.3.4.1.js:18033
 msgid "Saving…"
 msgstr ""
 
@@ -561,12 +561,12 @@ msgid "Your paid plan has ended."
 msgstr ""
 
 #: lib/class-plan-choice.php:563
-#: admin/ui/build/app.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
 msgid "Choose a plan to turn your features back on."
 msgstr ""
 
 #: lib/class-plan-choice.php:565
-#: admin/ui/build/app.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
 msgid "Choose a plan to keep going."
 msgstr ""
 
@@ -583,8 +583,8 @@ msgid "Choose your plan"
 msgstr ""
 
 #: lib/class-plan-choice.php:579
-#: admin/ui/build/app.build.3.4.0.js:16153
-#: admin/ui/build/app.build.3.4.0.js:18020
+#: admin/ui/build/app.build.3.4.1.js:16166
+#: admin/ui/build/app.build.3.4.1.js:18033
 msgid "View billing"
 msgstr ""
 
@@ -595,7 +595,7 @@ msgstr ""
 #: lib/nutrition/class-nutrition-api.php:194
 #: lib/product-maps/class-products-map-api.php:169
 #: lib/products/class-products-api.php:172
-#: lib/products/class-products-api.php:334
+#: lib/products/class-products-api.php:335
 #: lib/supplies/class-supplies-api.php:87
 msgid "Entry Not Found"
 msgstr ""
@@ -1171,7 +1171,7 @@ msgstr ""
 
 #: lib/creations/class-creations-api.php:1019
 #: lib/product-maps/class-products-map-api.php:303
-#: lib/products/class-products-api.php:1027
+#: lib/products/class-products-api.php:1048
 #: lib/reviews/class-reviews-api.php:1394
 #: lib/supplies/class-supplies-api.php:110
 msgid "Entry Could Not Be Deleted"
@@ -1534,8 +1534,8 @@ msgid "Enable reviews on your cards to let readers rate your recipes. Higher eng
 msgstr ""
 
 #: lib/dashboard/class-dashboard-api.php:916
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 msgid "Connect to Create Studio"
 msgstr ""
 
@@ -1946,7 +1946,7 @@ msgstr ""
 #: lib/i18n/class-translation.php:119
 #: lib/recipe-index/class-recipe-index-view.php:98
 #: lib/recipe-index/class-recipe-index-view.php:657
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Close"
 msgstr ""
 
@@ -3149,7 +3149,7 @@ msgstr ""
 
 #: lib/product-maps/class-products-map-api.php:169
 #: lib/products/class-products-api.php:174
-#: lib/products/class-products-api.php:336
+#: lib/products/class-products-api.php:337
 msgid "The Product could not be found"
 msgstr ""
 
@@ -3166,22 +3166,22 @@ msgid "Create must be registered to access pro features like Amazon product scra
 msgstr ""
 
 #: lib/products/class-amazon-creators.php:215
-#: lib/products/class-products-api.php:890
+#: lib/products/class-products-api.php:911
 msgid "Register Create"
 msgstr ""
 
 #: lib/products/class-amazon-creators.php:222
-#: lib/products/class-products-api.php:895
+#: lib/products/class-products-api.php:916
 msgid "Amazon Creators API Not Setup"
 msgstr ""
 
 #: lib/products/class-amazon-creators.php:225
-#: lib/products/class-products-api.php:898
+#: lib/products/class-products-api.php:919
 msgid "Amazon Creators API is not enabled or fully configured. Please enter your Creators API credentials from Associates Central, or manually add an image and title."
 msgstr ""
 
 #: lib/products/class-amazon-creators.php:227
-#: lib/products/class-products-api.php:900
+#: lib/products/class-products-api.php:921
 msgid "Configure Amazon Affiliates"
 msgstr ""
 
@@ -3210,7 +3210,7 @@ msgid "Unknown error"
 msgstr ""
 
 #: lib/products/class-amazon-creators.php:435
-#: lib/products/class-products-api.php:959
+#: lib/products/class-products-api.php:980
 msgid "Amazon: OAuth Authentication Failed"
 msgstr ""
 
@@ -3222,8 +3222,8 @@ msgstr ""
 
 #: lib/products/class-amazon-creators.php:446
 #: lib/products/class-amazon-creators.php:757
-#: lib/products/class-products-api.php:918
-#: lib/products/class-products-api.php:964
+#: lib/products/class-products-api.php:939
+#: lib/products/class-products-api.php:985
 msgid "Check Your Credentials in Settings"
 msgstr ""
 
@@ -3346,12 +3346,12 @@ msgid "Retry after %d seconds."
 msgstr ""
 
 #: lib/products/class-amazon-creators.php:746
-#: lib/products/class-products-api.php:954
+#: lib/products/class-products-api.php:975
 msgid "Check Your Settings"
 msgstr ""
 
 #: lib/products/class-amazon-creators.php:755
-#: lib/products/class-products-api.php:913
+#: lib/products/class-products-api.php:934
 msgid "Amazon: Authentication Failed"
 msgstr ""
 
@@ -3360,7 +3360,7 @@ msgid "Amazon rejected your Creators API credentials."
 msgstr ""
 
 #: lib/products/class-amazon-creators.php:764
-#: lib/products/class-products-api.php:923
+#: lib/products/class-products-api.php:944
 msgid "Amazon: Access Denied"
 msgstr ""
 
@@ -3369,25 +3369,25 @@ msgid "Amazon denied access to the Creators API."
 msgstr ""
 
 #: lib/products/class-amazon-creators.php:768
-#: lib/products/class-products-api.php:800
-#: lib/products/class-products-api.php:928
+#: lib/products/class-products-api.php:821
+#: lib/products/class-products-api.php:949
 msgid "Check Your Account in Amazon Associates Central"
 msgstr ""
 
 #: lib/products/class-amazon-creators.php:775
-#: lib/products/class-products-api.php:828
-#: lib/products/class-products-api.php:933
+#: lib/products/class-products-api.php:849
+#: lib/products/class-products-api.php:954
 msgid "Amazon: Rate Limit Exceeded"
 msgstr ""
 
 #: lib/products/class-amazon-creators.php:776
-#: lib/products/class-products-api.php:936
+#: lib/products/class-products-api.php:957
 msgid "Amazon is rate-limiting your requests. Wait a few minutes before trying again."
 msgstr ""
 
 #: lib/products/class-amazon-creators.php:783
-#: lib/products/class-products-api.php:857
-#: lib/products/class-products-api.php:941
+#: lib/products/class-products-api.php:878
+#: lib/products/class-products-api.php:962
 msgid "Amazon: Invalid Request"
 msgstr ""
 
@@ -3396,7 +3396,7 @@ msgid "Amazon reports an invalid request."
 msgstr ""
 
 #: lib/products/class-amazon-creators.php:791
-#: lib/products/class-products-api.php:949
+#: lib/products/class-products-api.php:970
 msgid "Amazon: Resource Not Found"
 msgstr ""
 
@@ -3413,7 +3413,7 @@ msgid "Amazon reported an unexpected server error. Please try again in a few min
 msgstr ""
 
 #: lib/products/class-amazon-creators.php:826
-#: lib/products/class-products-api.php:969
+#: lib/products/class-products-api.php:990
 msgid "Amazon: Creators API Error"
 msgstr ""
 
@@ -3447,201 +3447,201 @@ msgstr ""
 msgid "The product is missing a link"
 msgstr ""
 
-#: lib/products/class-products-api.php:402
+#: lib/products/class-products-api.php:423
 msgid "Connect this site to Create Studio to look up Amazon products."
 msgstr ""
 
 #. translators: %s: list of subscription plans that unlock the feature (e.g. "Free+, Pro Guides, Pro Lists, or Pro Pass").
-#: lib/products/class-products-api.php:410
+#: lib/products/class-products-api.php:431
 #, php-format
 msgid "Product scraping requires a %s plan."
 msgstr ""
 
-#: lib/products/class-products-api.php:479
-#: lib/products/class-products-api.php:577
+#: lib/products/class-products-api.php:500
+#: lib/products/class-products-api.php:598
 msgid "No Data Found"
 msgstr ""
 
-#: lib/products/class-products-api.php:481
-#: lib/products/class-products-api.php:579
+#: lib/products/class-products-api.php:502
+#: lib/products/class-products-api.php:600
 msgid "The Product link scrape did not turn up any results"
 msgstr ""
 
-#: lib/products/class-products-api.php:751
+#: lib/products/class-products-api.php:772
 msgid "Missing error_code parameter"
 msgstr ""
 
-#: lib/products/class-products-api.php:754
+#: lib/products/class-products-api.php:775
 msgid "Please provide an error_code parameter. Available codes: access_denied, associate_not_eligible, invalid_partner, invalid_associate, invalid_signature, incomplete_signature, too_many_requests, request_expired, unrecognized_client, invalid_or_missing_parameter, unknown_operation, amazon_plugin_conflict, create_not_registered, creators_api_not_setup, creators_provisioning, creators_unauthorized, creators_access_denied, creators_rate_limited, creators_validation_error, creators_not_found, creators_oauth_error, creators_api_error"
 msgstr ""
 
-#: lib/products/class-products-api.php:762
+#: lib/products/class-products-api.php:783
 msgid "Amazon: API Access Not Enabled"
 msgstr ""
 
-#: lib/products/class-products-api.php:765
+#: lib/products/class-products-api.php:786
 msgid "Amazon reports your Access Key doesn't have Product Advertising API access. If you're using AWS credentials, Amazon requires you to migrate them through Associates Central."
 msgstr ""
 
-#: lib/products/class-products-api.php:767
+#: lib/products/class-products-api.php:788
 msgid "Manage Credentials in Amazon Associates Central"
 msgstr ""
 
-#: lib/products/class-products-api.php:773
+#: lib/products/class-products-api.php:794
 msgid "Amazon: API Access Paused"
 msgstr ""
 
-#: lib/products/class-products-api.php:776
+#: lib/products/class-products-api.php:797
 msgid "Amazon requires 10 qualified sales in the trailing 30 days to access their Product Advertising API. Once you meet this threshold, API access restores automatically. You can still add products manually."
 msgstr ""
 
-#: lib/products/class-products-api.php:778
+#: lib/products/class-products-api.php:799
 msgid "View Your Amazon Associates Dashboard"
 msgstr ""
 
-#: lib/products/class-products-api.php:784
+#: lib/products/class-products-api.php:805
 msgid "Amazon: Invalid Store ID"
 msgstr ""
 
-#: lib/products/class-products-api.php:787
+#: lib/products/class-products-api.php:808
 msgid "Amazon reports your Store ID (Partner Tag) doesn't match your API credentials. Your Store ID looks like \"yoursite-20\" - make sure it's from the same Amazon account as your API keys. Common mistake: using your Access Key ID instead of your Store ID."
 msgstr ""
 
-#: lib/products/class-products-api.php:789
+#: lib/products/class-products-api.php:810
 msgid "Check Your Store ID in Settings"
 msgstr ""
 
-#: lib/products/class-products-api.php:795
+#: lib/products/class-products-api.php:816
 msgid "Amazon: Account Not Approved"
 msgstr ""
 
-#: lib/products/class-products-api.php:798
+#: lib/products/class-products-api.php:819
 msgid "Amazon reports your credentials aren't linked to an approved Associates account. This usually means your Associates application is still pending, or you're using credentials from a different Amazon account than your approved store."
 msgstr ""
 
-#: lib/products/class-products-api.php:806
+#: lib/products/class-products-api.php:827
 msgid "Amazon: Invalid Credentials"
 msgstr ""
 
-#: lib/products/class-products-api.php:809
+#: lib/products/class-products-api.php:830
 msgid "Amazon couldn't validate your credentials. Check that your Secret Key is correct - it's a 40-character string, not your Store ID. If you just created new credentials, Amazon takes up to 48 hours to activate them."
 msgstr ""
 
-#: lib/products/class-products-api.php:811
+#: lib/products/class-products-api.php:832
 msgid "Review Your Credentials in Settings"
 msgstr ""
 
-#: lib/products/class-products-api.php:817
+#: lib/products/class-products-api.php:838
 msgid "Amazon: Missing Secret Key"
 msgstr ""
 
-#: lib/products/class-products-api.php:820
+#: lib/products/class-products-api.php:841
 msgid "Amazon reports your Secret Key is missing or incomplete. Your Secret Key is a 40-character string that looks like \"wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\". Make sure you copied the entire key without extra spaces."
 msgstr ""
 
-#: lib/products/class-products-api.php:822
+#: lib/products/class-products-api.php:843
 msgid "Re-enter Your Secret Key in Settings"
 msgstr ""
 
-#: lib/products/class-products-api.php:831
+#: lib/products/class-products-api.php:852
 msgid "Amazon is rate-limiting your requests because you've exceeded their API limits. Wait a few minutes before trying again."
 msgstr ""
 
-#: lib/products/class-products-api.php:837
+#: lib/products/class-products-api.php:858
 msgid "Amazon: Request Expired"
 msgstr ""
 
-#: lib/products/class-products-api.php:840
+#: lib/products/class-products-api.php:861
 msgid "Amazon rejected the request because your server's clock is out of sync. Amazon requires requests to be within 15 minutes of the actual time. Contact your hosting provider to sync your server's clock."
 msgstr ""
 
-#: lib/products/class-products-api.php:846
+#: lib/products/class-products-api.php:867
 msgid "Amazon: Unknown Access Key"
 msgstr ""
 
-#: lib/products/class-products-api.php:849
+#: lib/products/class-products-api.php:870
 msgid "Amazon doesn't recognize your Access Key ID. Your Access Key is a 20-character string starting with \"AKIA\". Common mistakes: using your Store ID instead, extra spaces, or using old/deleted credentials. Generate new credentials in Amazon Associates if needed."
 msgstr ""
 
-#: lib/products/class-products-api.php:851
+#: lib/products/class-products-api.php:872
 msgid "Check Your Access Key in Settings"
 msgstr ""
 
-#: lib/products/class-products-api.php:860
+#: lib/products/class-products-api.php:881
 msgid "Amazon reports an invalid or missing parameter in the request. This is usually a temporary issue - please try again."
 msgstr ""
 
-#: lib/products/class-products-api.php:866
+#: lib/products/class-products-api.php:887
 msgid "Amazon: Unknown Operation"
 msgstr ""
 
-#: lib/products/class-products-api.php:869
+#: lib/products/class-products-api.php:890
 msgid "Amazon received an unknown API operation. This is likely a plugin issue - please contact support."
 msgstr ""
 
-#: lib/products/class-products-api.php:875
+#: lib/products/class-products-api.php:896
 msgid "Plugin Conflict Detected"
 msgstr ""
 
-#: lib/products/class-products-api.php:878
+#: lib/products/class-products-api.php:899
 msgid "Another plugin is conflicting with Create's Amazon integration. This is a known issue with some Amazon affiliate plugins. Try deactivating other Amazon-related plugins, or add products manually."
 msgstr ""
 
-#: lib/products/class-products-api.php:880
+#: lib/products/class-products-api.php:901
 msgid "Contact Create Support"
 msgstr ""
 
-#: lib/products/class-products-api.php:885
+#: lib/products/class-products-api.php:906
 msgid "Create Registration Required"
 msgstr ""
 
-#: lib/products/class-products-api.php:888
+#: lib/products/class-products-api.php:909
 msgid "Amazon product scraping requires Create to be registered. Register your site to enable this feature, or add products manually."
 msgstr ""
 
-#: lib/products/class-products-api.php:905
+#: lib/products/class-products-api.php:926
 msgid "Amazon: Credentials Still Activating"
 msgstr ""
 
-#: lib/products/class-products-api.php:908
+#: lib/products/class-products-api.php:929
 msgid "Amazon takes time to activate new Creators API credentials. You can add products manually while waiting, or try again later."
 msgstr ""
 
-#: lib/products/class-products-api.php:916
+#: lib/products/class-products-api.php:937
 msgid "Amazon rejected your Creators API credentials. Please verify your Credential ID and Secret in Associates Central."
 msgstr ""
 
-#: lib/products/class-products-api.php:926
+#: lib/products/class-products-api.php:947
 msgid "Amazon denied access to the Creators API. This may mean your credentials don't have the required permissions, or your Associates account isn't eligible."
 msgstr ""
 
-#: lib/products/class-products-api.php:944
+#: lib/products/class-products-api.php:965
 msgid "Amazon reports an invalid request to the Creators API. This is usually a temporary issue - please try again."
 msgstr ""
 
-#: lib/products/class-products-api.php:952
+#: lib/products/class-products-api.php:973
 msgid "The requested Amazon resource was not found. Please verify your Partner Tag and region settings."
 msgstr ""
 
-#: lib/products/class-products-api.php:962
+#: lib/products/class-products-api.php:983
 msgid "Amazon rejected your Creators API credentials during OAuth authentication. Please verify your Credential ID and Secret in Associates Central."
 msgstr ""
 
-#: lib/products/class-products-api.php:972
+#: lib/products/class-products-api.php:993
 msgid "An unexpected error occurred with the Amazon Creators API. Please try again later."
 msgstr ""
 
-#: lib/products/class-products-api.php:980
+#: lib/products/class-products-api.php:1001
 msgid "Unknown error code"
 msgstr ""
 
 #. translators: 1: unrecognized error code, 2: list of available codes
-#: lib/products/class-products-api.php:985
+#: lib/products/class-products-api.php:1006
 #, php-format
 msgid "The error code \"%1$s\" is not recognized. Available codes: %2$s"
 msgstr ""
 
-#: lib/products/class-products-api.php:1029
+#: lib/products/class-products-api.php:1050
 msgid "A conflict occurred and the product could not be deleted"
 msgstr ""
 
@@ -3940,56 +3940,56 @@ msgid "Suggest filters after a search"
 msgstr ""
 
 #: lib/recipe-index/class-recipe-index-config.php:313
-#: admin/ui/build/app.build.3.4.0.js:10082
-#: admin/ui/build/blocks.build.3.4.0.js:10072
+#: admin/ui/build/app.build.3.4.1.js:10093
+#: admin/ui/build/blocks.build.3.4.1.js:10083
 msgid "Description"
 msgstr ""
 
-#: lib/recipe-index/class-recipe-index-query.php:813
+#: lib/recipe-index/class-recipe-index-query.php:852
 msgid "Recipe not available"
 msgstr ""
 
-#: lib/recipe-index/class-recipe-index-query.php:973
+#: lib/recipe-index/class-recipe-index-query.php:1035
 msgid "Diabetic"
 msgstr ""
 
-#: lib/recipe-index/class-recipe-index-query.php:974
+#: lib/recipe-index/class-recipe-index-query.php:1036
 msgid "Gluten-Free"
 msgstr ""
 
-#: lib/recipe-index/class-recipe-index-query.php:975
+#: lib/recipe-index/class-recipe-index-query.php:1037
 msgid "Halal"
 msgstr ""
 
-#: lib/recipe-index/class-recipe-index-query.php:976
+#: lib/recipe-index/class-recipe-index-query.php:1038
 msgid "Hindu"
 msgstr ""
 
-#: lib/recipe-index/class-recipe-index-query.php:977
+#: lib/recipe-index/class-recipe-index-query.php:1039
 msgid "Kosher"
 msgstr ""
 
-#: lib/recipe-index/class-recipe-index-query.php:978
+#: lib/recipe-index/class-recipe-index-query.php:1040
 msgid "Low-Calorie"
 msgstr ""
 
-#: lib/recipe-index/class-recipe-index-query.php:979
+#: lib/recipe-index/class-recipe-index-query.php:1041
 msgid "Low-Fat"
 msgstr ""
 
-#: lib/recipe-index/class-recipe-index-query.php:980
+#: lib/recipe-index/class-recipe-index-query.php:1042
 msgid "Low-Lactose"
 msgstr ""
 
-#: lib/recipe-index/class-recipe-index-query.php:981
+#: lib/recipe-index/class-recipe-index-query.php:1043
 msgid "Low-Salt"
 msgstr ""
 
-#: lib/recipe-index/class-recipe-index-query.php:982
+#: lib/recipe-index/class-recipe-index-query.php:1044
 msgid "Vegan"
 msgstr ""
 
-#: lib/recipe-index/class-recipe-index-query.php:983
+#: lib/recipe-index/class-recipe-index-query.php:1045
 msgid "Vegetarian"
 msgstr ""
 
@@ -4399,7 +4399,7 @@ msgid "Page"
 msgstr ""
 
 #: lib/recipe-index/class-recipe-index-view.php:1454
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Next"
 msgstr ""
 
@@ -4481,12 +4481,12 @@ msgstr ""
 msgid "No relations were found for the given create card"
 msgstr ""
 
-#: lib/relations/class-relations-api.php:622
+#: lib/relations/class-relations-api.php:644
 msgid "Product ID is required for product list items"
 msgstr ""
 
 #. translators: %d: product ID
-#: lib/relations/class-relations-api.php:635
+#: lib/relations/class-relations-api.php:657
 #, php-format
 msgid "Product with ID %d not found"
 msgstr ""
@@ -5876,7 +5876,7 @@ msgid "Some themes override font sizes and spacing in the nutrition label. This 
 msgstr ""
 
 #: lib/settings-group/class-appearance.php:584
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Custom CSS"
 msgstr ""
 
@@ -7311,1161 +7311,1161 @@ msgstr ""
 msgid "Toggle ingredient group"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3271
-#: admin/ui/build/blocks.build.3.4.0.js:3271
+#: admin/ui/build/app.build.3.4.1.js:3271
+#: admin/ui/build/blocks.build.3.4.1.js:3271
 msgid "We couldn't connect to Create Studio. Please try again."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 msgid "Connecting"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Your Create Studio account"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 #, js-format
 msgid "%s links this site and creates a free Create Studio account for"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 msgid "Email for the account"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 msgid "Done"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 msgid "Use a different email"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 msgid "By continuing you agree to the Create Studio"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 msgid "Terms of Service"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 msgid "and"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 msgid "Privacy Policy"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 msgid "Setting up your account. This can take a few seconds."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 msgid "We emailed you a link to set a password. You'll need it to manage your plan in Create Studio."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 msgid "We already emailed you a link to set a password. You'll need it to manage your plan in Create Studio."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 msgid "To manage your plan in Create Studio,"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 msgid "set a password for that email"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 msgid "Log in to Create Studio with that account to manage your plan."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/app.build.3.4.0.js:16047
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/app.build.3.4.1.js:16060
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 msgid "We couldn't connect automatically."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/app.build.3.4.0.js:16047
-#: admin/ui/build/blocks.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/app.build.3.4.1.js:16060
+#: admin/ui/build/blocks.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Connect manually"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/app.build.3.4.0.js:16047
-#: admin/ui/build/blocks.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/app.build.3.4.1.js:16060
+#: admin/ui/build/blocks.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 #, js-format
 msgid "Connected to Create Studio as %s."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/app.build.3.4.0.js:16047
-#: admin/ui/build/blocks.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/app.build.3.4.1.js:16060
+#: admin/ui/build/blocks.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Connected to Create Studio."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/app.build.3.4.0.js:16047
-#: admin/ui/build/blocks.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/app.build.3.4.1.js:16060
+#: admin/ui/build/blocks.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Continue"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Connecting…"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:3631
-#: admin/ui/build/blocks.build.3.4.0.js:3631
+#: admin/ui/build/app.build.3.4.1.js:3640
+#: admin/ui/build/blocks.build.3.4.1.js:3640
 msgid "Try again"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/app.build.3.4.0.js:16153
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/app.build.3.4.1.js:16166
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Automatic nutrition calculation"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/app.build.3.4.0.js:16153
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/app.build.3.4.1.js:16166
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Automatic product & list-item scraping"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/app.build.3.4.0.js:16153
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/app.build.3.4.1.js:16166
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Interactive Mode, servings adjustment & unit conversion"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/app.build.3.4.0.js:16153
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/app.build.3.4.1.js:16166
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "New reader ratings & reviews"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/app.build.3.4.0.js:16153
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/app.build.3.4.1.js:16166
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "The new card editor (Beta)"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 #, js-format
 msgid "Your %s plan ended after a payment failed"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Your paid plan ended after a payment failed"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 #, js-format
 msgid "Your %s plan was canceled"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Your paid plan was canceled"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 #, js-format
 msgid "Your %s trial has ended"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Your free trial has ended"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 #, js-format
 msgid "Your %s plan has ended"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Your paid plan has ended"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Upgrades happen in Create Studio, so your site is connected first."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Create plans are managed in Create Studio, so choosing one automatically connects your site."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Continuing"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/app.build.3.4.0.js:16047
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/app.build.3.4.1.js:16060
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Go back"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "We couldn't connect automatically"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Upgrading needs this site connected to Create Studio. You can connect by signing in there instead."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "See plans"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 #, js-format
 msgid "upgrading to %s"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "upgrading"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Site connected"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Finish upgrading in Create Studio"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Check your email to finish upgrading"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 #, js-format
 msgid "Taking you to Create Studio to finish %s…"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "You're signed in. Continue to Create Studio to finish upgrading."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Log in with that account and you'll land on this site's upgrade page."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 #, js-format
 msgid "We already emailed you a link. Open it to set a password, or carry on without one for now, and you'll go straight to %s."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 #, js-format
 msgid "We emailed you a link. Open it to set a password, or carry on without one for now, and you'll go straight to %s."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Set a password for that email"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 #, js-format
 msgid " and you'll go straight to %s."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Stay here"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Continue to Create Studio"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:4590
-#: admin/ui/build/blocks.build.3.4.0.js:4590
+#: admin/ui/build/app.build.3.4.1.js:4599
+#: admin/ui/build/blocks.build.3.4.1.js:4599
 msgid "Got it"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:9518
-#: admin/ui/build/blocks.build.3.4.0.js:9508
+#: admin/ui/build/app.build.3.4.1.js:9527
+#: admin/ui/build/blocks.build.3.4.1.js:9517
 msgid "stays as written"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:10082
-#: admin/ui/build/blocks.build.3.4.0.js:10072
+#: admin/ui/build/app.build.3.4.1.js:10093
+#: admin/ui/build/blocks.build.3.4.1.js:10083
 msgid "List Items"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:10082
-#: admin/ui/build/blocks.build.3.4.0.js:10072
+#: admin/ui/build/app.build.3.4.1.js:10093
+#: admin/ui/build/blocks.build.3.4.1.js:10083
 msgid "Image"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16047
+#: admin/ui/build/app.build.3.4.1.js:16060
 msgid "Continue with Free?"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16047
+#: admin/ui/build/app.build.3.4.1.js:16060
 msgid "Free turns these features off on your site. We just want to make sure you know before you choose:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16047
+#: admin/ui/build/app.build.3.4.1.js:16060
 msgid "Ratings you've already collected stay visible, and your cards keep working. You can switch to Free+ or a paid plan at any time to turn everything back on."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16047
+#: admin/ui/build/app.build.3.4.1.js:16060
 msgid "Yes, continue with Free"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16047
+#: admin/ui/build/app.build.3.4.1.js:16060
 msgid "Plan saved"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16047
+#: admin/ui/build/app.build.3.4.1.js:16060
 #, js-format
 msgid "You're on %s"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16047
+#: admin/ui/build/app.build.3.4.1.js:16060
 msgid "Your plan is saved."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16047
+#: admin/ui/build/app.build.3.4.1.js:16060
 msgid "Free+ features turn on once the site is connected."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16047
+#: admin/ui/build/app.build.3.4.1.js:16060
 msgid "Continue without connecting"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "slideshow"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "A letter from the Create-er"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 #, js-format
 msgid "Chapter %1$d of %2$d"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 #, js-format
 msgid "Chapter %1$d of %2$d. %3$s"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Start reading"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Read it as a letter"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Prev"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "JM"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Reading format"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Letter Format"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Slideshow"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "You asked for it!"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Publishers like you requested this feature."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Introducing Guided Setup"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Short setup wizards walk you through card appearance, recipe features, list cards, list syncing, Jump to Card, and Featured Reviews."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Try Guided Setup"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Three new List layouts"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Editorial, Leaderboard, and Ranked join your Premium layout selection. You can also set a site-wide default now, overriding it on any list, as well as choosing a photo ratio specifically for Lists."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Setup your Lists"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "List items can now automatically update"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Items linked to your own cards can now follow the source card's title and image. Toggle it per item, or catch up your existing lists in one go using our List Sync catch-up tool."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Sync up your lists"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Featured review auto-placement"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Featured reviews can appear in your posts automatically and link readers down to the card. The settings panel is redesigned, too."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Set up Featured Reviews"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Choose where Interactive Mode runs"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Offer Interactive Mode on recipes, how-tos, or both, instead of all or nothing."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Choose card types"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Redesigned theme picker"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "See any theme on a live sample card before you apply it."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Try it"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Connect to Create Studio from WordPress"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Create sets up your Create Studio account in the background. No more bouncing between tabs."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Create Studio settings"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Jump to Card"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "\"Jump to Recipe\" has a new name, because it works on every card type."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "See settings"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Interactive Mode, on your own site"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Servings adjustment & unit conversion"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Product & list-item scraping"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "New instructions & ingredient editors (Beta)"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "No Create ads"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Interactive Mode"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Reviews: collect, edit, respond & feature"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Checklists"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Editorial & Modern card themes"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "List bulk import & sync scroll"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "A note from JM"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Hey there!"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Thanks for trying Create Premium! Create 3.0 makes the best stuff easier to find, so start with the checklist below and see how far five minutes gets you."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "If something feels confusing, "
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "let me know"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Enjoy the tour!"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Thank you so much for supporting Create with Basic. Seriously. Your plan keeps Create's ads off your cards, and Interactive Mode is yours to turn on whenever you like."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Thank you so much for being a Pro Pass subscriber. Seriously. Much of what shipped in 3.0 came from people like you telling me what to build next, and every new feature below is included in your plan."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Have a poke around, and"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "what delights, or if anything breaks."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "When you're done looking here, check out"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "the announcement non-Pro users see"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Happy Creating!"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Your"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "3.0 checklist"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Tick each one off as you try it."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 #, js-format
 msgid "Setup progress: %1$d of %2$d done"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 #, js-format
 msgid "%1$d of %2$d"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 #, js-format
 msgid "Mark done: %s"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "In your trial"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Included with Basic"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Included with Pro Pass"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "For everyone"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Put it back"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "I'll do this later"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 #, js-format
 msgid "Hide skipped (%d)"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 #, js-format
 msgid "Show skipped (%d)"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "All set. You're a Create 3.0 Pro (get it?!)."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Everything new is configured. Your readers will see the difference on their next visit."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "New for"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "everyone"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "These are available to users on every plan."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "On for you"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "What your Basic plan includes"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Everything you already had is still included."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Your trial includes all of it."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Pro Pass also includes 50% off additional sites."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Recipe, How-To & List cards, with schema"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Existing ratings stay visible"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Everything in Free+, ad-free:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Interactive Mode is optional and opens on your own site"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Automatic nutrition, scraping & new reviews"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "No Custom CSS, checklists or premium themes"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Everything in Free+, plus:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Interactive Mode on your own site (no Create ads)"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Checklists & advanced steps"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Edit, respond to & feature reviews"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Editorial & Modern themes, premium product display options"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Nutrition, scraping & ratings, plus:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Premium list layouts: Editorial, Leaderboard & Ranked"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Bulk import, sync scroll & list-item sync"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "No Interactive Mode, servings adjustment or unit conversion"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Plus 50% off additional sites"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Everything in Pro Guides and Pro Lists:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Every guide & recipe feature"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Every list layout & sync tool"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "A reader is browsing your site"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Your post, your page, your ads."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "They open Interactive Mode"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "The card opens full-screen in a new tab on create.studio. Create's ads show only here."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "They finish and land back on your site"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Closing it puts them right back on your post."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Step 1 of 3 — a reader is browsing your site."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Step 2 of 3 — they open Interactive Mode on create.studio."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Step 3 of 3 — they finish and land back on your site."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Your site"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Your plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Your trial"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
-#: admin/ui/build/app.build.3.4.0.js:18020
+#: admin/ui/build/app.build.3.4.1.js:16166
+#: admin/ui/build/app.build.3.4.1.js:18033
 msgid "We couldn't save that choice. Please try again in a moment."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Back to your trial view"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 #, js-format
 msgid "Back to your %s view"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "See the announcement everyone else sees"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
-#: admin/ui/build/app.build.3.4.0.js:18020
+#: admin/ui/build/app.build.3.4.1.js:16166
+#: admin/ui/build/app.build.3.4.1.js:18033
 msgid "An administrator needs to choose a Create plan before Create can be used."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Every new"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Pro Pass feature"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "is yours to try"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Welcome to"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 #, js-format
 msgid "Your %s trial is active and it unlocks everything new in 3.0."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Your plan:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Free+ features are paused until this site is connected to Create Studio. Switch anytime below."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Switch anytime below."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Switch anytime below. Free+, paid plans, nutrition calculation and the Amazon Creators API need a Create Studio connection."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Jump to plans"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "3.0 is"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "here"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "This update comes with changes to how various features are accessed, so reading this welcome page is highly recommended."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "How Free+ works"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Step through the round trip"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Your recipe"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Open Interactive Mode"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "The End"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Pause the walkthrough"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Resume the walkthrough"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Pause"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Resume"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "It's all yours"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Pro Pass includes every Premium feature on every plan."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 #, js-format
 msgid "Your %s plan is highlighted so you can see what it includes."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "It's all yours to try"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Every Premium feature in Pro Pass is available for the duration of your trial."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 #, js-format
 msgid "Your trial unlocks every premium feature in Pro Pass, but your %s plan is marked so you can see what it includes."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Basic only"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Unlocked by your trial"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Included with your plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Select your tier"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Free+ is best for most publishers, but new premium features are included in our Pro plans!"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Choosing a plan is required to prevent you from losing features you rely on."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Current plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "forever"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Keep using Create at no cost, without premium features."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Included:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Not included:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "The trade:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "no Create ads anywhere, and no premium features."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "You're on the Free plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Switch to Free"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Stay on Free"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Best for most publishers"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "$0"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "supported by ads"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Keep premium features without a subscription."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Interactive Mode opens in a new tab on create.studio, where our ads display — about 1 in every 300 reader sessions (~0.3%). Your site's own ads are untouched."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "You're on the Free+ plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
-#: admin/ui/build/app.build.3.4.0.js:18020
+#: admin/ui/build/app.build.3.4.1.js:16166
+#: admin/ui/build/app.build.3.4.1.js:18033
 msgid "Choose Free+"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "Or go ad-free"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "No Create ads, and you directly support Create's development. Pro plans add new premium features."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 #, js-format
 msgid "Try %s free for 14 days"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 #, js-format
 msgid "Upgrade to %s"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 #, js-format
 msgid "Best value — save $%d/yr"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 #, js-format
 msgid "then $%d/yr · cancel anytime"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:16153
+#: admin/ui/build/app.build.3.4.1.js:16166
 msgid "No downgrade risk: Free+ and Free are always available if a paid tier isn't for you."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:18020
+#: admin/ui/build/app.build.3.4.1.js:18033
 msgid "Try Pro free for 14 days"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:18020
+#: admin/ui/build/app.build.3.4.1.js:18033
 msgid "Upgrade to Pro"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:18020
+#: admin/ui/build/app.build.3.4.1.js:18033
 msgid "Updating to Create 3.0 requires choosing a plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:18020
+#: admin/ui/build/app.build.3.4.1.js:18033
 msgid "This site is now on Free. Choose how to continue: Free+ keeps premium features like ratings, nutrition calculation and Interactive Mode, supported by Create's ads. Free has no ads and the core features only."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:18020
+#: admin/ui/build/app.build.3.4.1.js:18033
 msgid "You can also upgrade again at any time."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:18020
+#: admin/ui/build/app.build.3.4.1.js:18033
 msgid "Choose a paid plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:18020
+#: admin/ui/build/app.build.3.4.1.js:18033
 msgid "The Free plan keeps Create's core features, like your cards and manual nutrition entry. Free+ and paid plans add premium features like ratings, nutrition calculation, Interactive Mode, and more."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:18020
+#: admin/ui/build/app.build.3.4.1.js:18033
 msgid "Rather than automatically downgrading your functionality, we leave the choice to you. Please choose a plan before continuing to use the Create admin."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:18020
+#: admin/ui/build/app.build.3.4.1.js:18033
 msgid "Your cards are still displaying on the frontend"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:18020
+#: admin/ui/build/app.build.3.4.1.js:18033
 msgid ", only the admin is restricted while you choose."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:18020
+#: admin/ui/build/app.build.3.4.1.js:18033
 msgid "Learn more on the welcome page"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.0.js:18020
+#: admin/ui/build/app.build.3.4.1.js:18033
 msgid "Continue with Free"
 msgstr ""

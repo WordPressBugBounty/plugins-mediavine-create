@@ -141,6 +141,7 @@ class Products extends Plugin {
 			$thumbnail_id = Images::refresh_attachment_id_from_url( $product['remote_thumbnail_uri'], $product['thumbnail_id'] ?? 0 );
 			// When the photo can't be downloaded, a saved product keeps the one it has on every card
 			$product['thumbnail_id'] = $thumbnail_id ? $thumbnail_id : self::get_saved_thumbnail_id( $product );
+			Images::keep_instead_of_large_image( $product['remote_thumbnail_uri'], $product['thumbnail_id'] );
 		}
 
 		return $product;
@@ -530,24 +531,95 @@ class Products extends Plugin {
 	}
 
 	/**
-	 * Given a product id, return array of creations using that product
-	 * @param integer $product_id Product ID
-	 * @return array Array of [id, title] arrays
+	 * SQL selecting each (product_id, creation) pair once, across products maps and list items
+	 *
+	 * This is what "a card uses a product" means everywhere it is shown.
+	 *
+	 * @param int[] $product_ids Product IDs
+	 * @return string Prepared SQL
 	 */
-	public static function get_product_creations( $product_id ) {
+	private static function product_usage_sql( array $product_ids ) {
 		global $wpdb;
-		$creations    = $wpdb->prefix . 'mv_creations';
-		$products_map = $wpdb->prefix . 'mv_products_map';
+		$in = implode( ',', array_fill( 0, count( $product_ids ), '%d' ) );
 
-		$sql       = "SELECT $creations.type, $creations.object_id, $creations.id, $creations.title FROM $creations JOIN $products_map ON $creations.id = $products_map.creation WHERE $products_map.product_id = %d;";
-		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- direct $wpdb access on custom/plugin tables; values bound via prepare() where applicable
-		$prepared  = $wpdb->prepare($sql, $product_id);
-		$creations = $wpdb->get_results($prepared);
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
-
-		return count($creations) ? $creations : [];
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $in holds only %d placeholders
+		return $wpdb->prepare(
+			"SELECT product_id, creation FROM {$wpdb->prefix}mv_products_map WHERE product_id IN ($in)
+			UNION
+			SELECT relation_id, creation FROM {$wpdb->prefix}mv_relations WHERE content_type = 'product' AND relation_id IN ($in)",
+			array_merge( $product_ids, $product_ids )
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 	}
 
+	/**
+	 * Cards and lists using each of several products, in one query
+	 *
+	 * @param int[] $product_ids Product IDs
+	 * @return array Rows of type, object_id, id and title, keyed by product ID. Unused products are absent
+	 */
+	public static function get_products_creations( array $product_ids ) {
+		global $wpdb;
+		$product_ids = array_values( array_filter( array_map( 'absint', $product_ids ) ) );
+		if ( ! $product_ids ) {
+			return [];
+		}
+
+		$usage = self::product_usage_sql( $product_ids );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- custom plugin tables; $usage is prepared
+		$rows = $wpdb->get_results(
+			"SELECT u.product_id, c.type, c.object_id, c.id, c.title
+			FROM ($usage) u JOIN {$wpdb->prefix}mv_creations c ON c.id = u.creation
+			ORDER BY c.id"
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+
+		$by_product = [];
+		foreach ( (array) $rows as $row ) {
+			$product_id = (int) $row->product_id;
+			unset( $row->product_id );
+			$by_product[ $product_id ][] = $row;
+		}
+
+		return $by_product;
+	}
+
+	/**
+	 * Given a product id, return array of creations using that product
+	 *
+	 * @param integer $product_id Product ID
+	 * @return array Rows of type, object_id, id and title
+	 */
+	public static function get_product_creations( $product_id ) {
+		$by_product = self::get_products_creations( [ $product_id ] );
+
+		return $by_product[ (int) $product_id ] ?? [];
+	}
+
+	/**
+	 * Count the cards and lists a change to a product reaches, each one once
+	 *
+	 * Reads no titles.
+	 *
+	 * @param int $product_id Product ID
+	 * @param int $exclude_id A card to leave out, usually the one being edited
+	 * @return int
+	 */
+	public static function count_product_cards( $product_id, $exclude_id = 0 ) {
+		global $wpdb;
+
+		$usage = self::product_usage_sql( [ absint( $product_id ) ] );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- custom plugin tables; $usage is prepared
+		$count = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->prefix}mv_creations WHERE id <> %d",
+				$exclude_id
+			) . " AND id IN (SELECT creation FROM ($usage) u)"
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+
+		return (int) $count;
+	}
 
 	/**
 	 * Filter products assigned to the card from the Product Select list
@@ -724,6 +796,21 @@ class Products extends Plugin {
 				]
 			);
 		}
+
+		register_rest_route(
+			$namespace,
+			'/products/(?P<id>\d+)/usage',
+			[
+				[
+					'methods'             => \WP_REST_Server::READABLE,
+					'callback'            => function ( \WP_REST_Request $request ) {
+						return $this->api->usage( $request, new \WP_REST_Response() );
+					},
+					'args'                => \Mediavine\Create\API\V1\CreationsArgs\validate_id(),
+					'permission_callback' => [ \Mediavine\Permissions::class, 'editor' ],
+				],
+			]
+		);
 
 		register_rest_route(
 			$namespace,

@@ -488,14 +488,11 @@ class Recipe_Index_Table {
 	 * Names from some published recipes, for the editor's preview on a site
 	 * that has no table.
 	 *
+	 * @param string[] $copies Published copies of recipes readers can open.
 	 * @return object[] Rows with names and labels.
 	 */
-	public static function sample() {
-		global $wpdb;
-
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery -- fixed names
-		$copies = $wpdb->get_col( "SELECT published FROM {$wpdb->prefix}mv_creations WHERE type = 'recipe' AND published IS NOT NULL ORDER BY id DESC LIMIT 40" );
-		$rows   = [];
+	public static function sample( array $copies ) {
+		$rows = [];
 		foreach ( $copies as $copy ) {
 			$copy   = json_decode( $copy );
 			$names  = self::names_and_labels( self::ingredients( isset( $copy->ingredients ) ? $copy->ingredients : [] ) );

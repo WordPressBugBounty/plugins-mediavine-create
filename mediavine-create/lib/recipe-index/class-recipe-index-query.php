@@ -73,6 +73,13 @@ class Recipe_Index_Query {
 	private static $flushed = false;
 
 	/**
+	 * Ingredients for the editor's preview without the table, kept for one request.
+	 *
+	 * @var array[]|null
+	 */
+	private static $sampled = null;
+
+	/**
 	 * Clean a set of raw search values. Anything unusable becomes "no filter".
 	 *
 	 * @param array $raw Raw values, from a URL, the REST route or block settings.
@@ -401,6 +408,26 @@ class Recipe_Index_Query {
 	}
 
 	/**
+	 * Ingredient names from the newest recipes readers can open, for a site
+	 * without the table.
+	 *
+	 * @return object[] Rows with names and labels.
+	 */
+	private static function sample() {
+		global $wpdb;
+
+		// IDs first, so the database doesn't sort the copies themselves.
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery -- built with prepare()
+		$ids = implode( ',', array_map( 'intval', $wpdb->get_col( 'SELECT c.id ' . self::from_sql() . ' ORDER BY c.id DESC LIMIT 40' ) ) );
+		if ( '' === $ids ) {
+			return [];
+		}
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery -- $ids is a list of integers
+		return Recipe_Index_Table::sample( $wpdb->get_col( "SELECT published FROM {$wpdb->prefix}mv_creations WHERE id IN ({$ids})" ) );
+	}
+
+	/**
 	 * The ingredients in the recipes readers can open, most used first.
 	 *
 	 * @return array[] [ name, recipes ] by key.
@@ -410,7 +437,7 @@ class Recipe_Index_Query {
 		if ( ! $ready && ! Recipe_Index::is_editor_preview() ) {
 			return [];
 		}
-		$list = $ready ? get_transient( self::INGREDIENTS_TRANSIENT ) : null;
+		$list = $ready ? get_transient( self::INGREDIENTS_TRANSIENT ) : self::$sampled;
 		if ( is_array( $list ) ) {
 			return $list;
 		}
@@ -421,7 +448,7 @@ class Recipe_Index_Query {
 
 				$wpdb->last_error = '';
 				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery -- built with prepare()
-				$rows = $ready ? $wpdb->get_results( 'SELECT s.names, s.labels ' . self::from_sql() . ' LIMIT 20000' ) : Recipe_Index_Table::sample();
+				$rows = $ready ? $wpdb->get_results( 'SELECT s.names, s.labels ' . self::from_sql() . ' LIMIT 20000' ) : self::sample();
 				return $wpdb->last_error ? null : $rows;
 			}
 		);
@@ -457,6 +484,8 @@ class Recipe_Index_Query {
 		if ( $ready ) {
 			self::$flushed = false;
 			set_transient( self::INGREDIENTS_TRANSIENT, $list, 12 * HOUR_IN_SECONDS );
+		} else {
+			self::$sampled = $list;
 		}
 
 		return $list;
@@ -785,19 +814,29 @@ class Recipe_Index_Query {
 	public static function to_pick( $search, array $include = [] ) {
 		global $wpdb;
 
+		$terms = [];
+		$saved = [];
 		if ( $include ) {
 			$posts = self::picks( $include );
 		} else {
-			$sql = '';
-			foreach ( array_slice( (array) preg_split( '/\s+/', $search, -1, PREG_SPLIT_NO_EMPTY ), 0, self::MAX_TERMS ) as $term ) {
+			$sql   = '';
+			$terms = array_slice( (array) preg_split( '/\s+/', $search, -1, PREG_SPLIT_NO_EMPTY ), 0, self::MAX_TERMS );
+			foreach ( $terms as $term ) {
 				$sql .= $wpdb->prepare( ' AND (s.title LIKE %s OR p.post_title LIKE %s)', '%' . $wpdb->esc_like( $term ) . '%', '%' . $wpdb->esc_like( $term ) . '%' );
 			}
 			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery -- built with prepare()
-			$posts = array_map( 'intval', wp_list_pluck( (array) $wpdb->get_results( 'SELECT c.id, p.ID AS post_id ' . self::from_sql() . $sql . ' ORDER BY p.post_date DESC, c.id DESC LIMIT 20' ), 'post_id', 'id' ) );
+			$rows  = (array) $wpdb->get_results( 'SELECT c.id, p.ID AS post_id, s.title ' . self::from_sql() . $sql . ' ORDER BY p.post_date DESC, c.id DESC LIMIT 20' );
+			$posts = array_map( 'intval', wp_list_pluck( $rows, 'post_id', 'id' ) );
+			$saved = Recipe_Index_Table::is_ready() ? [] : wp_list_pluck( $rows, 'title', 'id' );
 		}
 
 		$found = [];
 		foreach ( self::recipes( $posts ) as $recipe ) {
+			// Without the table, the search read the title as last saved. Go by the published one.
+			if ( isset( $saved[ $recipe['id'] ] ) && trim( wp_strip_all_tags( $saved[ $recipe['id'] ] ) ) !== $recipe['title']
+				&& ! self::has_words( $terms, [ $recipe['title'], get_post_field( 'post_title', $posts[ $recipe['id'] ], 'raw' ) ] ) ) {
+				continue;
+			}
 			$found[ $recipe['id'] ] = [
 				'id'        => $recipe['id'],
 				'title'     => html_entity_decode( $recipe['title'], ENT_QUOTES, 'UTF-8' ),
@@ -818,6 +857,28 @@ class Recipe_Index_Query {
 		}
 
 		return array_values( $include ? array_replace( array_flip( $include ), $found ) : $found );
+	}
+
+	/**
+	 * Whether each word is in one of the titles, ignoring case and accents as
+	 * the database does.
+	 *
+	 * @param string[] $words  Words to find.
+	 * @param string[] $titles Titles to look in.
+	 * @return bool
+	 */
+	private static function has_words( array $words, array $titles ) {
+		$plain  = static function ( $text ) {
+			return self::lower( remove_accents( (string) $text ) );
+		};
+		$titles = $plain( implode( "\n", $titles ) );
+		foreach ( $words as $word ) {
+			if ( false === strpos( $titles, $plain( $word ) ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -957,6 +1018,7 @@ class Recipe_Index_Query {
 	 * Delete the caches right away. Use flush() instead.
 	 */
 	public static function delete_cached() {
+		self::$sampled = null;
 		delete_transient( self::FILTERS_TRANSIENT );
 		delete_transient( self::LISTS_TRANSIENT );
 		delete_transient( self::INGREDIENTS_TRANSIENT );

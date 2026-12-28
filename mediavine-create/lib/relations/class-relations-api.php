@@ -258,6 +258,23 @@ if ( class_exists( 'Mediavine\Create\Supplies' ) ) {
 		}
 
 		/**
+		 * Whether the list already holds an item for this product.
+		 *
+		 * @param array $relation           Item being saved
+		 * @param array $original_relations Items currently stored on the list
+		 * @return bool
+		 */
+		private function is_saved_product_item( $relation, $original_relations ) {
+			foreach ( (array) $original_relations as $original ) {
+				if ( 'product' === $original->content_type && (int) $original->relation_id === (int) $relation['relation_id'] ) {
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		/**
 		 * Normalizes the relations data so it can be associated with a card.
 		 *
 		 * @param array  $data Data of all relations to be added to card
@@ -321,8 +338,13 @@ if ( class_exists( 'Mediavine\Create\Supplies' ) ) {
 				if ( isset( $relation['content_type'] ) && 'product' === $relation['content_type'] ) {
 					$product_result = $this->normalize_product_relation( $relation, $errors );
 					if ( is_wp_error( $product_result ) ) {
-						$errors[] = $product_result;
-						continue;
+						// Deleting a product leaves its list items behind. They are the
+						// author's work, so save them as sent.
+						if ( 'product_not_found' !== $product_result->get_error_code() || ! $this->is_saved_product_item( $relation, $original_relations ) ) {
+							$errors[] = $product_result;
+							continue;
+						}
+						$product_result = $relation;
 					}
 					$relation = $product_result;
 					$relations[] = $relation;

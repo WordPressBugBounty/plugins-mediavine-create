@@ -5,7 +5,7 @@ Tags: recipe, recipe card, how to, schema, nutrition
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.4.0
+Stable tag: 3.4.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -170,6 +170,25 @@ If a card references a Mediavine-hosted video, Create requests that video's meta
 [Privacy Policy](https://www.mediavine.com/privacy-policy/)
 
 == Changelog ==
+
+= 3.4.1 =
+
+**What's improved**
+
+* **Ingredients:** the Edit as text button in the new editor now has a label, not just an icon
+* Editing a saved product now shows how many cards use it before you save
+
+**What's fixed**
+
+* **Instructions:** in the new editor, a numbered list can start at 1 again (choose Restart at 1 in the first step's menu), and step numbers stay right when you paste, add or delete steps
+* **Cards, lists and products:** links to very large pages, files or photos no longer cause a critical error, and the rest of your work still saves
+* **Lists:** saving a list no longer removes items whose saved product you deleted
+* **Settings:** opening the card summary editor before its preview has loaded no longer crashes the page
+
+**Security**
+
+* **Recipe Index:** the recipe picker and ingredient suggestions in the block editor only use what you've published
+* Thanks to Restu Zuhur for reporting the unpublished card edits fixed in 3.4.0
 
 = 3.4.0 =
 

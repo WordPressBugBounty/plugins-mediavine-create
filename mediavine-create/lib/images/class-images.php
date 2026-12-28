@@ -840,30 +840,109 @@ class Images {
 	}
 
 	/**
-	 * Detect the real image mime type of downloaded image data.
-	 *
-	 * @param string $img_data Raw image bytes.
-	 *
-	 * @return string|false Image mime type, or false if the data is not a recognized image.
+	 * Largest image file to import, in bytes. Real photos are well under this.
 	 */
-	public static function get_image_data_mime_type( $img_data ) {
-		if ( ! function_exists( 'wp_tempnam' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/file.php';
+	const MAX_IMPORT_BYTES = 25 * MB_IN_BYTES;
+
+	/**
+	 * Most pixels to import. A small file can still unpack into a picture that takes
+	 * minutes to resize.
+	 */
+	const MAX_IMPORT_PIXELS = 100000000;
+
+	/**
+	 * Images this request skipped for being too large: the attachment each item keeps
+	 * instead (0 for none), by image URL.
+	 *
+	 * @var int[]
+	 */
+	private static $skipped_large_images = [];
+
+	/**
+	 * Note that an item keeps another image in place of one that was too large.
+	 *
+	 * @param string $url           URL that was skipped. Ignored if it wasn't.
+	 * @param int    $attachment_id Attachment the item keeps.
+	 */
+	public static function keep_instead_of_large_image( $url, $attachment_id ) {
+		if ( isset( self::$skipped_large_images[ $url ] ) ) {
+			self::$skipped_large_images[ $url ] = (int) $attachment_id;
+		}
+	}
+
+	/**
+	 * Tell the editor which images a save left out for being too large, and what is saved instead.
+	 *
+	 * @param \WP_HTTP_Response $response REST response.
+	 *
+	 * @return \WP_HTTP_Response
+	 */
+	public static function add_large_image_header( $response ) {
+		if ( self::$skipped_large_images && $response instanceof \WP_HTTP_Response ) {
+			$value = '';
+			$sent  = [];
+			foreach ( self::$skipped_large_images as $url => $id ) {
+				$sent[ $url ] = [
+					'id'  => $id,
+					'uri' => $id ? (string) wp_get_attachment_url( $id ) : '',
+				];
+				$next         = rawurlencode( wp_json_encode( $sent ) );
+				// Servers limit header size. The next save reports the rest.
+				if ( strlen( $next ) > 4000 ) {
+					break;
+				}
+				$value = $next;
+			}
+			$response->header( 'X-Create-Image-Too-Large', $value ? $value : '1' );
+			self::$skipped_large_images = [];
 		}
 
-		$tmp_file = wp_tempnam( 'mv-create-sideload' );
-		if ( ! $tmp_file ) {
+		return $response;
+	}
+
+	/**
+	 * Whether WordPress can resize an image without running PHP out of memory. That is
+	 * a fatal error, so it has to be worked out beforehand.
+	 *
+	 * @param string $file      Path to the image.
+	 * @param string $mime_type Image mime type.
+	 *
+	 * @return bool
+	 */
+	private static function can_resize_image( $file, $mime_type ) {
+		$size = @getimagesize( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- unreadable images are handled below.
+		if ( empty( $size[0] ) || empty( $size[1] ) ) {
+			return true;
+		}
+
+		$pixels = $size[0] * $size[1];
+		if ( $pixels > self::MAX_IMPORT_PIXELS ) {
 			return false;
 		}
 
-		$mime_type = false;
-		if ( false !== file_put_contents( $tmp_file, $img_data ) ) {
-			$mime_type = wp_get_image_mime( $tmp_file );
+		// Only PHP's own copy of GD counts against the memory limit; Imagick and a system GD don't.
+		$editor = _wp_image_editor_choose(
+			[
+				'path'      => $file,
+				'mime_type' => $mime_type,
+			]
+		);
+		if ( ! $editor || ! is_a( $editor, 'WP_Image_Editor_GD', true ) || ! defined( 'GD_BUNDLED' ) || ! GD_BUNDLED ) {
+			return true;
 		}
 
-		wp_delete_file( $tmp_file );
+		// WordPress does the same before it resizes.
+		wp_raise_memory_limit( 'image' );
+		$limit = wp_convert_hr_to_bytes( ini_get( 'memory_limit' ) );
+		if ( $limit <= 0 ) {
+			return true;
+		}
 
-		return $mime_type;
+		// GD holds 4 bytes a pixel, plus the file while it opens or the smaller copies (about 40 MB at most) after.
+		$original = $pixels * 4;
+		$needed   = $original + max( filesize( $file ), min( $original, 40 * MB_IN_BYTES ) );
+
+		return memory_get_usage() + $needed < $limit;
 	}
 
 	/**
@@ -922,16 +1001,50 @@ class Images {
 		}
 
 		self::load_missing_wp_functions();
+		if ( ! function_exists( 'wp_tempnam' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
 
+		$tmp_file = wp_tempnam( 'mv-create-sideload' );
+		if ( ! $tmp_file ) {
+			return false;
+		}
+
+		$attach_id = self::import_image( $img_src, $tmp_file );
+		wp_delete_file( $tmp_file );
+
+		return $attach_id;
+	}
+
+	/**
+	 * Download an image to a temporary file, check it and add it to the Media Library.
+	 *
+	 * @param string $img_src  URL of the image to download.
+	 * @param string $tmp_file Path to an empty temporary file. The caller deletes it.
+	 *
+	 * @return false|int|\WP_Error|null
+	 */
+	private static function import_image( $img_src, $tmp_file ) {
 		$origin = $img_src;
 
 		// Fetch image data. The URL is author-supplied, so every redirect hop is checked too.
+		// It goes straight to a file: an image held in memory can run PHP out of it.
 		$img_response = mv_create_safe_remote_get(
 			$img_src, [
 				// this prevents servers from rejecting download requests based on the user-agent
-				'user-agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.85 Safari/537.36',
+				'user-agent'          => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.85 Safari/537.36',
+				'stream'              => true,
+				'filename'            => $tmp_file,
+				'limit_response_size' => self::MAX_IMPORT_BYTES + 1,
 			]
 		);
+
+		// Checked before errors: a huge file usually times out after the limit is reached.
+		clearstatcache( true, $tmp_file );
+		if ( file_exists( $tmp_file ) && filesize( $tmp_file ) > self::MAX_IMPORT_BYTES ) {
+			self::$skipped_large_images[ $img_src ] = 0;
+			return false;
+		}
 
 		$http_code = wp_remote_retrieve_response_code( $img_response );
 		if ( is_wp_error( $img_response ) || ( 200 !== $http_code ) ) {
@@ -939,16 +1052,20 @@ class Images {
 			return false;
 		}
 
+		// A plugin that answers requests itself (pre_http_request) may return the body instead.
 		$body = wp_remote_retrieve_body( $img_response );
-		if ( ! isset( $body ) ) {
+		if ( '' !== $body && ! filesize( $tmp_file ) ) {
+			file_put_contents( $tmp_file, $body );
+		}
+
+		// Only real images belong in the Media Library; never save another kind of response.
+		$mime_type = wp_get_image_mime( $tmp_file );
+		if ( ! $mime_type || 0 !== strpos( $mime_type, 'image/' ) ) {
 			return false;
 		}
 
-		$img_data = $body;
-
-		// Only real images belong in the Media Library; never save another kind of response.
-		$mime_type = self::get_image_data_mime_type( $img_data );
-		if ( ! $mime_type || 0 !== strpos( $mime_type, 'image/' ) ) {
+		if ( ! self::can_resize_image( $tmp_file, $mime_type ) ) {
+			self::$skipped_large_images[ $img_src ] = 0;
 			return false;
 		}
 
@@ -973,7 +1090,7 @@ class Images {
 
 		// Bail out if the file could not be written; continuing would create an
 		// attachment record pointing at a missing/empty file.
-		if ( false === file_put_contents( $file, $img_data ) ) {
+		if ( ! copy( $tmp_file, $file ) ) {
 			return false;
 		}
 
@@ -1111,6 +1228,7 @@ class Images {
 	public static function refresh_attachment_id_from_url( $url, $attachment_id ) {
 		$new_id = self::get_attachment_id_from_url( $url );
 		if ( ! $new_id && $attachment_id && wp_get_attachment_url( $attachment_id ) === $url ) {
+			unset( self::$skipped_large_images[ $url ] );
 			return $attachment_id;
 		}
 
@@ -1141,6 +1259,7 @@ class Images {
 		add_action( self::QUEUE_CRON_HOOK, [ $this, 'process_image_queue' ] );
 		add_action( 'edit_attachment', [ $this, 'updated_image' ] );
 		add_action( 'rest_api_init', [ $this, 'images_routes' ] );
+		add_filter( 'rest_post_dispatch', [ __CLASS__, 'add_large_image_header' ] );
 		add_filter( 'intermediate_image_sizes_advanced', [ $this, 'disable_intermediate_image_sizes' ], 555 );
 		// Client-side media processing (WP 7.1+ editor, 7.2+ media library/modal) skips the filter
 		// above: the browser generates whatever the REST response's `missing_image_sizes` lists.
