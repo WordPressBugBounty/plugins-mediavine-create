@@ -1964,6 +1964,16 @@ add_filter( 'mv_custom_tables', 'create_custom_tables' );
 
 - `array`
 
+## Filter: cre_create_is_showing_unsaved
+
+Applied in `lib/creations/class-card-placements.php`
+
+Whether this request shows changes to a post that may not be saved, such as a page builder drawing its editor. Create already knows WordPress previews, Elementor and Beaver Builder. Return `true` for another builder's editor or preview requests, so a card in them isn't counted as placed.
+
+```php
+apply_filters( 'cre_create_is_showing_unsaved', $unsaved ) : bool $unsaved
+```
+
 ## Filter: mv_dbi_after_find
 
 Applied in `lib/db-interface/class-mv-dbi.php`

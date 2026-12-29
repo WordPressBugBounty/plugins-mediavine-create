@@ -323,9 +323,9 @@ class Bulk_Scrape_API {
 		}
 
 		// Get post data.
-		$title       = $this->sanitize_title( $post->post_title );
+		$title       = $this->sanitize_title( Scraped_Content_Normalizer::strip_shortcodes( $post->post_title, true ) );
 		$description = $this->get_post_excerpt( $post );
-		$thumbnail   = $this->get_post_thumbnail( $post_id );
+		$thumbnail   = (int) get_post_thumbnail_id( $post_id );
 
 		return [
 			'url'    => $url,
@@ -334,7 +334,8 @@ class Bulk_Scrape_API {
 			'data'   => [
 				'title'         => $title,
 				'description'   => $description,
-				'thumbnail_uri' => $thumbnail,
+				'thumbnail_id'  => $thumbnail ? $thumbnail : null,
+				'thumbnail_uri' => $thumbnail ? wp_get_attachment_url( $thumbnail ) : null,
 				'post_id'       => $post_id,
 				'post_type'     => $url_type['post_type'],
 				'source'        => 'internal',
@@ -375,8 +376,9 @@ class Bulk_Scrape_API {
 			'status' => 'success',
 			'type'   => 'card',
 			'data'   => [
-				'title'             => $this->sanitize_title( $card->title ),
-				'description'       => ! empty( $card->description ) ? $card->description : '',
+				'title'             => $this->sanitize_title( Scraped_Content_Normalizer::strip_shortcodes( $card->title, true ) ),
+				'description'       => ! empty( $card->description ) ? Scraped_Content_Normalizer::strip_shortcodes( $card->description, true ) : '',
+				'thumbnail_id'      => $thumbnail ? (int) $card->thumbnail_id : null,
 				'thumbnail_uri'     => $thumbnail,
 				'card_id'           => $card_id,
 				'card_type'         => $card->type,
@@ -555,33 +557,14 @@ class Bulk_Scrape_API {
 		}
 
 		if ( ! empty( $post->post_excerpt ) ) {
-			return wp_strip_all_tags( $post->post_excerpt );
+			return wp_strip_all_tags( Scraped_Content_Normalizer::strip_shortcodes( $post->post_excerpt, true ) );
 		}
 
 		// Generate excerpt from content.
-		$content = wp_strip_all_tags( $post->post_content );
+		$content = wp_strip_all_tags( Scraped_Content_Normalizer::strip_shortcodes( $post->post_content, true ) );
 		$content = str_replace( "\n", ' ', $content );
 		$content = preg_replace( '/\s+/', ' ', $content );
 
 		return wp_trim_words( $content, 30, '...' );
-	}
-
-	/**
-	 * Get post thumbnail URL.
-	 *
-	 * @param int $post_id The post ID.
-	 * @return string|null Thumbnail URL or null.
-	 */
-	private function get_post_thumbnail( $post_id ) {
-		$thumbnail_id = get_post_thumbnail_id( $post_id );
-
-		if ( $thumbnail_id ) {
-			$thumbnail = wp_get_attachment_image_src( $thumbnail_id, 'medium' );
-			if ( $thumbnail && isset( $thumbnail[0] ) ) {
-				return $thumbnail[0];
-			}
-		}
-
-		return null;
 	}
 }

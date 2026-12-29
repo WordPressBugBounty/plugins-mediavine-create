@@ -38,6 +38,9 @@ class Comment_Ratings {
 	/** Set while an unapproved comment's review was featured, so re-approval restores it. */
 	const META_FEATURED = 'mv_create_was_featured';
 
+	/** The words picked from an unapproved comment's review for the card summary, kept the same way. */
+	const META_PASSAGE = 'mv_create_summary_passage';
+
 	const SOURCE_COMMENT = 'comment';
 
 	const FIELD_RATING    = 'mv_create_comment_rating';
@@ -712,6 +715,9 @@ class Comment_Ratings {
 				if ( ! empty( $linked->is_featured ) ) {
 					update_comment_meta( $comment_id, self::META_FEATURED, 1 );
 				}
+				if ( ! empty( $linked->{Review_Passage::COLUMN} ) ) {
+					update_comment_meta( $comment_id, self::META_PASSAGE, wp_slash( $linked->{Review_Passage::COLUMN} ) );
+				}
 				$this->delete_review( $linked );
 				$this->recalculate( $linked );
 			}
@@ -768,8 +774,14 @@ class Comment_Ratings {
 			$restore = array_diff_key( Comments_Setup::restorable_columns( $snapshot ), $fields );
 		}
 
+		$passage = (string) get_comment_meta( $comment_id, self::META_PASSAGE, true );
+		if ( '' !== $passage ) {
+			$restore[ Review_Passage::COLUMN ] = $passage;
+		}
+
 		$review_id = $this->insert_review( $creation, $comment_id, $fields, $restore );
 		if ( $review_id ) {
+			delete_comment_meta( $comment_id, self::META_PASSAGE );
 			$this->restore_featured( $comment_id, $review_id, $creation );
 			$this->recalculate( (object) [ 'creation' => $creation ] );
 		}

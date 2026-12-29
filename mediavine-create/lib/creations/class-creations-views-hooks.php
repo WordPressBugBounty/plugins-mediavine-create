@@ -268,6 +268,8 @@ class Creations_Views_Hooks extends Creations_Views {
 	}
 
 	public static function mv_create_schema( $args ) {
+		JSON_LD_Runtime::note_drawn( $args['creation']['id'] );
+
 		$schema_display = true;
 
 		// Check isset so old cards still display schema,

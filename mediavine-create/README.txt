@@ -5,7 +5,7 @@ Tags: recipe, recipe card, how to, schema, nutrition
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.4.1
+Stable tag: 3.4.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -170,6 +170,31 @@ If a card references a Mediavine-hosted video, Create requests that video's meta
 [Privacy Policy](https://www.mediavine.com/privacy-policy/)
 
 == Changelog ==
+
+= 3.4.2 =
+
+**What's new**
+
+* **Import Recipes:** undo a WP Recipe Maker or Tasty Recipes import, for one post or all of them
+* **Card summary:** choose which words of a featured review show. The full review stays as it is everywhere else (Pro Pass)
+
+**What's improved**
+
+* **Cards:** a new card added to a post by a writer without Create access stays hidden until someone with access updates the post, and the editor says so. Cards readers can already see stay as they are
+* **Import Recipes:** the last screen lists any post or recipe that didn't make it, with the reason, a link and a Try Again button
+* **Import Recipes:** videos, photo-only steps and published dates come over, plus categories, cuisines and author names from Tasty Recipes. WP Recipe Maker cards in pages, drafts and scheduled posts are replaced too
+* **Card summary:** the editor says which card you're previewing with and how to add a summary to a single post, and the preview no longer waits for slow photos, ads or scripts (Pro Pass)
+* **Recipe Index:** ingredients show as picked the moment a reader taps them, the ingredient boxes suggest ones your own recipes use, and Clear all is always beside the number of recipes (Pro Pass)
+
+**What's fixed**
+
+* **Import Recipes:** only the recipe card in a post changes. All your text, other blocks and other cards stay exactly as they were
+* **Import Recipes:** every post gets the right recipe, also when you import in parts or two recipes have the same title
+* **Import Recipes:** held and spam comment ratings no longer count
+* **Recipe Index:** fixed a problem that could stop a tapped ingredient suggestion from being added on iPhones (Pro Pass)
+* **Search engines:** Google keeps getting your recipe data when a card sits inside Elementor's Accordion, Tabs or Toggle on a block theme
+* **Lists:** when a store won't share a page, bulk import carries on with the rest, and you can try that link again or add the details by hand. Descriptions no longer include bracketed plugin code (Pro Lists and Pro Pass)
+* **Lists:** a photo already on your site is used at full size, without adding a second copy
 
 = 3.4.1 =
 

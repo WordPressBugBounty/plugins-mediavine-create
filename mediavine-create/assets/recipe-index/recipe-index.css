@@ -256,6 +256,19 @@
 	height: 18px;
 }
 
+/* An ingredient just picked, until its recipes are here. */
+.cre-ri-inner .cre-ri-tag.is-waiting {
+	opacity: 0.6;
+}
+
+/* One just removed. Still there for the keyboard's focus. */
+.cre-ri-inner .cre-ri-chip.is-gone {
+	position: absolute;
+	overflow: hidden;
+	clip-path: inset(50%);
+	pointer-events: none;
+}
+
 .cre-ri-quick,
 .cre-ri-scroll,
 .cre-ri-names > ul,
@@ -303,8 +316,14 @@
 }
 
 .cre-ri-inner .cre-ri-clear {
+	flex: none;
 	padding: 9px 4px;
 	font-size: 0.94em;
+}
+
+/* Beside the count; what orders the recipes stays at the end. */
+.cre-ri-bar > .cre-ri-clear {
+	margin-inline-end: auto;
 }
 
 .cre-ri-narrow {
@@ -1445,6 +1464,7 @@
 	.cre-ri-panel,
 	.cre-ri-quick,
 	.cre-ri-chosen,
+	.cre-ri-clear,
 	.cre-ri-find,
 	.cre-ri-pages {
 		display: none;

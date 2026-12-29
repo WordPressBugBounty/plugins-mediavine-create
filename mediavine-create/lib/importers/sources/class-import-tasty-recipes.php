@@ -4,9 +4,10 @@ namespace Mediavine\Create\Importers\Sources;
 
 use Mediavine\Create\Helpers\Arr;
 use Mediavine\Create\Helpers\Str;
+use Mediavine\Create\Importers\Helpers\Recipe_Video;
 use Mediavine\Create\Importers\Helpers\Safe_Unserialize;
 use Mediavine\Create\Importers\MV_Recipe_Importer;
-use Mediavine\Create\Plugin;
+use Mediavine\Create\Importers\Post_Converter;
 
 class Import_Tasty_Recipes extends Abstract_Source_Importer {
 
@@ -89,67 +90,31 @@ class Import_Tasty_Recipes extends Abstract_Source_Importer {
 		'created'             => 'created_at',
 		'rating'              => 'average_rating',
 		'rating_count'        => 'total_reviews',
-		'video'               => 'video_url_response',
 	];
 
-	private static function get_canonical_post_ids( $tasty_recipe_id ) {
-		if ( empty( $tasty_recipe_id ) ) {
-			return false;
-		}
-
-		global $wpdb;
-
-		// Tasty recipe IDs are always numeric; coerce to int so the value cannot
-		// break out of the LIKE literals below and inject SQL.
-		$tasty_recipe_id  = absint( $tasty_recipe_id );
-		$tasty_shortcode  = '[tasty-recipe id="' . $tasty_recipe_id . '"]';
-		$tasty_block_code = 'wp:wp-tasty/tasty-recipe {"id":' . $tasty_recipe_id;
-
-		$statement = "SELECT ID as id FROM {$wpdb->posts} WHERE post_content LIKE '%{$tasty_shortcode}%' OR post_content LIKE '%{$tasty_block_code}%' AND post_type NOT IN ('revision', 'attachment', 'nav_menu_item')";
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- importer false positive: SQL identifiers trusted/core tables; values bound via prepare()
-		$posts     = $wpdb->get_results( $statement, ARRAY_A );
-
-		if ( empty( $posts ) ) {
-			return false;
-		}
-		return $posts;
+	/**
+	 * Post type this plugin keeps recipes in.
+	 *
+	 * @return string
+	 */
+	public static function get_recipe_post_type() {
+		return 'tasty_recipe';
 	}
 
 	public static function find_recipes( $post_id = null ) {
 		global $wpdb;
-		$data = [];
 
 		if ( ! empty( $post_id ) ) {
-			$post = get_post( $post_id );
-			if ( $post && strpos( $post->post_content, '[tasty-recipe' ) !== false ) {
-				$re = '/\[tasty-recipe id="(\d+)".*?[?^\]]/s';
-				// Search for embeds
-				preg_match_all( $re, $post->post_content, $matches );
-
-				if ( empty( $matches ) || empty( $matches[1] ) ) {
-					return $data;
-				}
-				foreach ( $matches[1] as $index => $recipe_id ) {
-					$recipe_id = absint( $recipe_id );
-					$statement = "SELECT post_title as title FROM {$wpdb->posts} where ID = $recipe_id and post_type = 'tasty_recipe'";
-					// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- importer false positive: SQL identifiers trusted/core tables; values bound via prepare()
-					$results   = $wpdb->get_results( $statement );
-					if ( empty( $results ) ) {
-						continue;
-					}
-					$recipe = $results[0];
-					$data[] = [
-						'original_id' => $recipe_id,
-						'title'       => $recipe->title,
-					];
-				}
-			}
-			return $data;
+			return static::find_recipes_in_post( $post_id );
 		}
 
-		$statement = "SELECT id AS original_id, post_title AS title, IFNULL((SELECT ID FROM {$wpdb->posts} WHERE post_type ='post' AND post_status IN ('publish', 'draft') AND (post_content LIKE CONCAT('%[tasty-recipe id=\"', original_id, '\"%') OR post_content LIKE CONCAT('%wp:wp-tasty/tasty-recipe {\"id\":',original_id,'%')) LIMIT 1), FALSE) as canonical_post_id FROM {$wpdb->posts} WHERE post_type = 'tasty_recipe'";
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- importer false positive: SQL identifiers trusted/core tables; values bound via prepare()
-		return $wpdb->get_results( $statement, ARRAY_A );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- must be current
+		$recipes = $wpdb->get_results( "SELECT ID AS original_id, post_title AS title FROM {$wpdb->posts} WHERE post_type = 'tasty_recipe' AND post_status NOT IN ( 'trash', 'auto-draft' )", ARRAY_A );
+		$posts   = Post_Converter::map_recipes_to_posts( 'tasty' );
+		foreach ( $recipes as &$recipe ) {
+			$recipe['canonical_post_id'] = isset( $posts[ (int) $recipe['original_id'] ] ) ? $posts[ (int) $recipe['original_id'] ] : 0;
+		}
+		return $recipes;
 	}
 
 	public static function serializer( $api_data ) {
@@ -162,7 +127,12 @@ class Import_Tasty_Recipes extends Abstract_Source_Importer {
 
 		$results = get_post_meta( $recipe_id );
 		$post    = get_post( $recipe_id );
-		$author  = get_the_author_meta( 'display_name', $post->post_author );
+		$author  = empty( $results['author_name'][0] ) ? get_the_author_meta( 'display_name', $post->post_author ) : html_entity_decode( $results['author_name'][0], ENT_QUOTES, 'UTF-8' );
+
+		// Recipes don't know which post they're in, and Google was given that post's date.
+		$posts     = Post_Converter::find_posts( 'tasty', $recipe_id );
+		$published = array_values( wp_list_filter( $posts, [ 'post_status' => 'publish' ] ) );
+		$parent    = $posts ? get_post( $published ? $published[0]->ID : $posts[0]->ID ) : null;
 
 		$formatted = [
 			'original_id'       => $api_data['original_id'],
@@ -170,7 +140,14 @@ class Import_Tasty_Recipes extends Abstract_Source_Importer {
 			'active_time_label' => __( 'Cook Time', 'mediavine-create' ),
 			'total_time'        => 0,
 			'author'            => $author,
+			'category'          => self::first_term( $recipe_id, 'tasty_recipe_category' ),
+			'cuisine'           => self::first_term( $recipe_id, 'tasty_recipe_cuisine' ),
+			'created'           => $parent ? $parent->post_date_gmt : $post->post_date_gmt,
 		];
+		if ( $parent ) {
+			$formatted['canonical_post_id'] = $parent->ID;
+			$formatted['original_post_id']  = $parent->ID;
+		}
 
 		foreach ( self::$pairs as $mv_key => $rm_key ) {
 
@@ -196,20 +173,6 @@ class Import_Tasty_Recipes extends Abstract_Source_Importer {
 				continue;
 			}
 
-			if ( 'video' === $mv_key ) {
-				$video_json = self::extract_video( $results );
-				$video      = json_decode( $video_json );
-				if ( empty( $video ) ) {
-					continue;
-				}
-				if ( 'MEDIAVINE' === $video->source ) {
-					$formatted['video'] = $video_json;
-					continue;
-				}
-				$formatted['external_video'] = $video_json;
-				continue;
-			}
-
 			if ( in_array( $mv_key, [ 'notes', 'instructions' ], true ) ) {
 				$formatted[ $mv_key ] = wpautop( $value );
 				continue;
@@ -218,6 +181,7 @@ class Import_Tasty_Recipes extends Abstract_Source_Importer {
 			$formatted[ $mv_key ] = html_entity_decode( $value );
 		}
 
+		$formatted              = array_merge( $formatted, self::extract_video( $results, $post->post_title ) );
 		$formatted['nutrition'] = self::parse_nutrition( $results );
 
 		if ( ! empty( $results['_thumbnail_id'] ) ) {
@@ -247,7 +211,7 @@ class Import_Tasty_Recipes extends Abstract_Source_Importer {
 					comment_meta.meta_key,
 					comment_meta.meta_value as rating
 					FROM `{$wpdb->prefix}mv_creations` creations
-						INNER JOIN `{$wpdb->comments}` comments ON creations.canonical_post_id=comments.comment_post_ID
+						INNER JOIN `{$wpdb->comments}` comments ON COALESCE( NULLIF( creations.canonical_post_id, 0 ), creations.original_post_id )=comments.comment_post_ID
 						INNER JOIN `{$wpdb->commentmeta}` comment_meta ON comment_meta.comment_id=comments.comment_ID
 						LEFT JOIN `{$wpdb->prefix}mv_reviews` reviews ON reviews.author_email=comments.comment_author_email
 					WHERE creations.id=%d AND reviews.review_title IS NULL AND comment_meta.meta_key='ERRating'
@@ -300,83 +264,48 @@ class Import_Tasty_Recipes extends Abstract_Source_Importer {
 		return $reviews_inserted;
 	}
 
-	private static function convert_video_time( $duration = 0 ) {
-		return 'PT' . intval( $duration ) . 'S';
-	}
-
-	public static function extract_video( $recipe ) {
-		if ( empty( $recipe['video_url_response'][0] ) ) {
-			return '';
-		}
-		$source_video = $recipe['video_url_response'][0];
-		$video_url    = $recipe['video_url'][0];
-		$fields       = [
-			'name'         => [ 'title', '' ],
-			'description'  => [ 'description', '' ],
-			'uploadDate'   => [ 'upload_date', '' ],
-			'thumbnailUrl' => [ 'thumbnail_url', '' ],
-			'duration'     => [ static::class, 'convert_video_time', 'duration' ],
-			'contentUrl'   => [ 'video_url', '' ],
-			'embedUrl'     => '',
-			'source'       => [ MV_Recipe_Importer::class, 'extract_video_source_from_video_url', 'video_url' ],
-			'id'           => [ MV_Recipe_Importer::class, 'extract_video_id_from_video_url', 'video_url' ],
-			'display'      => true,
-		];
-		if ( ! empty( $source_video ) ) {
-			$tasty_video = Safe_Unserialize::maybe( $source_video );
-			if ( ! is_object( $tasty_video ) ) {
-				$tasty_video = new \stdClass();
-			}
-			$tasty_video->video_url = $video_url;
-			$video                  = [];
-			$source                 = '';
-			if ( Str::contains( $video_url, 'mediavine' ) ) {
-				$source = MV_Recipe_Importer::extract_video_source_from_video_url( $video_url );
-			}
-			if ( 'MEDIAVINE' === $source ) {
-				$slug  = MV_Recipe_Importer::extract_video_id_from_video_url( $video_url );
-				$video = MV_Recipe_Importer::get_mcp_video( $slug );
-				if ( ! $video ) {
-					return '';
-				}
-				$video['source'] = $source;
-			} else {
-				foreach ( $fields as $field => $default ) {
-					// gets the source from either the contentUrl or embedUrl, depending on which is not empty
-					if ( is_array( $default ) && count( $default ) > 2 && is_callable( [ $default[0], $default[1] ] ) ) {
-						$args = [];
-						if ( isset( $tasty_video->{$default[2]} ) ) {
-							$args[] = $tasty_video->{$default[2]};
-						}
-						$video[ $field ] = call_user_func_array( [ $default[0], $default[1] ], $args );
-						continue;
-					}
-					if ( ! is_array( $default ) ) {
-						$video[ $field ] = isset( $tasty_video->{$field} ) ? $tasty_video->{$field} : $default;
-						continue;
-					}
-					$video[ $field ] = isset( $tasty_video->{$default[0]} ) ? $tasty_video->{$default[0]} : $default[1];
+	/**
+	 * The recipe's video.
+	 *
+	 * @param array  $results Recipe meta.
+	 * @param string $title   Recipe title.
+	 * @return array Create's video fields.
+	 */
+	private static function extract_video( $results, $title ) {
+		$embed = isset( $results['video_url'][0] ) ? $results['video_url'][0] : '';
+		// Stored as an object, which reads as a placeholder here. As an array, its values are still there.
+		$saved   = (array) Safe_Unserialize::maybe( isset( $results['video_url_response'][0] ) ? $results['video_url_response'][0] : '' );
+		$details = [];
+		foreach ( [
+			'name'         => [ 'title' ],
+			'description'  => [ 'description' ],
+			'thumbnailUrl' => [ 'thumbnail_url', 'thumbnailUrl' ],
+			'contentUrl'   => [ 'content_url', 'contentUrl' ],
+			'embedUrl'     => [ 'embed_url', 'embedUrl' ],
+			'uploadDate'   => [ 'upload_date', 'uploadDate' ],
+		] as $name => $keys ) {
+			foreach ( $keys as $key ) {
+				if ( ! empty( $saved[ $key ] ) && empty( $details[ $name ] ) ) {
+					$details[ $name ] = $saved[ $key ];
 				}
 			}
 		}
-		if ( ! Str::is( [ 'MEDIAVINE', 'YOUTUBE', 'VIMEO' ], $video['source'] ) ) {
-			return '';
+		if ( ! empty( $saved['duration'] ) ) {
+			$details['duration'] = is_numeric( $saved['duration'] ) ? 'PT' . (int) $saved['duration'] . 'S' : $saved['duration'];
 		}
-		$video['imported'] = [
-			'importer'         => 'tasty',
-			'imported_on'      => gmdate( 'Y-m-d H:i:s' ),
-			'importer_version' => Plugin::VERSION,
-		];
-		return wp_json_encode( $video );
+		if ( '' === trim( $embed ) && ! empty( $saved['html'] ) ) {
+			$embed = $saved['html'];
+		}
+		return Recipe_Video::from_embed( $embed, $details, $title, 'tasty' );
 	}
 
 	public static function get_ratings( $tasty_recipe_id, $mv_recipe_id ) {
-		$recipe_posts = self::get_canonical_post_ids( $tasty_recipe_id );
+		$recipe_posts = Post_Converter::find_posts( 'tasty', $tasty_recipe_id );
 		$ratings      = [];
 		if ( $recipe_posts ) {
 			$importer = new MV_Recipe_Importer;
 			foreach ( $recipe_posts as $post ) {
-				$post_ratings = $importer->get_ratings_from_comments( $post['id'], 'ERRating', $mv_recipe_id );
+				$post_ratings = $importer->get_ratings_from_comments( $post->ID, 'ERRating', $mv_recipe_id );
 				if ( $post_ratings ) {
 					foreach ( $post_ratings as $rating ) {
 						$ratings[] = $rating;
@@ -445,88 +374,13 @@ class Import_Tasty_Recipes extends Abstract_Source_Importer {
 		return $nutrition;
 	}
 
+	/**
+	 * Swap this recipe's old cards for its Create card.
+	 *
+	 * @param array $api_data id (Create card), original_id and title.
+	 * @return array
+	 */
 	public static function replace( $api_data ) {
-		global $wpdb;
-		$api_data['error'] = null;
-		$error_message     = __( 'Failed to process shortcode replacement', 'mediavine-create' );
-
-		$models       = \Mediavine\MV_DBI::get_models( [ 'posts', 'mv_creations' ] );
-		$post_model   = $models->posts;
-		$recipe_model = $models->mv_creations;
-
-		if ( empty( $api_data['original_id'] ) ) {
-			$api_data['error'] = $error_message;
-			return $api_data;
-		}
-
-		$recipe = $recipe_model->find_one( $api_data['id'] );
-
-		// original_id is always a numeric recipe ID; coerce to int so it cannot
-		// break out of the LIKE literals below and inject SQL.
-		$tasty_original_id = absint( $api_data['original_id'] );
-		$tasty_shortcode   = '[tasty-recipe id="' . $tasty_original_id . '"]';
-		$tasty_block_code  = '<!-- wp:wp-tasty/tasty-recipe {"id":' . $tasty_original_id;
-		// https://regex101.com/r/XwAjkk/2/
-		$tasty_gutenberg_regex = '/<!-- wp:wp-tasty\/tasty-recipe.*?"id":(' . $tasty_original_id . ').*?\/-->/m';
-
-		$thumbnail    = wp_get_attachment_url( $recipe->thumbnail_id );
-		$mv_shortcode = '[mv_create key="' . $recipe->id . '" title="' . $recipe->title . '" thumbnail="' . $thumbnail . '" type="recipe"]';
-
-		$statement = "SELECT ID AS post_id,
-						ID AS original_post_id,
-						ID AS canonical_post_id,
-						post_content AS original_content
-						FROM {$models->posts->table_name}
-						WHERE (post_content
-						LIKE '%{$tasty_shortcode}%'
-						OR post_content
-						LIKE '%{$tasty_block_code}%')
-						AND post_type
-						NOT IN ('revision', 'attachment', 'nav_menu_item')";
-		$posts     = $post_model->find(
-			[
-				'prepared_statement' => $statement,
-			]
-		);
-
-		if ( empty( $posts ) ) {
-			$api_data['error'] = $error_message;
-			return $api_data;
-		}
-
-		foreach ( $posts as $post ) {
-			$recipe_update = [
-				'id'                => $api_data['id'],
-				'original_post_id'  => $post->post_id,
-				'canonical_post_id' => $post->post_id,
-			];
-
-			$post->updated_content = str_replace( $tasty_shortcode, $mv_shortcode, $post->original_content );
-			$post->updated_content = preg_replace( $tasty_gutenberg_regex, $mv_shortcode, $post->updated_content );
-			if ( ! Str::contains( $post->updated_content, $mv_shortcode ) ) {
-				$api_data['error'] = $error_message;
-				continue;
-			}
-
-			$updated_post_id = wp_update_post(
-				[
-					'ID'           => $post->post_id,
-					'post_content' => $post->updated_content,
-				], true
-			);
-
-			if ( is_wp_error( $updated_post_id ) ) {
-				$api_data['error'] = $error_message;
-				continue;
-			}
-
-			$recipe_model->update( $recipe_update );
-			$api_data['error'] = null;
-			\Mediavine\Create\Creations::publish_creation( $api_data['id'] );
-		}
-
-		return $api_data;
-
+		return static::replace_in_posts( $api_data );
 	}
-
 }

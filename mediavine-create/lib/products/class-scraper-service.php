@@ -5,8 +5,8 @@
  * Callers compose these methods; there is no single orchestrator. Documented policies:
  *
  * - scrape_external(): Studio services when connected, else local LinkScraper; also
- *   falls back to local on services network/HTTP/empty failures. Surfaces 429 as
- *   rate_limited without local fallback. Used by Bulk_Scrape_API and by
+ *   falls back to local on services network/HTTP/empty failures. Surfaces Studio's
+ *   own 429 as rate_limited without local fallback; a store's 429 is a failure like any other. Used by Bulk_Scrape_API and by
  *   Products_API::scrape_non_amazon when no ASIN is present.
  * - scrape_amazon(): Amazon Creators API only. Products_API returns wp_error (including 429) to
  *   the client. Bulk_Scrape_API falls through to scrape_external() on empty/error
@@ -27,6 +27,11 @@ use Mediavine\Create\Helpers\Str;
  * Scraper_Service shares Creators API / Studio / local scrape implementations.
  */
 class Scraper_Service {
+
+	/**
+	 * Longest wait to ask for before trying again, in seconds.
+	 */
+	const MAX_RETRY_AFTER = 60;
 
 	/**
 	 * Create Studio services base URL.
@@ -142,18 +147,27 @@ class Scraper_Service {
 
 		$status_code = $response['status_code'];
 
-		if ( 429 === (int) $status_code ) {
+		if ( $this->is_studio_limit( $response ) ) {
 			$headers     = $response['headers'];
-			$retry_after = isset( $headers['retry-after'] ) ? (int) $headers['retry-after'] : 30;
+			$retry_after = isset( $headers['retry-after'] ) ? (int) $headers['retry-after'] : 0;
 
 			return [
 				'rate_limited' => true,
-				'retry_after'  => $retry_after,
+				'retry_after'  => $retry_after > 0 ? min( $retry_after, self::MAX_RETRY_AFTER ) : 30,
 			];
 		}
 
 		if ( $status_code < 200 || $status_code >= 300 ) {
-			return $this->scrape_local( $url );
+			$result = $this->scrape_local( $url );
+			if ( 'error' === $result['status'] ) {
+				$message = $this->get_studio_error( $response );
+				if ( $message ) {
+					$result['error'] = $message;
+				} elseif ( 429 === (int) $status_code ) {
+					$result['error'] = $this->get_refusal_message();
+				}
+			}
+			return $result;
 		}
 
 		$data = $response['data'];
@@ -192,7 +206,7 @@ class Scraper_Service {
 		}
 
 		$title = Scraped_Content_Normalizer::sanitize_title(
-			isset( $scraped_data['title'] ) ? $scraped_data['title'] : ''
+			Scraped_Content_Normalizer::strip_shortcodes( isset( $scraped_data['title'] ) ? $scraped_data['title'] : '' )
 		);
 
 		// Shape compatible with Products_API (legacy services payload) and bulk.
@@ -200,7 +214,7 @@ class Scraper_Service {
 			$scraped_data,
 			[
 				'title'                  => $title,
-				'description'            => $description,
+				'description'            => Scraped_Content_Normalizer::strip_shortcodes( $description ),
 				'external_thumbnail_url' => $thumbnail,
 				'remote_thumbnail_uri'   => $thumbnail,
 				'thumbnail_uri'          => $thumbnail,
@@ -222,6 +236,52 @@ class Scraper_Service {
 	}
 
 	/**
+	 * Whether Studio itself is asking us to slow down.
+	 *
+	 * Studio used to pass a store's 429 on as its own. That one has neither a wait
+	 * time nor the wording of Studio's own limit.
+	 *
+	 * @param array $response Create_Studio_Client response.
+	 * @return bool
+	 */
+	private function is_studio_limit( $response ) {
+		if ( 429 !== (int) $response['status_code'] ) {
+			return false;
+		}
+
+		$data = is_array( $response['data'] ) ? $response['data'] : [];
+
+		return isset( $response['headers']['retry-after'] )
+			|| in_array( 'Too many requests, please try again later', [ $data['error'] ?? '', $data['message'] ?? '' ], true );
+	}
+
+	/**
+	 * Studio's explanation of why a store's page couldn't be read, if it gave one.
+	 *
+	 * @param array $response Create_Studio_Client response.
+	 * @return string
+	 */
+	private function get_studio_error( $response ) {
+		$message = isset( $response['data']['message'] ) ? $response['data']['message'] : '';
+
+		// Studio answers 502 for a store's error. Older versions say no more than this.
+		if ( 502 !== (int) $response['status_code'] || ! is_string( $message ) || 'Internal server error' === $message ) {
+			return '';
+		}
+
+		return sanitize_text_field( $message );
+	}
+
+	/**
+	 * What to say when a store won't let us read its page. Same wording as Studio's.
+	 *
+	 * @return string
+	 */
+	private function get_refusal_message() {
+		return __( "Couldn't import from this site. It may be busy or limiting automatic requests right now, or it may not allow them. Try again later, or add the details by hand.", 'mediavine-create' );
+	}
+
+	/**
 	 * Scrape using the local LinkScraper.
 	 *
 	 * @param string $url URL to scrape.
@@ -234,16 +294,18 @@ class Scraper_Service {
 		if ( empty( $result['title'] ) && empty( $result['remote_thumbnail_uri'] ) ) {
 			return [
 				'status' => 'error',
-				'error'  => __( 'Could not scrape URL. No title or image found.', 'mediavine-create' ),
+				'error'  => ! empty( $result['refused'] )
+					? $this->get_refusal_message()
+					: __( 'Could not scrape URL. No title or image found.', 'mediavine-create' ),
 			];
 		}
 
-		$title     = Scraped_Content_Normalizer::sanitize_title( isset( $result['title'] ) ? $result['title'] : '' );
+		$title     = Scraped_Content_Normalizer::sanitize_title( Scraped_Content_Normalizer::strip_shortcodes( isset( $result['title'] ) ? $result['title'] : '' ) );
 		$thumbnail = isset( $result['remote_thumbnail_uri'] ) ? $result['remote_thumbnail_uri'] : null;
 
 		$normalized = [
 			'title'                  => $title,
-			'description'            => isset( $result['description'] ) ? $result['description'] : '',
+			'description'            => Scraped_Content_Normalizer::strip_shortcodes( isset( $result['description'] ) ? $result['description'] : '' ),
 			'external_thumbnail_url' => $thumbnail,
 			'remote_thumbnail_uri'   => $thumbnail,
 			'thumbnail_uri'          => $thumbnail,

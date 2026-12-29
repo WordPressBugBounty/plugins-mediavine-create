@@ -88,6 +88,7 @@ class Permissions {
 		'Mediavine\\Create\\Reviews_API::can_update_single_review',
 		'Mediavine\\Create\\Relations_Sync::rest_permission',
 		'Mediavine\\Create\\Featured_Review_API::can_set_post_placement',
+		'Mediavine\\Create\\Review_Passage::can_pick',
 	];
 
 	/**

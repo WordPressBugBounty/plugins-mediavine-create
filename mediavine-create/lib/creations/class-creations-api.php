@@ -1175,30 +1175,7 @@ class Creations_API extends Creations {
 		if ( empty( $metadata['import'] ) || empty( $metadata['import']['importer'] ) ) {
 			return;
 		}
-		// Grab the importer metadata.
-		$import = $metadata['import'];
-		// Grab the imported recipes setting and convert it from json
-		$json    = Settings::get_setting( 'mv_recipe_imported_recipes' );
-		$decoded = json_decode($json ?: '{}', true);
-		// Filter the previously imported recipes and get rid of the creation
-		// with the same original id and importer type.
-		// We have to check the importer type because original_id is _not_ unique.
-		$imported = array_filter(
-			$decoded, function( $item ) use ( $import, $creation ) {
-				return $creation->original_post_id !== $item['original_id'] && $item['type'] !== $import['importer'];
-			}
-		);
-		// If there was no change, no need to query the DB again. Get outta here.
-		if ( count( $decoded ) === count( $imported ) ) {
-			return;
-		}
-		// Otherwise, let's re-encode the new array of previously imported recipes and update the DB.
-		$previous = wp_json_encode( array_values( $imported ) );
-		$settings = [
-			'slug'  => 'mv_recipe_imported_recipes',
-			'value' => $previous,
-		];
-		Settings::create_settings( $settings );
+		\Mediavine\Create\Importers\MV_Recipe_Importer::forget_card( $creation->id );
 	}
 
 	public function publish( \WP_REST_Request $request, \WP_REST_Response $response ) {

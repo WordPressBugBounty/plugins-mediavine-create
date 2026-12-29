@@ -159,6 +159,7 @@ class Reviews_Models extends Reviews {
 				is_featured tinyint(1) DEFAULT 0,
 				source varchar(20) NOT NULL DEFAULT 'card',
 				comment_id bigint(20) unsigned DEFAULT NULL,
+				summary_passage text,
 				PRIMARY KEY  (id),
 				KEY creation (creation),
 				KEY is_featured (is_featured),

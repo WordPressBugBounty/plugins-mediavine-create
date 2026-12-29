@@ -4,9 +4,9 @@ namespace Mediavine\Create\Importers\Sources;
 
 use Mediavine\Create\Helpers\Arr;
 use Mediavine\Create\Helpers\Str;
+use Mediavine\Create\Importers\Helpers\Recipe_Video;
 use Mediavine\Create\Importers\Helpers\Safe_Unserialize;
 use Mediavine\Create\Importers\MV_Recipe_Importer;
-use Mediavine\Create\Plugin;
 
 class Import_Recipe_Maker extends Abstract_Source_Importer {
 
@@ -60,7 +60,11 @@ class Import_Recipe_Maker extends Abstract_Source_Importer {
 	 * @return array|false
 	 */
 	public static function prepare_reimport_data( $api_data ) {
-		$api_data['original_id'] = static::find_recipe_id_from_parent_post( $api_data['original_id'] );
+		if ( ! empty( $api_data['original_recipe_id'] ) ) {
+			$api_data['original_id'] = self::$post_type === get_post_type( $api_data['original_recipe_id'] ) ? $api_data['original_recipe_id'] : false;
+		} else {
+			$api_data['original_id'] = static::find_recipe_id_from_parent_post( $api_data['original_id'] );
+		}
 		if ( ! $api_data['original_id'] ) {
 			return false;
 		}
@@ -82,20 +86,16 @@ class Import_Recipe_Maker extends Abstract_Source_Importer {
 		'nutrition'             => 'nutrition',
 		'notes'                 => 'notes',
 		'category'              => 'type',
-		'video'                 => 'video_embed',
-		'external_video'        => 'video_metadata',
 	];
 	private static $recipe    = [];
 
-	private static function is_recipe_maker( $content ) {
-		$compatibility_string = '<!--WPRM';
-		$shortcode            = '[wprm-recipe';
-		$match                = false;
-
-		if ( Str::contains( $content, $compatibility_string ) || Str::contains( $content, $shortcode ) ) {
-			$match = true;
-		}
-		return $match;
+	/**
+	 * Post type this plugin keeps recipes in.
+	 *
+	 * @return string
+	 */
+	public static function get_recipe_post_type() {
+		return self::$post_type;
 	}
 
 	public static function canonical_post_id( $recipe_id ) {
@@ -107,40 +107,11 @@ class Import_Recipe_Maker extends Abstract_Source_Importer {
 		global $wpdb;
 		$post_type = self::$post_type;
 
-		$data = [];
-
 		if ( $post_id ) {
-			$post = get_post( $post_id );
-
-			if ( $post && ( $post_type === $post->post_type || self::is_recipe_maker( $post->post_content ) ) ) {
-				$re = '/<!\-\-WPRM Recipe (\d+).*?[^\-\->]/s';
-				// Search for embeds
-				preg_match_all( $re, $post->post_content, $matches );
-				if ( empty( $matches ) || empty( $matches[1] ) ) {
-					$re = '/\[wprm-recipe id="(\d+)".*?[?^\]]/s';
-					// Search for embeds
-					preg_match_all( $re, $post->post_content, $matches );
-
-					if ( empty( $matches ) || empty( $matches[1] ) ) {
-						return $data;
-					}
-				}
-				foreach ( $matches[1] as $index => $recipe_id ) {
-					$recipe = get_post( $recipe_id );
-					if ( ! isset( $recipe ) || $post_type !== $recipe->post_type ) {
-						return $data;
-					}
-					$data[] = [
-						'original_id' => $recipe_id,
-						'title'       => $recipe->post_title,
-					];
-				}
-			}
-
-			return $data;
+			return static::find_recipes_in_post( $post_id );
 		}
 
-		$statement = "SELECT id as original_id, post_title as title, IFNULL((SELECT meta_value FROM {$wpdb->postmeta} WHERE meta_key='wprm_parent_post_id' AND post_id=original_id LIMIT 1), FALSE) as canonical_post_id FROM {$wpdb->posts} WHERE post_type='{$post_type}' AND post_status = 'publish';";
+		$statement = "SELECT id as original_id, post_title as title, IFNULL((SELECT meta_value FROM {$wpdb->postmeta} WHERE meta_key='wprm_parent_post_id' AND post_id=original_id LIMIT 1), FALSE) as canonical_post_id FROM {$wpdb->posts} WHERE post_type='{$post_type}' AND post_status NOT IN ( 'trash', 'auto-draft' );";
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- importer false positive: SQL identifiers trusted/core tables; values bound via prepare()
 		return $wpdb->get_results( $statement, ARRAY_A );
 	}
@@ -219,26 +190,12 @@ class Import_Recipe_Maker extends Abstract_Source_Importer {
 				continue;
 			}
 
-			if ( Str::is( [ 'external_video', 'video' ], $mv_key ) ) {
-				$video_json = self::extract_video( $value );
-				$video      = json_decode( $video_json );
-				if ( empty( $video ) ) {
-					continue;
-				}
-
-				if ( 'MEDIAVINE' === $video->source ) {
-					$formatted['video'] = $video_json;
-					continue;
-				}
-
-				$formatted['external_video'] = $video_json;
-				continue;
-			}
-
 			$formatted[ $mv_key ] = html_entity_decode( $value );
 		}
 
+		$formatted              = array_merge( $formatted, self::extract_video( $results, $formatted['title'] ) );
 		$formatted['nutrition'] = self::parse_nutrition( $results );
+		$formatted['created']   = $post->post_date_gmt;
 
 		$formatted['author'] = '';
 
@@ -254,9 +211,9 @@ class Import_Recipe_Maker extends Abstract_Source_Importer {
 			}
 		}
 
-		$formatted['category'] = self::get_recipe_terms( $recipe_id, 'wprm_course' );
-		$formatted['cuisine']  = self::get_recipe_terms( $recipe_id, 'wprm_cuisine' );
-		$formatted['keywords'] = self::get_recipe_keywords( $recipe_id, 'wprm_keyword' );
+		$formatted['category'] = self::first_term( $recipe_id, 'wprm_course' );
+		$formatted['cuisine']  = self::first_term( $recipe_id, 'wprm_cuisine' );
+		$formatted['keywords'] = implode( ',', self::get_terms( $recipe_id, 'wprm_keyword' ) );
 
 		if ( ! empty( $results[ $prefix . 'rating' ] ) ) {
 			$rating = unserialize( $results[ $prefix . 'rating' ][0], [ 'allowed_classes' => false ] );
@@ -280,123 +237,26 @@ class Import_Recipe_Maker extends Abstract_Source_Importer {
 		return $formatted;
 	}
 
-	static function extract_video( $source_video = '' ) {
-		$fields = [
-			'name'         => '',
-			'description'  => '',
-			'uploadDate'   => '',
-			'thumbnailUrl' => '',
-			'duration'     => 'PT0S',
-			'contentUrl'   => '',
-			'embedUrl'     => '',
-			'source'       => [ MV_Recipe_Importer::class, 'extract_video_source_from_video_url', 'embedUrl' ],
-			'id'           => [ MV_Recipe_Importer::class, 'extract_video_id_from_video_url', 'embedUrl' ],
-			'display'      => true,
-		];
-
-		if ( empty( $source_video ) ) {
-			return '';
+	/**
+	 * The recipe's main video.
+	 *
+	 * @param array  $results Recipe meta.
+	 * @param string $title   Recipe title.
+	 * @return array Create's video fields.
+	 */
+	private static function extract_video( $results, $title ) {
+		$embed   = isset( $results['wprm_video_embed'][0] ) ? $results['wprm_video_embed'][0] : '';
+		$details = Safe_Unserialize::maybe( isset( $results['wprm_video_metadata'][0] ) ? $results['wprm_video_metadata'][0] : '' );
+		$details = is_array( $details ) ? $details : [];
+		if ( isset( $details['@id'] ) ) {
+			$details['contentUrl'] = $details['@id'];
 		}
+		$details = isset( $details['main'] ) ? $details['main'] : $details;
+		$upload  = isset( $results['wprm_video_id'][0] ) ? (int) $results['wprm_video_id'][0] : 0;
 
-		$wprm_video = Safe_Unserialize::maybe( $source_video );
-		$video      = [];
-		if ( $wprm_video === $source_video ) {
-			$slug = Str::contains( $source_video, '.com' ) ?
-				MV_Recipe_Importer::extract_video_id_from_video_url( $source_video ) :
-				MV_Recipe_Importer::extract_mcp_video_slug_from_embed_code( $source_video );
-
-			$video = MV_Recipe_Importer::get_mcp_video( $slug );
-			if ( ! $video ) {
-				return '';
-			}
-
-			$video['source'] = 'MEDIAVINE';
-
-			return self::build_video( $video );
-		}
-
-		$source = '';
-
-		// Recipe Maker changed something about the data being returned from YouTube...
-		$video_url = '';
-		if ( ! empty( $wprm_video['main']['contentUrl'] ) ) {
-			$video_url = $wprm_video['main']['contentUrl'];
-		} elseif ( ! empty( $wprm_video['@id'] ) ) {
-			$video_url = $wprm_video['@id'];
-		} else {
-			return '';
-		}
-
-		$source = MV_Recipe_Importer::extract_video_source_from_video_url( $video_url );
-
-		if ( empty( $video ) && 'MEDIAVINE' === $source ) {
-			$slug  = MV_Recipe_Importer::extract_video_id_from_video_url( $video_url );
-			$video = MV_Recipe_Importer::get_mcp_video( $slug );
-			if ( ! $video ) {
-				return '';
-			}
-
-			$video['source'] = $source;
-		} elseif ( empty( $video ) ) {
-			foreach ( $fields as $field => $default ) {
-				// gets the source from either the contentUrl or embedUrl, depending on which is not empty
-				if ( is_array( $default ) && count( $default ) > 2 && is_callable( [ $default[0], $default[1] ] ) ) {
-					$wprm_video_url  = ( ! empty( $wprm_video['main'][ $default[2] ] ) ) ? $wprm_video['main'][ $default[2] ] : $wprm_video[ $default[2] ];
-					$video[ $field ] = call_user_func( [ $default[0], $default[1] ], $wprm_video_url );
-					continue;
-				}
-
-				$video[ $field ] = isset( $wprm_video['main'][ $field ] ) ? $wprm_video['main'][ $field ] : $default;
-			}
-		}
-
-		if ( ! Str::is( [ 'MEDIAVINE', 'YOUTUBE', 'VIMEO' ], $video['source'] ) ) {
-			return '';
-		}
-
-		return self::build_video( $video );
-	}
-
-	private static function get_recipe_terms( $post_id = 0, $term = null ) {
-		global $wpdb;
-
-		if ( ! $post_id || ! $term ) {
-			return '';
-		}
-
-		$post_id = (int) $post_id;
-		$terms   = wp_get_post_terms( $post_id, $term );
-		if ( is_wp_error( $terms ) ) {
-			return '';
-		}
-		if ( ! empty( $terms ) && isset( $terms[0]->name ) ) {
-			return $terms[0]->name;
-		}
-		return '';
-	}
-
-	private static function get_recipe_keywords( $post_id = 0, $term = null ) {
-		global $wpdb;
-
-		if ( ! $post_id || ! $term ) {
-			return '';
-		}
-
-		$post_id = (int) $post_id;
-		$terms   = wp_get_post_terms( $post_id, $term );
-
-		if ( is_wp_error( $terms ) ) {
-			return '';
-		}
-		if ( ! empty( $terms ) ) {
-			$keywords = '';
-
-			foreach ( $terms as $keyword ) {
-				$keywords .= $keyword->name . ',';
-			}
-			return trim( $keywords );
-		}
-		return '';
+		return $upload > 0
+			? Recipe_Video::from_upload( $upload, $details, $title, 'recipe_maker' )
+			: Recipe_Video::from_embed( $embed, $details, $title, 'recipe_maker' );
 	}
 
 	private static function parse_nutrition( $recipe ) {
@@ -446,7 +306,7 @@ class Import_Recipe_Maker extends Abstract_Source_Importer {
 	private static function parse_ingredients( $content ) {
 		$global_ingredients = isset( self::$recipe['wprm_ingredient_links_type'][0] ) && 'global' === self::$recipe['wprm_ingredient_links_type'][0];
 
-		$ingredients     = unserialize( $content, [ 'allowed_classes' => false ] );
+		$ingredients     = self::read_groups( $content );
 		$ingredient_keys = [
 			'quantity' => 'amount',
 			'unit'     => 'unit',
@@ -502,6 +362,25 @@ class Import_Recipe_Maker extends Abstract_Source_Importer {
 		return [ $section ];
 	}
 
+	/**
+	 * Read a stored list of groups. Unreadable data is an error, not an empty recipe.
+	 *
+	 * @param string $content Serialized list.
+	 * @return array
+	 * @throws \UnexpectedValueException When the list can't be read.
+	 */
+	private static function read_groups( $content ) {
+		if ( '' === (string) $content ) {
+			return [];
+		}
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a failure is reported below
+		$groups = @unserialize( $content, [ 'allowed_classes' => false ] );
+		if ( ! is_array( $groups ) ) {
+			throw new \UnexpectedValueException( 'Unreadable recipe data.' );
+		}
+		return $groups;
+	}
+
 	private static function parse_ingredient_link( $link ) {
 		$link = Safe_Unserialize::maybe( $link );
 		if ( ! empty( $link['url'] ) ) {
@@ -521,7 +400,7 @@ class Import_Recipe_Maker extends Abstract_Source_Importer {
 
 	private static function parse_instructions( $content ) {
 		$Create                 = new \Mediavine\Create\Plugin();
-		$instructions_groups    = unserialize( $content, [ 'allowed_classes' => false ] );
+		$instructions_groups    = self::read_groups( $content );
 		$formatted_instructions = '';
 		$parsed_instructions    = [];
 		foreach ( $instructions_groups as $instructions_group ) {
@@ -531,14 +410,42 @@ class Import_Recipe_Maker extends Abstract_Source_Importer {
 			}
 			$section['instructions'] = '<ol>';
 			foreach ( $instructions_group['instructions'] as $instruction ) {
-				$text = wpautop( $instruction['text'] );
-				$text = Str::to_html_entities( $text );
-				$doc  = new \DOMDocument();
-				@$doc->loadHTML( $text, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD );
-				$xpath = new \DOMXPath( $doc );
-				foreach ( $xpath->query( '//p' ) as $p ) {
-					$image_shortcode          = ! empty( $instruction['image'] ) ? '[mv_img id="' . $instruction['image'] . '"]' : '';
-					$section['instructions'] .= '<li>' . $doc->saveHTML( $p ) . ' ' . $image_shortcode . '</li>';
+				$text  = isset( $instruction['text'] ) ? trim( wpautop( $instruction['text'] ) ) : '';
+				$media = array_filter(
+					[
+						empty( $instruction['image'] ) ? '' : '[mv_img id="' . (int) $instruction['image'] . '"]',
+						Recipe_Video::for_step( isset( $instruction['video'] ) ? $instruction['video'] : null ),
+					]
+				);
+				$steps = [];
+				if ( '' !== $text ) {
+					$text = Str::to_html_entities( $text );
+					$doc  = new \DOMDocument();
+					@$doc->loadHTML( $text, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD );
+					$xpath = new \DOMXPath( $doc );
+					foreach ( $xpath->query( '//p' ) as $p ) {
+						$steps[] = $doc->saveHTML( $p );
+					}
+					$steps = $steps ?: [ $text ]; // A list or heading on its own has no paragraph.
+				}
+				$name = isset( $instruction['name'] ) ? str_replace( '"', "'", Recipe_Video::plain( trim( html_entity_decode( wp_strip_all_tags( $instruction['name'] ), ENT_QUOTES, 'UTF-8' ) ) ) ) : ''; // The step editor swaps double quotes too.
+				if ( '' !== $name && $steps ) {
+					$steps[0] = preg_replace_callback(
+						'/^(?:<p\b[^>]*>)?/',
+						function ( $start ) use ( $name ) {
+							// What [mv_schema_meta] prints. The shortcode itself can show the name to readers, and WP Recipe Maker only told search engines.
+							return $start[0] . '<span data-schema-name="' . esc_attr( $name ) . '" style="display: none;"></span>';
+						},
+						$steps[0],
+						1
+					);
+				}
+				if ( $media ) {
+					$steps   = $steps ?: [ '' ];
+					$steps[] = trim( array_pop( $steps ) . ' ' . implode( ' ', $media ) );
+				}
+				foreach ( $steps as $step ) {
+					$section['instructions'] .= '<li>' . $step . '</li>';
 				}
 			}
 			$section['instructions'] .= '</ol>';
@@ -567,21 +474,33 @@ class Import_Recipe_Maker extends Abstract_Source_Importer {
 			CONCAT('Review from ', comment_author) AS review_title
 			FROM {$wpdb->comments} AS c
 			JOIN {$models->wprm_ratings->table_name} AS r ON (c.comment_id = r.comment_id)
-			WHERE comment_post_ID='%s'";
+			WHERE comment_post_ID = %d AND c.comment_approved = '1'";
 
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- importer false positive: SQL identifiers trusted/core tables; values bound via prepare()
-		$prepared = $wpdb->prepare( $statement, [ $recipe['id'], $recipe['canonical_post_id'] ] );
+		$prepared = $wpdb->prepare( $statement, [ $recipe['id'], $recipe['original_post_id'] ] );
 
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- importer false positive: SQL identifiers trusted/core tables; values bound via prepare()
 		$ratings = $wpdb->get_results( $prepared, ARRAY_A );
 		if ( $ratings ) {
-			$importer::$comment_ratings_retrieved[] = $recipe['canonical_post_id'];
+			$importer::$comment_ratings_retrieved[] = $recipe['original_post_id'];
 		}
 		return $ratings;
 	}
 
+	/**
+	 * Votes left without a comment. Only paid versions show them, so they're only
+	 * taken when the recipe's own total counts them.
+	 *
+	 * @param array $recipe id (Create card) and original_id.
+	 * @return array[]
+	 */
 	public static function get_ratings_from_recipe( $recipe ) {
 		global $wpdb;
+
+		$counted = get_post_meta( $recipe['original_id'], 'wprm_rating', true );
+		if ( empty( $counted['type']['user'] ) ) {
+			return [];
+		}
 
 		$models = \Mediavine\MV_DBI::get_models( [ 'wprm_ratings' ] );
 
@@ -589,7 +508,7 @@ class Import_Recipe_Maker extends Abstract_Source_Importer {
 			%s as creation,
 			rating
 			FROM {$models->wprm_ratings->table_name}
-			WHERE recipe_id='%d'";
+			WHERE recipe_id = %d AND approved = 1";
 
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- importer false positive: SQL identifiers trusted/core tables; values bound via prepare()
 		$prepared = $wpdb->prepare( $statement, [ $recipe['id'], $recipe['original_id'] ] );
@@ -600,8 +519,12 @@ class Import_Recipe_Maker extends Abstract_Source_Importer {
 
 	public static function get_ratings( $recipe ) {
 
+		if ( ! mv_create_table_exists( 'wprm_ratings' ) ) {
+			return [];
+		}
+
 		// WPRM has two different types of ratings
-		$comment_ratings = self::get_ratings_from_comments( $recipe );
+		$comment_ratings = empty( $recipe['original_post_id'] ) ? [] : self::get_ratings_from_comments( $recipe );
 		$recipe_ratings  = self::get_ratings_from_recipe( $recipe );
 
 		$ratings = array_merge( $comment_ratings, $recipe_ratings );
@@ -610,146 +533,13 @@ class Import_Recipe_Maker extends Abstract_Source_Importer {
 
 	}
 
-	public static function replace( $api_data ) {
-		$api_data['error'] = null;
-		$error_message     = __( 'Failed to process shortcode replacement', 'mediavine-create' );
-
-		if ( empty( $api_data['original_id'] ) ) {
-			$api_data['error'] = $error_message;
-			return $api_data;
-		}
-
-		// Remove Recipe Maker hooks on replace call. This prevents plugin conflicts.
-		if ( class_exists( 'WPRM_Recipe_Saver' ) ) {
-			remove_action( 'save_post', [ 'WPRM_Recipe_Saver', 'update_post' ] );
-		}
-		if ( class_exists( 'WPRM_Fallback_Recipe' ) ) {
-			remove_action( 'rest_prepare_post', [ 'WPRM_Fallback_Recipe', 'replace_fallback_rest_api' ] );
-			remove_action( 'rest_prepare_page', [ 'WPRM_Fallback_Recipe', 'replace_fallback_rest_api' ] );
-		}
-
-		global $wpdb;
-		$models = \Mediavine\MV_DBI::get_models(
-			[
-				'posts',
-				'mv_creations',
-			]
-		);
-
-		$wprm_embed_check = '<!--End WPRM Recipe-->';
-		$wprm_block_check = '<!-- wp:wp-recipe-maker/recipe';
-
-		$recipe         = $models->mv_creations->find_one( $api_data['id'] );
-		if ( empty( $recipe ) ) {
-			$api_data['error'] = $error_message;
-			return $api_data;
-		}
-		// Ensure canonical_post_id is available in the response for the frontend
-		if ( ! empty( $recipe->canonical_post_id ) ) {
-			$api_data['canonical_post_id'] = $recipe->canonical_post_id;
-		}
-		if ( ! empty( $recipe->original_post_id ) ) {
-			$api_data['original_post_id'] = $recipe->original_post_id;
-		}
-		$thumbnail      = wp_get_attachment_url( $recipe->thumbnail_id );
-		$wprm_shortcode = '[wprm-recipe id="' . $api_data['original_id'] . '"]';
-		$mv_shortcode   = '[mv_create key="' . $recipe->id . '" title="' . $recipe->title . '" thumbnail="' . $thumbnail . '" type="recipe"]';
-		$mv_block       = MV_Recipe_Importer::get_gutenberg_block_from_shortcode( $mv_shortcode );
-
-		$statement = "SELECT ID as post_id, post_content as original_content
-						FROM {$wpdb->posts}
-						WHERE post_type='post'
-							AND post_status='publish'
-							AND ( post_content LIKE '%{$wprm_embed_check}%'
-							OR post_content LIKE '%{$wprm_block_check}%')";
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- importer false positive: SQL identifiers trusted/core tables; values bound via prepare()
-		$posts     = $wpdb->get_results( $statement, ARRAY_A );
-
-		if ( empty( $posts ) ) {
-			$api_data['error'] = $error_message;
-			return $api_data;
-		}
-
-		foreach ( $posts as $post ) {
-			// replace any blocks that might be in the post
-			$updated = MV_Recipe_Importer::replace_recipe_blocks(
-				$post['post_id'],
-				$post['original_content'],
-				$api_data['original_id'],
-				'wp-recipe-maker/recipe',
-				$mv_block
-			);
-			if ( $updated ) {
-				$updated_post = get_post( $post['post_id'], ARRAY_A );
-				$post         = [
-					'post_id'          => $updated_post['ID'],
-					'original_content' => $updated_post['post_content'],
-				];
-			}
-
-			// Search for embeds
-			$re = '/<!\-\-WPRM Recipe (\d+).*?[^\-\->].*<!\-\-End WPRM Recipe\-\->/s';
-
-			preg_match( $re, $post['original_content'], $matches );
-
-			if ( empty( $matches ) ) {
-				if ( ! Str::contains( $post['original_content'], $wprm_shortcode ) ) {
-					continue;
-				}
-			}
-
-			$recipe_content = $matches[0];
-			$post_recipe_id = $matches[1];
-			if ( (int) $api_data['original_id'] !== (int) $post_recipe_id ) {
-				continue;
-			}
-
-			$replace_with = $mv_shortcode;
-			if ( function_exists( 'has_blocks' ) && has_blocks( $post['original_content'] ) ) {
-				$replace_with = $mv_block;
-			}
-
-			// replace `<!--WPRM...` style recipe
-			$updated_content = Str::replace( $recipe_content, $replace_with, $post['original_content'] );
-			// replace `[wprm-recipe...]` shortcode just in case
-			$updated_content = Str::replace( $wprm_shortcode, $replace_with, $updated_content );
-			// if there were no replacements, no need to update the post
-			if ( $updated_content === $post['original_content'] ) {
-				continue;
-			}
-
-			$updated_post_id = wp_update_post(
-				[
-					'ID'           => $post['post_id'],
-					'post_content' => $updated_content,
-				], true
-			);
-
-			if ( is_wp_error( $updated_post_id ) ) {
-				$api_data['errors'] = $updated_post_id->get_error_messages();
-				$api_data['error']  = 'Failed to Replace Recipe Maker in Post Content';
-				continue;
-			}
-
-			\Mediavine\Create\Creations::publish_creation( $api_data['id'] );
-		}
-
-		return $api_data;
-
-	}
-
 	/**
-	 * @param array $video
+	 * Swap this recipe's old cards for its Create card.
 	 *
-	 * @return bool|false|string
+	 * @param array $api_data id (Create card), original_id and title.
+	 * @return array
 	 */
-	private static function build_video( array $video ) {
-		$video['imported'] = [
-			'importer'         => 'recipe_maker',
-			'imported_on'      => gmdate( 'Y-m-d H:i:s' ),
-			'importer_version' => Plugin::VERSION,
-		];
-
-		return wp_json_encode( $video );
+	public static function replace( $api_data ) {
+		return static::replace_in_posts( $api_data );
 	}
 }

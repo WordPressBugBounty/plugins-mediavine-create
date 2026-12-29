@@ -990,11 +990,12 @@ class Images {
 	/**
 	 * Download an image from a url and add to WP Media library
 	 *
-	 * @param string $img_src URL of the image to download.
+	 * @param string $img_src       URL of the image to download.
+	 * @param int    $attachment_id Attachment to keep if the download is the same file.
 	 *
 	 * @return false|int|\WP_Error|null
 	 */
-	public static function download_image_from_url( $img_src ) {
+	public static function download_image_from_url( $img_src, $attachment_id = 0 ) {
 		// Validate URL before attempting to download
 		if ( empty( $img_src ) || ! is_string( $img_src ) || ! wp_http_validate_url( $img_src ) ) {
 			return false;
@@ -1010,7 +1011,7 @@ class Images {
 			return false;
 		}
 
-		$attach_id = self::import_image( $img_src, $tmp_file );
+		$attach_id = self::import_image( $img_src, $tmp_file, $attachment_id );
 		wp_delete_file( $tmp_file );
 
 		return $attach_id;
@@ -1019,12 +1020,13 @@ class Images {
 	/**
 	 * Download an image to a temporary file, check it and add it to the Media Library.
 	 *
-	 * @param string $img_src  URL of the image to download.
-	 * @param string $tmp_file Path to an empty temporary file. The caller deletes it.
+	 * @param string $img_src       URL of the image to download.
+	 * @param string $tmp_file      Path to an empty temporary file. The caller deletes it.
+	 * @param int    $attachment_id Attachment to keep if the download is the same file.
 	 *
 	 * @return false|int|\WP_Error|null
 	 */
-	private static function import_image( $img_src, $tmp_file ) {
+	private static function import_image( $img_src, $tmp_file, $attachment_id = 0 ) {
 		$origin = $img_src;
 
 		// Fetch image data. The URL is author-supplied, so every redirect hop is checked too.
@@ -1062,6 +1064,12 @@ class Images {
 		$mime_type = wp_get_image_mime( $tmp_file );
 		if ( ! $mime_type || 0 !== strpos( $mime_type, 'image/' ) ) {
 			return false;
+		}
+
+		if ( $attachment_id && self::is_attachment_copy( $tmp_file, $attachment_id ) ) {
+			// Found by this address next time, like any imported image.
+			add_post_meta( $attachment_id, 'origin_uri', $origin );
+			return $attachment_id;
 		}
 
 		if ( ! self::can_resize_image( $tmp_file, $mime_type ) ) {
@@ -1130,10 +1138,11 @@ class Images {
 	 * - Fetch external image based on url prepended with http
 	 * - Return 0 (image does not exist)
 	 *
-	 * @param  string $url String url that should reference an image
+	 * @param  string $url           String url that should reference an image
+	 * @param  int    $current_id    Attachment to keep if the image has to be downloaded and is the same file.
 	 * @return number Attachment id
 	 */
-	public static function get_attachment_id_from_url( $url ) {
+	public static function get_attachment_id_from_url( $url, $current_id = 0 ) {
 		$attachment_id = null;
 
 		// Validate URL format before processing
@@ -1170,6 +1179,12 @@ class Images {
 		// Make sure the upload path base directory exists in the attachment URL, to verify that we're working with a media library image
 		if ( false !== strpos( $attachment_url, $upload_dir_paths['baseurl'] ) ) {
 
+			$relative = ltrim( explode( $upload_dir_paths['baseurl'], $attachment_url, 2 )[1], '/' );
+			$matches  = self::find_attachments_by_file( rawurldecode( strtok( $relative, '?#' ) ) );
+			if ( $matches ) {
+				return $matches[0];
+			}
+
 			// Strip the thumbnail dimensions from the url
 			$attachment_url = preg_replace( '/-\d+x\d+(?=\.(jpg|jpeg|png|gif)$)/i', '', $attachment_url );
 
@@ -1199,14 +1214,14 @@ class Images {
 		}
 
 		// If that failed, try downloading the image from the original $url
-		$attachment_id_from_url = self::download_image_from_url( $url );
+		$attachment_id_from_url = self::download_image_from_url( $url, $current_id );
 
 		if ( $attachment_id_from_url ) {
 			return $attachment_id_from_url;
 		}
 
 		// Still failed? Wow. Try from the formatted $attachment_url
-		$attachment_id_from_url = $attachment_url !== $url ? self::download_image_from_url( $attachment_url ) : false;
+		$attachment_id_from_url = $attachment_url !== $url ? self::download_image_from_url( $attachment_url, $current_id ) : false;
 
 		if ( $attachment_id_from_url ) {
 			return $attachment_id_from_url;
@@ -1218,21 +1233,182 @@ class Images {
 
 	/**
 	 * Attachment id for an item's image URL, keeping the item's current attachment
-	 * when the URL is that attachment's own address but can't be imported again
-	 * (offloaded media, for example).
+	 * when the URL is one of that attachment's own addresses. The URL decides: it can
+	 * be a newly chosen photo with the old attachment still beside it.
 	 *
 	 * @param string $url           Image URL.
 	 * @param int    $attachment_id The item's current attachment id, if any.
 	 * @return int|null Attachment id.
 	 */
 	public static function refresh_attachment_id_from_url( $url, $attachment_id ) {
-		$new_id = self::get_attachment_id_from_url( $url );
-		if ( ! $new_id && $attachment_id && wp_get_attachment_url( $attachment_id ) === $url ) {
-			unset( self::$skipped_large_images[ $url ] );
+		if ( $attachment_id && is_string( $url ) && self::is_attachment_address( $url, (int) $attachment_id ) ) {
 			return $attachment_id;
 		}
 
-		return $new_id;
+		return self::get_attachment_id_from_url( $url, (int) $attachment_id );
+	}
+
+	/**
+	 * Whether a URL is certain to be an attachment's own photo, at any size.
+	 *
+	 * The file name alone isn't proof on another domain, because many sites have an
+	 * image.jpg from the same month. It has to be in the folder of an address this
+	 * attachment is known by: here, or where it was first uploaded (its guid, which a
+	 * staging copy keeps from the live site).
+	 *
+	 * @param string $url           Image URL.
+	 * @param int    $attachment_id Attachment id.
+	 * @return bool
+	 */
+	private static function is_attachment_address( $url, $attachment_id ) {
+		$own = wp_get_attachment_url( $attachment_id );
+		if ( ! $own ) {
+			return false;
+		}
+		// Image services can give each size an address of its own.
+		if ( $own === $url || wp_get_attachment_image_url( $attachment_id, 'medium' ) === $url || wp_get_attachment_image_url( $attachment_id, 'large' ) === $url ) {
+			return true;
+		}
+
+		$file = (string) get_post_meta( $attachment_id, '_wp_attached_file', true );
+		if ( '' === $file ) {
+			return false;
+		}
+		$folder    = false !== strpos( $file, '/' ) ? dirname( $file ) . '/' : '';
+		$split_url = static function ( $address ) {
+			$path = strtok( preg_replace( '#^https?://(www\.)?#i', '', $address ), '?#' );
+			return [ dirname( $path ) . '/', rawurldecode( wp_basename( $path ) ) ];
+		};
+
+		// Compare folders first: it costs nothing, and most addresses are another site's.
+		list( $url_folder, $url_name )   = $split_url( $url );
+		list( $guid_folder, $guid_name ) = $split_url( get_post_field( 'guid', $attachment_id, 'raw' ) );
+		$is_own_folder                   = $split_url( $own )[0] === $url_folder;
+		$is_guid_folder                  = $guid_folder === $url_folder && '/' . $folder === substr( $guid_folder, -1 * strlen( '/' . $folder ) );
+		if ( ! $is_own_folder && ! $is_guid_folder ) {
+			return false;
+		}
+
+		// The first site can have a soup.webp of its own beside this soup.jpg, so another
+		// format counts there only when its name says what it was made from.
+		$is_converted = $is_own_folder || in_array( $url_name, self::get_attachment_file_names( $attachment_id ), true ) || preg_match( '/\.(jpe?g|png|gif)\.\w+$/i', $url_name );
+		if ( ! in_array( $attachment_id, self::find_attachments_by_file( $folder . $url_name, (bool) $is_converted ), true ) ) {
+			return false;
+		}
+
+		// An import can rename a photo and keep the guid, so the guid has to lead back to it too.
+		return $is_own_folder || in_array( $attachment_id, self::find_attachments_by_file( $folder . $guid_name, true ), true );
+	}
+
+	/**
+	 * Attachments a file in the uploads folder belongs to. The file can be the photo
+	 * itself, a resized copy, or the original of one WordPress scaled down.
+	 *
+	 * More than one only when several attachments share a file, as translation plugins
+	 * do. None when the file could belong to different photos.
+	 *
+	 * @param string $file      Path in the uploads folder.
+	 * @param bool   $converted Whether a WebP or AVIF can belong to a photo in another format.
+	 * @return int[]
+	 */
+	private static function find_attachments_by_file( $file, $converted = false ) {
+		$extension = strtolower( pathinfo( $file, PATHINFO_EXTENSION ) );
+		if ( ! in_array( $extension, [ 'jpg', 'jpeg', 'png', 'gif', 'webp', 'avif' ], true ) ) {
+			return [];
+		}
+
+		// photo.jpg.webp, saved beside photo.jpg.
+		$is_converted = $converted && in_array( $extension, [ 'webp', 'avif' ], true );
+		$tries        = [ [ $file ] ];
+		$paths        = [ $file ];
+		if ( $is_converted && preg_match( '/\.(jpe?g|png|gif)\.\w+$/i', $file ) ) {
+			$paths = [ preg_replace( '/\.\w+$/', '', $file ) ];
+		}
+		// The name as it is first: a photo can be uploaded as plan-300x200.jpg.
+		$paths[] = preg_replace( '/-\d+x\d+(?=\.\w+$)/', '', $paths[0] );
+		foreach ( $paths as $path ) {
+			$tries[] = [ $path, preg_replace( '/(?=\.\w+$)/', '-scaled', $path ), preg_replace( '/(?=\.\w+$)/', '-rotated', $path ) ];
+		}
+		if ( $is_converted && $paths[0] === $file ) {
+			foreach ( $paths as $path ) {
+				$try = [];
+				foreach ( [ 'jpg', 'jpeg', 'png', 'gif', 'JPG', 'JPEG', 'PNG', 'GIF' ] as $other ) {
+					foreach ( [ '', '-scaled', '-rotated' ] as $suffix ) {
+						$try[] = preg_replace( '/\.\w+$/', "$suffix.$other", $path );
+					}
+				}
+				$tries[] = $try;
+			}
+		}
+
+		global $wpdb;
+		foreach ( $tries as $try ) {
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT post_id, meta_value FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND meta_value IN (" . implode( ', ', array_fill( 0, count( $try ), '%s' ) ) . ') ORDER BY post_id', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- placeholders only.
+					$try
+				)
+			);
+			// The database ignores case and accents; file names don't.
+			$rows = array_filter(
+				$rows,
+				static function ( $row ) use ( $try ) {
+					return in_array( $row->meta_value, $try, true );
+				}
+			);
+			if ( $rows ) {
+				$files = array_unique( wp_list_pluck( $rows, 'meta_value' ) );
+				return 1 === count( $files ) ? array_map( 'intval', array_values( wp_list_pluck( $rows, 'post_id' ) ) ) : [];
+			}
+		}
+
+		return [];
+	}
+
+	/**
+	 * Names of an attachment's own files, at every size and format WordPress knows of.
+	 *
+	 * @param int $attachment_id Attachment id.
+	 * @return string[]
+	 */
+	private static function get_attachment_file_names( $attachment_id ) {
+		$meta  = wp_get_attachment_metadata( $attachment_id, true );
+		$meta  = is_array( $meta ) ? $meta : [];
+		$names = [ get_post_meta( $attachment_id, '_wp_attached_file', true ), $meta['original_image'] ?? '' ];
+		foreach ( array_merge( [ $meta ], $meta['sizes'] ?? [] ) as $size ) {
+			$names[] = $size['file'] ?? '';
+			// Other formats, added by image plugins.
+			foreach ( $size['sources'] ?? [] as $source ) {
+				$names[] = $source['file'] ?? '';
+			}
+		}
+
+		return array_unique( array_filter( array_map( 'wp_basename', $names ) ) );
+	}
+
+	/**
+	 * Whether a downloaded image is byte for byte one of an attachment's files.
+	 *
+	 * @param string $tmp_file      Path to the download.
+	 * @param int    $attachment_id Attachment id.
+	 * @return bool
+	 */
+	private static function is_attachment_copy( $tmp_file, $attachment_id ) {
+		$file = get_attached_file( $attachment_id );
+		if ( ! $file ) {
+			return false;
+		}
+
+		clearstatcache( true, $tmp_file );
+		$size = filesize( $tmp_file );
+		foreach ( self::get_attachment_file_names( $attachment_id ) as $name ) {
+			$path = dirname( $file ) . '/' . $name;
+			if ( file_exists( $path ) && filesize( $path ) === $size && md5_file( $path ) === md5_file( $tmp_file ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	public function init() {

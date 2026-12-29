@@ -9,6 +9,11 @@ class LinkScraper {
 	 */
 	const MAX_PAGE_BYTES = 5 * MB_IN_BYTES;
 
+	/**
+	 * Answers that mean a site won't serve us right now, rather than a wrong link.
+	 */
+	const REFUSALS = [ 401, 402, 403, 406, 429, 451, 503 ];
+
 	private $defaults;
 	private $methods;
 
@@ -80,7 +85,13 @@ class LinkScraper {
 		// "PBteen: 403 - Restricted Access"), not the product. Don't scrape it.
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		if ( $code < 200 || $code >= 300 ) {
-			return array_merge( $this->defaults, [ 'source' => 'default' ] );
+			return array_merge(
+				$this->defaults,
+				[
+					'source'  => 'default',
+					'refused' => in_array( $code, self::REFUSALS, true ),
+				]
+			);
 		}
 
 		// Set some defaults

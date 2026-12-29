@@ -2,6 +2,7 @@
 
 namespace Mediavine\Create;
 
+use Mediavine\Create\Importers\MV_Recipe_Importer;
 use Mediavine\Settings;
 
 if ( ! class_exists( 'Mediavine\Create\Plugin' ) ) {
@@ -50,6 +51,13 @@ class JSON_LD_Runtime extends Plugin {
 	private static $printed = [];
 
 	/**
+	 * Cards this request drew, which asked for their own schema.
+	 *
+	 * @var array
+	 */
+	private static $drawn = [];
+
+	/**
 	 * Schema types an SEO plugin already put in its own output.
 	 *
 	 * @var array
@@ -79,6 +87,7 @@ class JSON_LD_Runtime extends Plugin {
 
 		add_action( 'wp_head', [ $this, 'output_json_ld' ] );
 		add_action( 'wp_head', [ __CLASS__, 'print_pending' ], PHP_INT_MAX );
+		add_filter( 'the_content', [ __CLASS__, 'add_for_stored_cards' ], PHP_INT_MAX );
 
 		foreach ( [ 'wpseo_schema_graph', 'rank_math/json_ld', 'aioseo_schema_output' ] as $seo_filter ) {
 			add_filter( $seo_filter, [ __CLASS__, 'note_seo_schema' ], PHP_INT_MAX );
@@ -93,6 +102,7 @@ class JSON_LD_Runtime extends Plugin {
 		self::$pending   = [];
 		self::$hidden    = [];
 		self::$printed   = [];
+		self::$drawn     = [];
 		self::$seo_types = [];
 	}
 
@@ -209,6 +219,56 @@ class JSON_LD_Runtime extends Plugin {
 		if ( self::$head_ran && ! self::seo_plugin_has( $type ) ) {
 			self::print_tag( $creation, $post_id, true );
 		}
+	}
+
+	/**
+	 * @param int $card_id Card being drawn.
+	 */
+	public static function note_drawn( $card_id ) {
+		self::$drawn[ (int) $card_id ] = true;
+	}
+
+	/**
+	 * Add schema for cards shown from a copy of the page that a page builder
+	 * saved after drawing it once, since nothing draws those cards again.
+	 *
+	 * @param string $content Post content, as shown.
+	 * @return string
+	 */
+	public static function add_for_stored_cards( $content ) {
+		// Schema that isn't in the head was stored beside its card.
+		if ( ! is_string( $content ) || false === strpos( $content, 'id="mv-creation-' ) || ! Settings::get_setting( 'mv_create_schema_in_head', true ) ) {
+			return $content;
+		}
+
+		$post_id = get_current_post_id();
+		if ( ! self::is_page_post( $post_id ) || self::is_hidden_render( $post_id ) || post_password_required( $post_id ) ) {
+			return $content;
+		}
+
+		preg_match_all( '/<section\s[^>]*?id="mv-creation-(\d+)"/', $content, $matches );
+		$stored = array_values(
+			array_filter(
+				array_unique( array_map( 'intval', $matches[1] ) ),
+				static function ( $card_id ) use ( $post_id ) {
+					return ! isset( self::$drawn[ $card_id ] ) && Creations_Views::can_show_card_in_post( $card_id, $post_id );
+				}
+			)
+		);
+
+		$published = self::get_instance()->get_multiple_cards_published_data( $stored );
+		foreach ( $stored as $card_id ) {
+			$creation = json_decode( isset( $published[ $card_id ] ) ? (string) $published[ $card_id ] : '', true );
+			// A classic theme's schema is stored beside its card.
+			if ( empty( $creation['type'] ) || false !== strpos( $content, 'mv-create-json-ld-' . $creation['type'] . '"' ) ) {
+				continue;
+			}
+			ob_start();
+			Creations_Views_Hooks::mv_create_schema( [ 'creation' => $creation ] );
+			$content .= ob_get_clean();
+		}
+
+		return $content;
 	}
 
 	/**
@@ -406,6 +466,23 @@ class JSON_LD_Runtime extends Plugin {
 	}
 
 	/**
+	 * Whether a recipe has its own schema even when it isn't the first on the page.
+	 *
+	 * Create prints one recipe per page. WP Recipe Maker and Tasty Recipes print
+	 * every one, so posts moved from them keep what search engines already know.
+	 *
+	 * @param array $creation Published creation card data
+	 * @return boolean
+	 */
+	public static function always_has_schema( $creation ) {
+		if ( empty( $creation['type'] ) || 'recipe' !== $creation['type'] || empty( $creation['json_ld'] ) || empty( $creation['metadata'] ) ) {
+			return false;
+		}
+		$import = MV_Recipe_Importer::get_import_meta( (object) $creation );
+		return isset( $import['importer'] ) && MV_Recipe_Importer::matches_by_id( $import['importer'] );
+	}
+
+	/**
 	 * Checks if a post matches the canonical post of a card.
 	 *
 	 * @param array $creation Published creation card data
@@ -596,9 +673,10 @@ class JSON_LD_Runtime extends Plugin {
 
 		$json_ld_string  = '';
 		$json_ld_strings = [];
+		$more            = [];
 		$list_data       = [];
 
-		foreach ( $card_order as $card_id ) {
+		foreach ( array_unique( $card_order ) as $card_id ) {
 			$published_creation = json_decode( $creations[ $card_id ], true );
 
 			// Should schema display?
@@ -625,6 +703,8 @@ class JSON_LD_Runtime extends Plugin {
 			// If no schema exists yet, we can build it.
 			if ( empty( $json_ld_strings[ $published_creation['type'] ] ) ) {
 				$json_ld_strings[ $published_creation['type'] ] = self::strip_invalid_aggregate_rating( $published_creation['json_ld'] );
+			} elseif ( self::always_has_schema( $published_creation ) ) {
+				$more[] = self::strip_invalid_aggregate_rating( $published_creation['json_ld'] );
 			}
 		}
 
@@ -640,6 +720,9 @@ class JSON_LD_Runtime extends Plugin {
 					self::$printed[ $type ] = true;
 				}
 				$json_ld_string .= $this->build_json_ld_schema_script_tag( $json_ld, $type, $creations, $post_id );
+				foreach ( 'recipe' === $type ? $more : [] as $another ) {
+					$json_ld_string .= $this->build_json_ld_schema_script_tag( $another, $type, $creations, $post_id );
+				}
 			}
 		}
 
@@ -679,7 +762,15 @@ class JSON_LD_Runtime extends Plugin {
 		self::$head_ran = true;
 
 		// Find all Create cards attached to post.
-		$card_ids = $this->find_create_cards( $post_data->post_content );
+		// Only those the post may show, as for the cards themselves.
+		$card_ids = array_values(
+			array_filter(
+				$this->find_create_cards( $post_data->post_content ),
+				static function ( $card_id ) use ( $post_data ) {
+					return Creations_Views::can_show_card_in_post( (int) $card_id, (int) $post_data->ID );
+				}
+			)
+		);
 
 		// Get the published data of all the cards on the page.
 		$creations = $this->get_multiple_cards_published_data( $card_ids );

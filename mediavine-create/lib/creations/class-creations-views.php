@@ -13,6 +13,13 @@ class Creations_Views extends Creations {
 
 	public static $multiple_recipes = false;
 
+	/**
+	 * Recipes whose schema is already on the page, as [ card id => true ].
+	 *
+	 * @var bool[]
+	 */
+	public static $recipes_with_schema = [];
+
 	public static $multiple_howtos = false;
 
 	public static $multiple_lists = false;
@@ -1036,21 +1043,34 @@ class Creations_Views extends Creations {
 	/**
 	 * Whether a post may show the cards it names to the current viewer: its
 	 * author has Create access (so could have published or placed any card),
-	 * and the viewer can read the post and isn't stopped by its password.
+	 * and the viewer can read the post and isn't stopped by its password. A
+	 * card the post holds (see Card_Placements) isn't shown either way.
 	 *
 	 * @param int $post_id Post ID.
+	 * @param int $card_id Card ID.
 	 * @return bool
 	 */
-	public static function post_shows_its_cards_to_viewer( $post_id ) {
+	public static function post_shows_its_cards_to_viewer( $post_id, $card_id ) {
 		$post = $post_id ? get_post( $post_id ) : null;
 		if ( ! $post || post_password_required( $post ) ) {
 			return false;
 		}
-		if ( ! \Mediavine\Permissions::user_has_access( (int) $post->post_author ) ) {
+		if ( ! \Mediavine\Permissions::user_has_access( (int) $post->post_author ) || Card_Placements::is_held( $post->ID, $card_id ) ) {
 			return false;
 		}
 
 		return Creations::is_post_open_to_visitors( $post ) || current_user_can( 'read_post', $post->ID );
+	}
+
+	/**
+	 * Whether a card may be shown in a post to the current viewer.
+	 *
+	 * @param int $card_id Card ID.
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	public static function can_show_card_in_post( $card_id, $post_id ) {
+		return Creations::find_public( $card_id ) || self::post_shows_its_cards_to_viewer( $post_id, $card_id );
 	}
 
 	public static function prep_creation_view( $atts ) {
@@ -1077,7 +1097,7 @@ class Creations_Views extends Creations {
 		if ( empty( $fresh->id ) ) {
 			return;
 		}
-		if ( ! self::is_publicly_visible( $fresh ) && ! self::post_shows_its_cards_to_viewer( $id ) ) {
+		if ( ! self::is_publicly_visible( $fresh ) && ! self::post_shows_its_cards_to_viewer( $id, $fresh->id ) ) {
 			return;
 		}
 		$creation = $fresh;
@@ -1238,8 +1258,11 @@ class Creations_Views extends Creations {
 		if ( ! is_array( $associated_posts ) ) {
 			$associated_posts = [];
 		}
-		// Only a post a visitor can open links a card to itself; a draft or
-		// preview that merely names the card must not.
+		// Only a post a visitor can open links a card to itself; a draft, preview
+		// or page builder's editor that merely names the card must not.
+		if ( Card_Placements::is_showing_unsaved() ) {
+			return;
+		}
 		$post = $post_id ? get_post( $post_id ) : null;
 		if ( ! $post || ! Creations::is_post_open_to_visitors( $post ) ) {
 			return;
@@ -1288,7 +1311,8 @@ class Creations_Views extends Creations {
 		}
 
 		// Prevent multiple JSON-LD for Lists and How Tos (and recipes).
-		if ( $already_emitted[ $type ] ) {
+		$card_id = isset( $published_creation['id'] ) ? (int) $published_creation['id'] : 0;
+		if ( $already_emitted[ $type ] && ( isset( self::$recipes_with_schema[ $card_id ] ) || ! JSON_LD_Runtime::always_has_schema( $published_creation ) ) ) {
 			unset( $published_creation['json_ld'] );
 		}
 
@@ -1302,7 +1326,8 @@ class Creations_Views extends Creations {
 
 		if ( $is_canonical && ! empty( $published_creation['json_ld'] ) && ! $schema_suppressed ) {
 			if ( 'recipe' === $type ) {
-				self::$multiple_recipes = true;
+				self::$multiple_recipes                = true;
+				self::$recipes_with_schema[ $card_id ] = true;
 			} elseif ( 'diy' === $type ) {
 				self::$multiple_howtos = true;
 			} elseif ( 'list' === $type ) {

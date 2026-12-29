@@ -342,7 +342,7 @@ class Card_Summary extends Plugin {
 		}
 
 		// Same rule as the card itself, see Creations_Views::prep_creation_view().
-		if ( ! Creations::find_public( $card_id ) && ! Creations_Views::post_shows_its_cards_to_viewer( get_the_ID() ) ) {
+		if ( ! Creations_Views::can_show_card_in_post( $card_id, get_the_ID() ) ) {
 			return null;
 		}
 
@@ -880,7 +880,7 @@ class Card_Summary extends Plugin {
 	}
 
 	/**
-	 * The start of the card's featured review, with the reader's shortened name.
+	 * The part of the card's featured review to show, with the reader's shortened name.
 	 *
 	 * @param array $card  Card.
 	 * @param array $options Piece options.
@@ -891,22 +891,11 @@ class Card_Summary extends Plugin {
 			return '';
 		}
 		$review = isset( $card['review'] ) ? $card['review'] : Featured_Review::get_featured_for_card( $card['id'] );
-		$text   = $review ? trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( (string) $review->review_content ) ) ) : '';
-		if ( '' === $text ) {
+		$quote  = $review ? Review_Passage::of( $review )['quote'] : '';
+		if ( '' === $quote ) {
 			return '';
 		}
 
-		// Whole sentences while they fit, else the first words.
-		$quote = '';
-		foreach ( preg_split( '/(?<=[.!?])\s+/u', $text ) as $sentence ) {
-			if ( strlen( $quote . $sentence ) > 110 ) {
-				break;
-			}
-			$quote = trim( $quote . ' ' . $sentence );
-		}
-		if ( '' === $quote ) {
-			$quote = wp_trim_words( $text, 20, '…' );
-		}
 		$name = 'show' === $options['name'] ? Featured_Review::format_reviewer_name( (string) $review->author_name ) : '';
 
 		// Not a <p>: placing ads or a review by paragraph must not count this one.
@@ -1067,9 +1056,14 @@ class Card_Summary extends Plugin {
 		}
 
 		$cards = [];
-		foreach ( $request['cards'] as $id ) {
+		$saved = Card_Placements::cards_in( get_post_field( 'post_content', absint( $request['id'] ), 'raw' ) );
+		foreach ( array_map( 'absint', $request['cards'] ) as $id ) {
+			// The request can name any card, so without access it must be public or already in the post.
+			if ( ! \Mediavine\Permissions::is_user_authorized() && ! in_array( $id, $saved, true ) && ! Creations::find_public( $id ) ) {
+				continue;
+			}
 			// find_card() goes by the published card's type.
-			$cards[] = [ 'id' => (string) absint( $id ) ];
+			$cards[] = [ 'id' => (string) $id ];
 		}
 
 		self::use_post( absint( $request['id'] ) );

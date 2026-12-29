@@ -678,16 +678,51 @@ class Recipe_Index_View {
 		$options = $this->design['pieces']['ingredients'];
 		$title   = '' === $options['title'] ? __( 'What do you have?', 'mediavine-create' ) : $options['title'];
 
+		list( $such_as, $such_as_without ) = self::examples();
+
 		$html = '<section class="cre-ri-pantry" aria-label="' . esc_attr( $title ) . '"><h2 class="cre-ri-heading">' . esc_html( $title ) . '</h2>'
-			. $this->picker( 'with', __( 'Add an ingredient you have', 'mediavine-create' ), __( 'Such as eggs or rice', 'mediavine-create' ) )
+			. $this->picker( 'with', __( 'Add an ingredient you have', 'mediavine-create' ), $such_as )
 			. '<div class="cre-ri-picked" data-cre-part="with">' . $this->picked( 'with' ) . '</div>';
 		if ( 'show' === $options['without'] ) {
 			$html .= '<details class="cre-ri-leave"' . ( $this->args['without'] ? ' open' : '' ) . '><summary>' . esc_html__( 'Leave something out', 'mediavine-create' ) . '</summary>'
-				. $this->picker( 'without', __( 'Add an ingredient to leave out', 'mediavine-create' ), __( 'Such as mushrooms', 'mediavine-create' ) )
+				. $this->picker( 'without', __( 'Add an ingredient to leave out', 'mediavine-create' ), $such_as_without )
 				. '<div class="cre-ri-picked" data-cre-part="without">' . $this->picked( 'without' ) . '</div>'
 				. '<p class="cre-ri-caution">' . esc_html__( 'This only checks the names in the ingredient list and can miss some. If you have an allergy, read the whole recipe and every label.', 'mediavine-create' ) . '</p></details>';
 		}
 		return $html . '</section>';
+	}
+
+	/**
+	 * What the empty boxes suggest typing: ingredients this site's recipes use
+	 * most. Short, plain names only, so they fit and read well in a sentence.
+	 *
+	 * @return string[] For the box of ingredients to have, and the one to leave out.
+	 */
+	private static function examples() {
+		$names = [];
+		foreach ( array_diff_key( Recipe_Index_Query::ingredients(), array_flip( Recipe_Index_Ingredients::STAPLES ) ) as $info ) {
+			list( $name, $recipes ) = $info;
+			if ( $recipes < 2 || count( $names ) > 2 ) {
+				break;
+			}
+			// Not "butter or peanut butter".
+			$is_new = ! array_filter(
+				$names,
+				static function ( $other ) use ( $name ) {
+					return false !== strpos( $name, $other ) || false !== strpos( $other, $name );
+				}
+			);
+			if ( $is_new && preg_match( '/^\p{L}[\p{L}\p{M} \'’-]{1,11}$/u', $name ) ) {
+				$names[] = $name;
+			}
+		}
+
+		return [
+			/* translators: 1 and 2: ingredients, such as "eggs" and "rice" */
+			isset( $names[1] ) ? sprintf( __( 'Such as %1$s or %2$s', 'mediavine-create' ), $names[0], $names[1] ) : __( 'Such as eggs or rice', 'mediavine-create' ),
+			/* translators: %s: an ingredient, such as "mushrooms" */
+			isset( $names[2] ) ? sprintf( __( 'Such as %s', 'mediavine-create' ), $names[2] ) : __( 'Such as mushrooms', 'mediavine-create' ),
+		];
 	}
 
 	/**
@@ -707,7 +742,24 @@ class Recipe_Index_View {
 			. '" data-full="' . esc_attr( sprintf( __( 'You can pick up to %s', 'mediavine-create' ), number_format_i18n( Recipe_Index_Query::MAX_PICKS ) ) ) . '" data-max="' . esc_attr( Recipe_Index_Query::MAX_PICKS ) . '">'
 			. '<label class="cre-ri-sr" for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label>'
 			. '<input class="cre-ri-input" type="text" id="' . esc_attr( $id ) . '"' . $form . ' name="cre_' . esc_attr( $key ) . '[]" maxlength="60" autocomplete="off" autocapitalize="none" enterkeyhint="done" placeholder="' . esc_attr( $placeholder ) . '">'
-			. '<button class="cre-ri-chip cre-ri-pick" type="submit"' . $form . '>' . esc_html__( 'Add', 'mediavine-create' ) . '</button></div>';
+			. '<button class="cre-ri-chip cre-ri-pick" type="submit"' . $form . '>' . esc_html__( 'Add', 'mediavine-create' ) . '</button>'
+			// For the script to show a pick with before its recipes are here.
+			. '<template>' . $this->tag( $key, '%s', '%s' ) . '</template></div>';
+	}
+
+	/**
+	 * An ingredient picked, to remove.
+	 *
+	 * @param string $key   'with' or 'without'.
+	 * @param string $value Ingredient key.
+	 * @param string $name  Ingredient name.
+	 * @return string
+	 */
+	private function tag( $key, $value, $name ) {
+		/* translators: %s: an ingredient the reader leaves out, such as "peanuts" */
+		$text = 'with' === $key ? $name : sprintf( __( 'No %s', 'mediavine-create' ), $name );
+		/* translators: %s: a filter, such as "Vegan" */
+		return $this->button( $key, $value, $text, 'cre-ri-tag', null, sprintf( __( 'Remove %s', 'mediavine-create' ), $text ) );
 	}
 
 	/**
@@ -719,11 +771,7 @@ class Recipe_Index_View {
 	private function picked( $key ) {
 		$html = '';
 		foreach ( $this->args[ $key ] as $value ) {
-			$name = self::ingredient_name( $value );
-			/* translators: %s: an ingredient the reader leaves out, such as "peanuts" */
-			$text = 'with' === $key ? $name : sprintf( __( 'No %s', 'mediavine-create' ), $name );
-			/* translators: %s: a filter, such as "Vegan" */
-			$html .= $this->button( $key, $value, $text, 'cre-ri-tag', null, sprintf( __( 'Remove %s', 'mediavine-create' ), $text ) );
+			$html .= $this->tag( $key, $value, self::ingredient_name( $value ) );
 		}
 		if ( 'with' === $key && count( $this->args['with'] ) < Recipe_Index_Query::MAX_PICKS && 'show' === $this->design['pieces']['ingredients']['popular'] ) {
 			$common = array_diff_key( Recipe_Index_Query::ingredients(), array_flip( array_merge( Recipe_Index_Ingredients::STAPLES, $this->args['with'], $this->args['without'] ) ) );
@@ -765,7 +813,7 @@ class Recipe_Index_View {
 
 		return '<div class="cre-ri-panel" id="' . esc_attr( $this->form_id ) . '-panel" role="group" aria-label="' . esc_attr__( 'Filters', 'mediavine-create' ) . '">'
 			. '<div class="cre-ri-groups">' . $groups . '</div>'
-			. '<div class="cre-ri-foot"><a class="cre-ri-clear" href="' . esc_url( $this->base_url ) . '" data-cre-clear rel="nofollow">' . esc_html__( 'Clear all', 'mediavine-create' ) . '</a>'
+			. '<div class="cre-ri-foot"><a class="cre-ri-clear" href="' . esc_url( $this->url( array_fill_keys( Recipe_Index_Config::panel_filters( $this->design ), '' ) ) ) . '" data-cre-clear="filters" rel="nofollow">' . esc_html__( 'Clear filters', 'mediavine-create' ) . '</a>'
 			. '<button type="submit" class="cre-ri-show wp-element-button" form="' . esc_attr( $this->form_id ) . '">' . esc_html( $this->show_label() ) . '</button></div></div>';
 	}
 
@@ -921,8 +969,8 @@ class Recipe_Index_View {
 			/* translators: %s: a filter, such as "Vegan" */
 			$html .= $this->button( $choice[0], $choice[1], $choice[2], 'cre-ri-tag', null, sprintf( __( 'Remove %s', 'mediavine-create' ), $choice[2] ) );
 		}
-		if ( $html || '' !== $this->args['q'] || $this->args['with'] || $this->args['without'] ) {
-			$html = '<div class="cre-ri-tags">' . $html . '<a class="cre-ri-clear" href="' . esc_url( $this->url( [] ) ) . '" data-cre-clear rel="nofollow">' . esc_html__( 'Clear all', 'mediavine-create' ) . '</a></div>';
+		if ( $html ) {
+			$html = '<div class="cre-ri-tags">' . $html . '</div>';
 		}
 
 		return $html . ( 'show' === $this->design['pieces']['results']['narrow'] ? $this->narrow() : '' );
@@ -1103,6 +1151,7 @@ class Recipe_Index_View {
 	 */
 	private function bar() {
 		return '<div class="cre-ri-bar"><div class="cre-ri-status" role="status">' . esc_html( $this->status() ) . '</div>'
+			. ( $this->config['plain'] ? '' : '<a class="cre-ri-clear" href="' . esc_url( $this->url( [] ) ) . '" data-cre-clear rel="nofollow"' . ( $this->is_filtered() ? '' : ' hidden' ) . '>' . esc_html__( 'Clear all', 'mediavine-create' ) . '</a>' )
 			. ( $this->config['plain'] || 'hide' === $this->design['pieces']['results']['sorting'] ? '' : $this->sorts() ) . '</div>';
 	}
 

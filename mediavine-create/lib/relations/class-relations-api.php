@@ -561,8 +561,6 @@ if ( class_exists( 'Mediavine\Create\Supplies' ) ) {
 		 * @return array
 		 */
 		public function get_image_for_external_link( array $relation ) {
-			// TODO: Test to see if we can return early if `thumbnail_id` is already set. It's
-			// possible this would break things.
 			if ( ! empty( $relation['asin'] ) || empty( $relation['thumbnail_uri'] ) ) {
 				return $relation;
 			}

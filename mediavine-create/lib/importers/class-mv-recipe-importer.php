@@ -4,6 +4,7 @@ namespace Mediavine\Create\Importers;
 
 use Mediavine\Create\Plugin;
 use Mediavine\Create\API_Services;
+use Mediavine\Create\Card_Placements;
 use Mediavine\Create\Helpers\Str;
 use Mediavine\Create\Helpers\Collection;
 use Mediavine\Create\Importers\Sources\Import_Cookbook;
@@ -20,6 +21,7 @@ use Mediavine\Create\Importers\Sources\Import_WP_Ultimate_Recipe;
 use Mediavine\Create\Importers\Sources\Import_Yummly;
 use Mediavine\Create\Importers\Sources\Import_Zip_Recipes;
 use Mediavine\Create\Importers\Sources\Import_Ziplist;
+use Mediavine\Create\Importers\Helpers\Embed_Locator;
 use Mediavine\Create\Importers\Helpers\Ingredient_Parse;
 use Mediavine\Settings;
 use Mediavine\MV_DBI;
@@ -31,8 +33,9 @@ class MV_Recipe_Importer extends Plugin {
 		'wprm-metadata-1_1',
 		'wprm-metadata-4_3',
 		'wprm-metadata-16_9',
-		'thumbnail',
-		'full',
+		'tasty-recipes-1x1',
+		'tasty-recipes-4x3',
+		'tasty-recipes-16x9',
 	];
 
 	/**
@@ -817,6 +820,149 @@ class MV_Recipe_Importer extends Plugin {
 		return $row;
 	}
 
+	/**
+	 * Whether an importer's recipes keep one id for good, so cards are matched by id, not title.
+	 *
+	 * @param string $importer Importer slug.
+	 * @return bool
+	 */
+	public static function matches_by_id( $importer ) {
+		return Embed_Locator::supports( $importer );
+	}
+
+	/**
+	 * What a card remembers about its import.
+	 *
+	 * @param object|null $card Create card.
+	 * @return array
+	 */
+	public static function get_import_meta( $card ) {
+		$metadata = empty( $card->metadata ) ? [] : json_decode( $card->metadata, true );
+		if ( empty( $metadata['import'] ) || ! is_array( $metadata['import'] ) || ! empty( $metadata['history']['duplicated'] ) ) {
+			return []; // A copy of an imported card isn't the import.
+		}
+		return $metadata['import'];
+	}
+
+	/**
+	 * Change what a card remembers about its import.
+	 *
+	 * @param object $card    Create card.
+	 * @param array  $changes Values to set. Null removes one.
+	 * @return void
+	 */
+	private function update_import_meta( $card, $changes ) {
+		$metadata           = json_decode( $card->metadata, true );
+		$metadata['import'] = array_filter(
+			array_merge( $metadata['import'], $changes ),
+			function ( $value ) {
+				return null !== $value;
+			}
+		);
+		$card->metadata     = wp_json_encode( $metadata );
+		self::$models_v2->mv_creations->update_without_modified_date(
+			[
+				'id'       => $card->id,
+				'metadata' => $card->metadata,
+			]
+		);
+	}
+
+	/**
+	 * The card made from one exact recipe.
+	 *
+	 * Cards imported before ids were kept only know their title. One of those is
+	 * used, and given its id, only when it can't belong to any other recipe.
+	 *
+	 * @param string $importer    Importer slug.
+	 * @param int    $original_id Recipe id in the other plugin.
+	 * @return object|null Create card.
+	 */
+	public function find_card_for_recipe( $importer, $original_id ) {
+		global $wpdb;
+		$original_id = (int) $original_id;
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- must be current
+		$cards = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, title, original_post_id, canonical_post_id, metadata FROM {$wpdb->prefix}mv_creations WHERE metadata LIKE %s OR metadata LIKE %s ORDER BY id",
+				'%"original_recipe_id":' . $original_id . '%',
+				'%"original_recipe_id":"' . $original_id . '"%'
+			)
+		);
+		foreach ( $cards as $card ) {
+			$import = self::get_import_meta( $card );
+			if ( $import && $importer === $import['importer'] && $original_id === (int) $import['original_recipe_id'] ) {
+				return $card;
+			}
+		}
+
+		$recipe = get_post( $original_id );
+		if ( ! $recipe ) {
+			return null;
+		}
+		$identities = self::title_identities( $importer, $recipe->post_title );
+		$cards      = [];
+		foreach ( $identities as $identity ) {
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, title, original_post_id, canonical_post_id, metadata FROM {$wpdb->prefix}mv_creations WHERE metadata LIKE %s", '%"' . $identity . '"%' ) );
+			foreach ( $rows as $row ) {
+				$import = self::get_import_meta( $row );
+				if ( $import && $importer === $import['importer'] && $identity === $import['identity'] && empty( $import['original_recipe_id'] ) ) {
+					$cards[ $row->id ] = $row;
+				}
+			}
+		}
+		if ( 1 !== count( $cards ) ) {
+			return null;
+		}
+
+		$namesakes = 0;
+		$titles    = $wpdb->get_col( $wpdb->prepare( "SELECT post_title FROM {$wpdb->posts} WHERE post_type = %s AND post_status NOT IN ( 'trash', 'auto-draft' )", $recipe->post_type ) );
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		foreach ( $titles as $title ) {
+			$namesakes += (int) (bool) array_intersect( $identities, self::title_identities( $importer, $title ) );
+		}
+		if ( 1 !== $namesakes ) {
+			return null;
+		}
+
+		$card = reset( $cards );
+		$this->update_import_meta( $card, [ 'original_recipe_id' => $original_id ] );
+		return $card;
+	}
+
+	/**
+	 * The title fingerprints earlier versions could have stored for a recipe.
+	 *
+	 * @param string $importer Importer slug.
+	 * @param string $title    Recipe title.
+	 * @return string[]
+	 */
+	private static function title_identities( $importer, $title ) {
+		return array_unique( [ md5( $importer . $title ), md5( $importer . html_entity_decode( $title ) ) ] );
+	}
+
+	/**
+	 * Whether an import stopped before this card was complete.
+	 *
+	 * @param int $creation_id Create card id.
+	 * @return bool
+	 */
+	public function is_unfinished( $creation_id ) {
+		$import = self::get_import_meta( self::$models_v2->mv_creations->find_one_by_id( $creation_id ) );
+		return ! empty( $import['unfinished'] );
+	}
+
+	/**
+	 * Mark a card as completely imported.
+	 *
+	 * @param int $creation_id Create card id.
+	 * @return void
+	 */
+	public function mark_finished( $creation_id ) {
+		$this->update_import_meta( self::$models_v2->mv_creations->find_one_by_id( $creation_id ), [ 'unfinished' => null ] );
+	}
+
 	public static function extract_mcp_video_slug_from_embed_code( $video_code ) {
 		// https://regex101.com/r/7Yk2I7/1
 		$re = '/data-video-id="(?<id>[a-zA-Z0-9]+)"/i';
@@ -915,7 +1061,14 @@ class MV_Recipe_Importer extends Plugin {
 			}
 			return self::get_mcp_video( $slug, $tries - 1 );
 		}
-		$data           = json_decode( $response['body'], true )['data'];
+		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( 200 !== (int) wp_remote_retrieve_response_code( $response ) || empty( $body['data'] ) ) {
+			return false;
+		}
+		$data           = $body['data'] + [
+			'title'    => '',
+			'duration' => 0,
+		];
 		$cloudinary_url = 'https://mediavine-res.cloudinary.com/';
 		$image          = ! empty( $data['image'] ) ? "{$cloudinary_url}{$data['image']}.jpg" : "{$cloudinary_url}video/upload/{$slug}.jpg";
 
@@ -934,7 +1087,34 @@ class MV_Recipe_Importer extends Plugin {
 	}
 
 	function store_found_recipe( $found_recipe, $creation_id = null ) {
-		$previous = $this->previously_imported( $found_recipe );
+		$by_id      = self::matches_by_id( $found_recipe['importer'] ) && ! empty( $found_recipe['original_id'] );
+		$unfinished = ! $creation_id;
+		if ( $by_id ) {
+			$previous = $creation_id ? null : $this->find_card_for_recipe( $found_recipe['importer'], $found_recipe['original_id'] );
+			if ( $previous && ! empty( self::get_import_meta( $previous )['unfinished'] ) ) {
+				// The last import stopped partway through this recipe. Redo it in the same card.
+				$creation_id = (int) $previous->id;
+				$previous    = null;
+				( new MV_DBI( 'mv_reviews' ) )->delete(
+					[
+						'col' => 'creation',
+						'key' => $creation_id,
+					]
+				);
+			} elseif ( $previous ) {
+				$previous = self::$models_v2->mv_creations->find_one_by_id( $previous->id );
+				Post_Converter::untie_hidden_card( $previous, $found_recipe['importer'], $found_recipe['original_id'] );
+				$previous = self::$models_v2->mv_creations->find_one_by_id( $previous->id );
+				return [
+					'id'                => $previous->id,
+					'title'             => $previous->title,
+					'original_post_id'  => $previous->original_post_id,
+					'canonical_post_id' => $previous->canonical_post_id,
+				];
+			}
+		} else {
+			$previous = $this->previously_imported( $found_recipe );
+		}
 		if ( ! $creation_id && $previous ) {
 			// there was a bug with WPUR imports if the instructions had two groups
 			// lets allow these to be re-imported
@@ -956,16 +1136,17 @@ class MV_Recipe_Importer extends Plugin {
 
 		$new_recipe['original_post_id'] = ! empty( $new_recipe['original_post_id'] ) ? $new_recipe['original_post_id'] : $new_recipe['original_id'];
 
+		// Add post thumbnail if no thumbnail exists
+		if ( empty( $found_recipe['thumbnail_id'] ) && ! empty( $found_recipe['canonical_post_id'] ) ) {
+			$new_recipe['thumbnail_id'] = get_post_thumbnail_id( $found_recipe['canonical_post_id'] );
+		}
+
 		$image_sources = [];
 		if ( ! empty( $new_recipe['thumbnail_id'] ) ) {
 			foreach ( static::$image_sizes as $size ) {
-				if ( has_image_size( $size ) ) {
-					// TODO: ONLY WORKS IF THE PLUGIN IS ACTIVATED (comment in post/changelog)
-					$source = wp_get_attachment_image_src( $new_recipe['thumbnail_id'], $size );
-					if ( empty( $source ) || empty( $source[0] ) ) {
-						continue;
-					}
-					$image_sources[] = $source[0];
+				$source = image_get_intermediate_size( $new_recipe['thumbnail_id'], $size ); // Also with the other plugin off.
+				if ( ! empty( $source['url'] ) ) {
+					$image_sources[] = $source['url'];
 				}
 			}
 		}
@@ -981,15 +1162,26 @@ class MV_Recipe_Importer extends Plugin {
 		unset( $new_recipe['import_meta'] );
 		$import_meta['importer'] = $found_recipe['importer'];
 		$import_meta['identity'] = md5( $found_recipe['importer'] . $found_recipe['title'] );
+		if ( $by_id ) {
+			$import_meta['original_recipe_id'] = (int) $found_recipe['original_id'];
+			if ( $unfinished ) {
+				$import_meta['unfinished'] = true; // Cleared once everything is stored.
+			}
+		}
 
 		$metadata               = [
 			'import'          => $import_meta,
 			'imported_images' => $image_sources,
+			'imported_photo'  => $image_sources ? (int) $new_recipe['thumbnail_id'] : 0, // The photo they were cut from.
 		];
 		$new_recipe['metadata'] = wp_json_encode( $metadata );
 
 		if ( isset( $found_recipe['external_video'] ) ) {
 			$new_recipe['external_video'] = $found_recipe['external_video'];
+		}
+
+		if ( isset( $found_recipe['video_shortcode'] ) ) {
+			$new_recipe['video_shortcode'] = $found_recipe['video_shortcode'];
 		}
 
 		if ( isset( $found_recipe['video'] ) ) {
@@ -1007,6 +1199,10 @@ class MV_Recipe_Importer extends Plugin {
 				$author = '';
 			}
 			$new_recipe['author'] = $author;
+		}
+		if ( $by_id ) {
+			// Being in a public post is what makes a card public, so it's tied to one once it's swapped in.
+			unset( $new_recipe['canonical_post_id'] );
 		}
 		if ( ! empty( $new_recipe['ingredient_sections'] ) ) {
 			$ingredients_sections = $new_recipe['ingredient_sections'];
@@ -1057,11 +1253,6 @@ class MV_Recipe_Importer extends Plugin {
 			unset( $found_recipe['category'] );
 		}
 
-		// Add post thumbnail if no thumbnail exists
-		if ( empty( $found_recipe['thumbnail_id'] ) && ! empty( $found_recipe['canonical_post_id'] ) ) {
-			$new_recipe['thumbnail_id'] = get_post_thumbnail_id( $found_recipe['canonical_post_id'] );
-		}
-
 		// Ensure all time values are set
 		foreach ( $time_keys as $key ) {
 			if ( ! isset( $new_recipe[ $key ] ) ) {
@@ -1086,14 +1277,19 @@ class MV_Recipe_Importer extends Plugin {
 			$inserted         = self::$models_v2->mv_creations->upsert( $new_recipe );
 		} else {
 			$inserted = self::$models_v2->mv_creations->create( $new_recipe );
-			$update   = [
-				'id'                    => $inserted->id,
-				'additional_time_label' => $new_recipe['additional_time_label'],
-			];
-			$inserted = self::$models_v2->mv_creations->update( $update );
+			if ( ! empty( $inserted->id ) ) {
+				$update   = [
+					'id'                    => $inserted->id,
+					'additional_time_label' => $new_recipe['additional_time_label'],
+				];
+				$inserted = self::$models_v2->mv_creations->update( $update );
+			}
 		}
 
-		if ( $inserted ) {
+		if ( ! empty( $inserted->id ) ) {
+			if ( $by_id && $unfinished ) {
+				$this->keep_date( $inserted->id, isset( $found_recipe['created'] ) ? $found_recipe['created'] : '' );
+			}
 
 			// If we're reimporting, remember the old ingredients' uids (so links from
 			// instructions survive), then get rid of the old rows first.
@@ -1101,7 +1297,10 @@ class MV_Recipe_Importer extends Plugin {
 			\Mediavine\Create\Supplies::delete_all_supplies( $creation_id, 'ingredients' );
 
 			foreach ( $ingredients_sections as $section ) {
-				$this->upsert_ingredients( $inserted->id, $section );
+				$stored = $this->upsert_ingredients( $inserted->id, $section );
+				if ( $by_id && array_filter( $stored, 'is_wp_error' ) ) {
+					throw new \RuntimeException( 'An ingredient could not be stored.' );
+				}
 			}
 
 			if ( ! empty( $nutrition_info ) ) {
@@ -1124,6 +1323,22 @@ class MV_Recipe_Importer extends Plugin {
 		);
 
 		return $errors;
+	}
+
+	/**
+	 * Give a card its recipe's own date, which search engines get as the published date.
+	 *
+	 * @param int    $creation_id Create card id.
+	 * @param string $date        GMT date. Drafts have none, and keep today's.
+	 * @return void
+	 */
+	private function keep_date( $creation_id, $date ) {
+		global $wpdb;
+		if ( ! preg_match( '/^[1-9]\d{3}-(?!00)\d\d-(?!00)\d\d \d\d:\d\d:\d\d$/', (string) $date ) ) {
+			return;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- the model never lets a date be set
+		$wpdb->update( self::$models_v2->mv_creations->table_name, [ 'created' => $date ], [ 'id' => $creation_id ] );
 	}
 
 	function store_found_ratings( $ratings ) {
@@ -1221,6 +1436,13 @@ class MV_Recipe_Importer extends Plugin {
 
 		// if rescanning, skip caching
 		$cached = $rescan ? [] : json_decode( Settings::get_setting( 'mv_recipe_found_recipes', '[]' ), true );
+		// Another version may have looked in fewer places.
+		$cached = array_filter(
+			is_array( $cached ) ? $cached : [],
+			function ( $found ) {
+				return Plugin::VERSION === ( is_array( $found ) && isset( $found['completed'] ) ? $found['completed'] : $found );
+			}
+		);
 
 		/**
 		 * By default, we want to return the cached results.
@@ -1250,7 +1472,7 @@ class MV_Recipe_Importer extends Plugin {
 						return $cached[ $name ];
 					}
 					$recipes   = call_user_func( [ $importer['importer'], 'find_recipes' ] );
-					$completed = true;
+					$completed = Plugin::VERSION;
 					$cache     = compact( 'recipes', 'completed' );
 					if ( empty( $post_id ) ) {
 						$cached = Collection::make( $cached )->merge( [ $name => $cache ] );
@@ -1260,7 +1482,6 @@ class MV_Recipe_Importer extends Plugin {
 								'value' => $cached->toJson(),
 							]
 						);
-						$completed = true;
 					}
 					return $cache;
 				}
@@ -1279,7 +1500,7 @@ class MV_Recipe_Importer extends Plugin {
 
 		$cache = $data;
 		if ( $incomplete->isEmpty() ) {
-			$cache = $data->add( [ 'completed' => true ] );
+			$cache = $data->add( [ 'completed' => Plugin::VERSION ] );
 		}
 
 		// Cache results to speed up subsequent requests to `/find` endpoint
@@ -1505,6 +1726,9 @@ class MV_Recipe_Importer extends Plugin {
 		$accumulated = [];
 		foreach ( $plugins as $plugin => $data ) {
 			foreach ( $data['recipes'] as $recipe ) {
+				if ( self::matches_by_id( $plugin ) && ! empty( $recipe['error'] ) ) {
+					continue; // Not done, so it has to come up again.
+				}
 				if ( $recipe['id'] ) {
 					$item = [
 						'type'        => $plugin,
@@ -1618,7 +1842,7 @@ class MV_Recipe_Importer extends Plugin {
 					comment_meta.meta_key,
 					comment_meta.meta_value as rating
 				FROM {$wpdb->prefix}mv_creations creations
-					INNER JOIN {$wpdb->comments} comments ON creations.canonical_post_id=comments.comment_post_ID
+					INNER JOIN {$wpdb->comments} comments ON COALESCE( NULLIF( creations.canonical_post_id, 0 ), creations.original_post_id )=comments.comment_post_ID
 					INNER JOIN {$wpdb->commentmeta} comment_meta ON comment_meta.comment_id=comments.comment_ID
 					LEFT JOIN {$wpdb->prefix}mv_reviews reviews ON reviews.author_email=comments.comment_author_email
 				WHERE comment_meta.meta_key='ERRating'
@@ -1819,6 +2043,9 @@ class MV_Recipe_Importer extends Plugin {
 			'creation_id' => $creation_id,
 			'original_id' => $original_post_id,
 		];
+		if ( self::matches_by_id( $importer ) && ! empty( $import_data['original_recipe_id'] ) ) {
+			$api_data['original_recipe_id'] = (int) $import_data['original_recipe_id'];
+		}
 
 		$api_data = $importer_class::prepare_reimport_data( $api_data );
 		if ( false === $api_data ) {
@@ -1883,6 +2110,20 @@ class MV_Recipe_Importer extends Plugin {
 	 * @return \WP_REST_Response
 	 */
 	function bulk_import( \WP_REST_Request $request ) {
+		return Card_Placements::without_approving(
+			function () use ( $request ) {
+				return $this->import_all( $request );
+			}
+		);
+	}
+
+	/**
+	 * See bulk_import().
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	private function import_all( $request ) {
 		$plugins = $request->get_param( 'data' );
 
 		foreach ( $this->get_importers() as $slug => $config ) {
@@ -1930,11 +2171,77 @@ class MV_Recipe_Importer extends Plugin {
 		return $response;
 	}
 
+	/**
+	 * Read one of the import lists.
+	 *
+	 * @param string $slug Setting slug.
+	 * @return array[]
+	 */
+	private static function read_list( $slug ) {
+		$items = json_decode( Settings::get_setting( $slug, '[]' ) ?: '[]', true );
+		$list    = [];
+		$recheck = [];
+		foreach ( is_array( $items ) ? $items : [] as $item ) {
+			if ( empty( $item['id'] ) || empty( $item['type'] ) ) {
+				continue;
+			}
+			if ( isset( $item['title64'] ) ) {
+				$item['title'] = base64_decode( $item['title64'] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- see save_list()
+			} elseif ( 'mv_recipe_replaced_recipes' === $slug && self::matches_by_id( $item['type'] ) ) {
+				$recheck[ $item['type'] ] = true;
+			}
+			$list[] = $item;
+		}
+		if ( $recheck ) {
+			// Earlier versions also listed recipes whose old card was left behind. Take those off, once.
+			foreach ( $recheck as $type => $yes ) {
+				$recheck[ $type ] = Post_Converter::map_recipes_to_posts( $type );
+			}
+			$list = array_values(
+				array_filter(
+					$list,
+					function ( $item ) use ( $recheck ) {
+						return empty( $item['original_id'] ) || ! isset( $recheck[ $item['type'] ][ (int) $item['original_id'] ] );
+					}
+				)
+			);
+			self::save_list( $slug, $list );
+		}
+		return $list;
+	}
+
+	/**
+	 * Store one of the import lists.
+	 *
+	 * Settings are cleaned as plain text, so one title with a quote, `<` or `%20` in it
+	 * used to make the whole list unreadable. Titles are encoded to survive that.
+	 *
+	 * @param string  $slug  Setting slug.
+	 * @param array[] $items List.
+	 * @return void
+	 */
+	private static function save_list( $slug, $items ) {
+		$unique = [];
+		foreach ( $items as $item ) {
+			$title = isset( $item['title'] ) ? (string) $item['title'] : '';
+			$lean  = array_intersect_key( $item, array_flip( [ 'type', 'id', 'original_id', 'canonical_post_id' ] ) );
+
+			$lean['title64'] = base64_encode( $title ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- keeps any title intact through settings cleaning
+			$key             = self::matches_by_id( $item['type'] ) && ! empty( $item['original_id'] ) ? $item['type'] . '|' . $item['original_id'] : md5( $item['type'] . $title );
+			$unique[ $key ]  = $lean;
+		}
+		Settings::create_settings(
+			[
+				'slug'  => $slug,
+				'value' => wp_json_encode( array_values( $unique ) ),
+			]
+		);
+	}
+
 	public static function get_imported_recipes() {
 		global $wpdb;
 		$recipes_dbi = new \Mediavine\MV_DBI( 'mv_creations' );
-		$imported    = Settings::get_setting( 'mv_recipe_imported_recipes', '[]' );
-		$imported    = json_decode( $imported );
+		$imported    = self::read_list( 'mv_recipe_imported_recipes' );
 		if ( ! $imported ) {
 			return '[]';
 		}
@@ -1942,88 +2249,176 @@ class MV_Recipe_Importer extends Plugin {
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- importer false positive: SQL identifiers trusted/core tables; values bound via prepare()
 		$has_recipe_id_column           = $wpdb->get_row( $has_recipe_id_column_statement );
 		$final_imported                 = [];
-		foreach ( $imported as &$imported_recipe ) {
-			if ( empty( $imported_recipe ) || ! isset( $imported_recipe->id ) ) {
-				continue;
+		foreach ( $imported as $imported_recipe ) {
+			$recipe = $recipes_dbi->find_one_by_id( $imported_recipe['id'] );
+			if ( empty( $recipe->id ) ) {
+				continue; // The card was deleted, so the recipe can be imported again.
 			}
-			$prepare   = [ $imported_recipe->id ];
-			$recipe    = $recipes_dbi->find_one_by_id( $imported_recipe->id );
+			$prepare   = [ $imported_recipe['id'] ];
 			$statement = "SELECT * FROM {$wpdb->prefix}mv_reviews WHERE creation = %d";
 			if ( $has_recipe_id_column ) {
 				$statement .= ' OR recipe_id = %d';
-				$prepare[]  = $imported_recipe->id;
+				$prepare[]  = $imported_recipe['id'];
 			}
 
 			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- importer false positive: SQL identifiers trusted/core tables; values bound via prepare()
 			$prepared = $wpdb->prepare( $statement, $prepare );
 			$ratings  = $wpdb->get_results( $prepared, ARRAY_A );
 			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+			unset( $imported_recipe['ratings'], $imported_recipe['title64'] );
 			if ( ! empty( $ratings ) ) {
-				$imported_recipe->ratings = $ratings;
+				$imported_recipe['ratings'] = $ratings;
 			}
-			$imported_recipe = self::verify_required_fields( (array) $imported_recipe, (array) $recipe );
+			$imported_recipe = self::verify_required_fields( $imported_recipe, (array) $recipe );
 
 			// Enrich with post IDs from the creation record for frontend "Edit Post" links
-			if ( $recipe && ! empty( $recipe->canonical_post_id ) ) {
+			if ( ! empty( $recipe->canonical_post_id ) ) {
 				$imported_recipe['canonical_post_id'] = $recipe->canonical_post_id;
 			}
-			if ( $recipe && ! empty( $recipe->original_post_id ) ) {
+			if ( ! empty( $recipe->original_post_id ) ) {
 				$imported_recipe['original_post_id'] = $recipe->original_post_id;
 			}
 
 			// Unfortunately, since after a recipe is imported `ingredient_sections` is lost, it will
 			// always show up as a fail. Since the odds of this ever actually -being- a fail are almost
 			// non-existent, we can just remove it from the returned object.
-			$imported_recipe['fail'] = array_values(
-				array_filter(
-					$imported_recipe['fail'], function( $item ) {
-						return 'ingredient_sections' !== $item;
-					}
-				)
-			);
-			if ( array_key_exists( 'id', $imported_recipe ) ) {
-				$final_imported[] = $imported_recipe;
-			}
+			$imported_recipe['fail'] = array_values( array_diff( $imported_recipe['fail'], [ 'ingredient_sections' ] ) );
+			$final_imported[]        = $imported_recipe;
 		}
 		return wp_json_encode( $final_imported );
 	}
 
 	public static function get_replaced_recipes() {
-		return Settings::get_setting( 'mv_recipe_replaced_recipes', '[]' );
+		$replaced = [];
+		foreach ( self::read_list( 'mv_recipe_replaced_recipes' ) as $item ) {
+			unset( $item['title64'] );
+			$replaced[] = $item;
+		}
+		return wp_json_encode( $replaced );
 	}
 
 	public static function save_imported_recipes( $newly_imported = [] ) {
-		$imported = json_decode( self::get_imported_recipes() ?: '[]', true );
-		if ( ! $imported ) {
-			$imported = [];
-		}
-		$new = array_merge( $imported, $newly_imported );
-		if ( $new ) {
-			$unique = [];
-			foreach ( $new as $item ) {
-				$identity_hash            = md5( $item['type'] . $item['title'] );
-				$unique[ $identity_hash ] = $item;
-			}
-			$new = array_values( $unique );
-		}
-		$settings                   = [
-			'slug'  => 'mv_recipe_imported_recipes',
-			'value' => json_encode( $new ),
-		];
-		$mv_recipe_imported_recipes = (array) Settings::create_settings( $settings );
+		self::save_list( 'mv_recipe_imported_recipes', array_merge( self::read_list( 'mv_recipe_imported_recipes' ), $newly_imported ) );
 	}
 
 	public static function save_replaced_recipes( $newly_replaced ) {
-		$replaced = json_decode( self::get_replaced_recipes() ?: '[]' );
-		if ( ! $replaced ) {
-			$replaced = [];
+		self::save_list( 'mv_recipe_replaced_recipes', array_merge( self::read_list( 'mv_recipe_replaced_recipes' ), $newly_replaced ) );
+	}
+
+	/**
+	 * Take recipes off an import list.
+	 *
+	 * @param string   $slug  Setting slug.
+	 * @param callable $match Gets a list item, returns whether to remove it.
+	 * @return void
+	 */
+	private static function remove_from_list( $slug, $match ) {
+		$items = self::read_list( $slug );
+		$keep  = array_filter(
+			$items,
+			function ( $item ) use ( $match ) {
+				return ! $match( $item );
+			}
+		);
+		if ( count( $keep ) !== count( $items ) ) {
+			self::save_list( $slug, $keep );
 		}
-		$new                        = array_merge( $replaced, $newly_replaced );
-		$settings                   = [
-			'slug'  => 'mv_recipe_replaced_recipes',
-			'value' => json_encode( $new ),
-		];
-		$mv_recipe_replaced_recipes = (array) Settings::create_settings( $settings );
+	}
+
+	/**
+	 * Forget a deleted card, so its recipe can be imported again.
+	 *
+	 * @param int $creation_id Create card id.
+	 * @return void
+	 */
+	public static function forget_card( $creation_id ) {
+		$match = function ( $item ) use ( $creation_id ) {
+			return (int) $item['id'] === (int) $creation_id;
+		};
+		self::remove_from_list( 'mv_recipe_imported_recipes', $match );
+		self::remove_from_list( 'mv_recipe_replaced_recipes', $match );
+	}
+
+	/**
+	 * Take a recipe off the imported list, so it can be imported again.
+	 *
+	 * @param string $importer    Importer slug.
+	 * @param int    $original_id Recipe id in the other plugin.
+	 * @return void
+	 */
+	public static function forget_recipe( $importer, $original_id ) {
+		self::remove_from_list(
+			'mv_recipe_imported_recipes',
+			function ( $item ) use ( $importer, $original_id ) {
+				return $importer === $item['type'] && isset( $item['original_id'] ) && (int) $original_id === (int) $item['original_id'];
+			}
+		);
+	}
+
+	/**
+	 * API callback for GET /importers/undo: posts that can be put back.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public function get_undo() {
+		$posts   = Post_Converter::undoable();
+		$sources = $posts ? array_unique( array_merge( ...array_column( $posts, 'sources' ) ) ) : [];
+		return new \WP_REST_Response(
+			[
+				'data' => [
+					'posts'    => $posts,
+					'inactive' => $this->get_inactive_plugins( $sources ),
+				],
+			]
+		);
+	}
+
+	/**
+	 * API callback for POST /importers/undo: put posts back to how they were.
+	 *
+	 * @param \WP_REST_Request $request `posts` (ids), and `force` to restore even if later edits are lost.
+	 * @return \WP_REST_Response
+	 */
+	public function undo( \WP_REST_Request $request ) {
+		$results = [];
+		foreach ( array_unique( array_map( 'absint', (array) $request->get_param( 'posts' ) ) ) as $post_id ) {
+			$result = Post_Converter::undo( $post_id, true === $request->get_param( 'force' ) );
+			$back   = [];
+			foreach ( $result['swaps'] as $swap ) {
+				$back[ $swap['source'] . '|' . $swap['original_id'] ] = true;
+			}
+			if ( $back ) {
+				self::remove_from_list(
+					'mv_recipe_replaced_recipes',
+					function ( $item ) use ( $back ) {
+						return isset( $back[ $item['type'] . '|' . $item['original_id'] ] );
+					}
+				);
+			}
+			if ( 'restored' === $result['status'] ) {
+				Post_Converter::forget( $post_id );
+			}
+			unset( $result['swaps'] );
+			$results[] = array_merge( Post_Converter::describe( $post_id ), $result );
+		}
+		return new \WP_REST_Response( [ 'data' => [ 'posts' => $results ] ] );
+	}
+
+	/**
+	 * Names of the plugins that are off, so their cards wouldn't show in posts that are put back.
+	 *
+	 * @param string[] $sources Importer slugs.
+	 * @return string[]
+	 */
+	private function get_inactive_plugins( $sources ) {
+		$importers = $this->get_importers();
+		$names     = [];
+		foreach ( $sources as $slug ) {
+			if ( ! shortcode_exists( Embed_Locator::shortcode( $slug ) ) ) {
+				$names[] = $importers[ $slug ]['plugin_meta']['name'];
+			}
+		}
+		return $names;
 	}
 
 	/**
@@ -2063,6 +2458,18 @@ class MV_Recipe_Importer extends Plugin {
 		$creation_dbi = new \Mediavine\MV_DBI( 'mv_creations' );
 		$creation     = $creation_dbi->find_one( $data['creation'] );
 
+		$embed = Embed_Locator::identify( $data['original_shortcode'] );
+		if ( $embed ) {
+			$importers = $this->get_importers();
+			$problem   = $importers[ $embed['source'] ]['importer']::replace_in_post( (int) $data['post'], $embed['id'], $creation );
+			if ( $problem ) {
+				return new \WP_Error( 'cre_create_not_replaced', $problem, [ 'status' => 409 ] );
+			}
+			$response = API_Services::set_response_data( (int) $data['post'], new \WP_REST_Response() );
+			$response->set_status( 201 );
+			return $response;
+		}
+
 		$content = \get_post( $data['post'] )->post_content . "\n\n";
 
 		$thumbnail_uri = wp_get_attachment_url( $creation->thumbnail_id );
@@ -2074,7 +2481,7 @@ class MV_Recipe_Importer extends Plugin {
 		$updated_post = \wp_update_post(
 			[
 				'ID'           => $data['post'],
-				'post_content' => trim( $new_content ),
+				'post_content' => wp_slash( trim( $new_content ) ),
 			]
 		);
 
@@ -2121,7 +2528,7 @@ class MV_Recipe_Importer extends Plugin {
 			$type      = (string) $attributes['type'];
 			$key       = (int) $attributes['key'];
 
-			$block_attributes = wp_json_encode(
+			$block_attributes = self::encode_block_attributes(
 				[
 					'id'            => $key,
 					'title'         => $title,
@@ -2135,6 +2542,20 @@ class MV_Recipe_Importer extends Plugin {
 		}
 
 		return trim( $block );
+	}
+
+	/**
+	 * Write block settings the way WordPress does, so its save filters have nothing to change.
+	 *
+	 * @param array $attributes Block settings.
+	 * @return string
+	 */
+	private static function encode_block_attributes( $attributes ) {
+		$encoded = function_exists( 'serialize_block_attributes' ) ? serialize_block_attributes( $attributes ) : ''; // WordPress 5.3.1.
+		if ( json_decode( $encoded, true ) !== $attributes ) { // Some versions break on a title that ends in a backslash.
+			$encoded = str_replace( '--', '\u002d\u002d', wp_json_encode( $attributes, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
+		}
+		return $encoded;
 	}
 
 	/**
@@ -2152,13 +2573,11 @@ class MV_Recipe_Importer extends Plugin {
 	public static function format_mv_create_shortcode( $id, $title = '', $thumbnail = '', $type = 'recipe' ) {
 		// Attribute order matches the long-standing block output (key, type,
 		// title, thumbnail) so this stays a drop-in for existing content.
-		return sprintf(
-			'[mv_create key="%s" type="%s" title="%s" thumbnail="%s"]',
-			esc_attr( (string) $id ),
-			esc_attr( (string) $type ),
-			esc_attr( (string) $title ),
-			esc_attr( (string) $thumbnail )
-		);
+		$attr = function ( $value ) {
+			// Brackets would end the shortcode early.
+			return str_replace( [ '[', ']' ], [ '&#91;', '&#93;' ], esc_attr( (string) $value ) );
+		};
+		return sprintf( '[mv_create key="%s" type="%s" title="%s" thumbnail="%s"]', $attr( $id ), $attr( $type ), $attr( $title ), $attr( $thumbnail ) );
 	}
 
 	/**
@@ -2263,6 +2682,21 @@ class MV_Recipe_Importer extends Plugin {
 				[
 					'methods'             => 'POST',
 					'callback'            => [ $this, 'replace_blocks' ],
+					'permission_callback' => [ \Mediavine\Permissions::class, 'admin' ],
+				],
+			]
+		);
+
+		register_rest_route(
+			$route_namespace, '/importers/undo', [
+				[
+					'methods'             => 'GET',
+					'callback'            => [ $this, 'get_undo' ],
+					'permission_callback' => [ \Mediavine\Permissions::class, 'admin' ],
+				],
+				[
+					'methods'             => 'POST',
+					'callback'            => [ $this, 'undo' ],
 					'permission_callback' => [ \Mediavine\Permissions::class, 'admin' ],
 				],
 			]

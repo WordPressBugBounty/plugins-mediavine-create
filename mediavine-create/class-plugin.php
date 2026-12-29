@@ -9,9 +9,9 @@ use Mediavine\Create\Importers\Importers;
  * Plugin bootstrap class
  */
 class Plugin {
-	const VERSION = '3.4.1';
+	const VERSION = '3.4.2';
 
-	const DB_VERSION = '2.9.0';
+	const DB_VERSION = '2.10.0';
 
 	const TEXT_DOMAIN = 'mediavine-create';
 
@@ -256,6 +256,9 @@ class Plugin {
 
 		$Featured_Review_API = Featured_Review_API::get_instance();
 		$Featured_Review_API->init();
+
+		$Review_Passage = new Review_Passage();
+		$Review_Passage->init();
 
 		$Featured_Review_Block = new Featured_Review_Block();
 		$Featured_Review_Block->init();

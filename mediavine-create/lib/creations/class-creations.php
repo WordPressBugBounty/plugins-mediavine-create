@@ -170,6 +170,7 @@ class Creations extends Plugin {
 		add_filter('mv_dbi_after_update_' . $this->table_name, [ $this, 'after_update' ]);
 		add_filter('mv_dbi_after_delete_' . $this->table_name, [ $this, 'after_delete' ]);
 		Creations_Privacy::get_instance();
+		Card_Placements::get_instance();
 		add_action('init', '\Mediavine\Create\Creations_WP_Content::register_content_types', 0);
 		add_action('init', '\Mediavine\Create\Creations_WP_Content::register_taxonomies', 0);
 		add_action('rest_api_init', [ $this, 'routes' ]);
@@ -678,8 +679,9 @@ class Creations extends Plugin {
 	public function get_imported_images( $value, $schema_type, $schema_prop, $json_ld, $creation ) {
 		if ( ! empty($creation['metadata']) ) {
 			$metadata = json_decode($creation['metadata'] ?: '{}', true);
-			if ( ! empty($metadata['import']['imported_images']) ) {
-				$value = array_merge($value, $metadata['import']['imported_images']);
+			// Only while the card still has the photo they were cut from.
+			if ( ! empty($metadata['imported_images']) && ! empty($metadata['imported_photo']) && ! empty($creation['thumbnail_id']) && (int) $metadata['imported_photo'] === (int) $creation['thumbnail_id'] ) {
+				$value = array_merge($value, $metadata['imported_images']);
 			}
 		}
 
@@ -1379,10 +1381,11 @@ class Creations extends Plugin {
 	 * until the post was next saved or rendered uncached. Looked up at most once
 	 * an hour per card, since it scans post content.
 	 *
-	 * @param object|array $creation Card row (needs id and published).
+	 * @param object|array $creation    Card row (needs id and published).
+	 * @param int          $except_post Post to leave out. Always looks, however recent the last lookup.
 	 * @return bool Whether a public post showing the card was found.
 	 */
-	private static function link_public_posts_showing_card( $creation ) {
+	private static function link_public_posts_showing_card( $creation, $except_post = 0 ) {
 		global $wpdb;
 
 		$creation = (object) $creation;
@@ -1392,16 +1395,19 @@ class Creations extends Plugin {
 		}
 
 		$checked = 'mv_create_card_posts_checked_' . $id;
-		if ( get_transient( $checked ) ) {
-			return false;
+		if ( ! $except_post ) {
+			if ( get_transient( $checked ) ) {
+				return false;
+			}
+			set_transient( $checked, 1, HOUR_IN_SECONDS );
 		}
-		set_transient( $checked, 1, HOUR_IN_SECONDS );
 
 		$key   = 'key="' . $id . '"';
 		$posts = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT ID, post_content FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_password = '' AND post_content LIKE %s LIMIT 20",
-				'%' . $wpdb->esc_like( '[mv_create' ) . '%' . $wpdb->esc_like( $key ) . '%'
+				"SELECT ID, post_content FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_password = '' AND post_content LIKE %s AND ID <> %d LIMIT 20",
+				'%' . $wpdb->esc_like( '[mv_create' ) . '%' . $wpdb->esc_like( $key ) . '%',
+				(int) $except_post
 			)
 		);
 
@@ -1411,7 +1417,7 @@ class Creations extends Plugin {
 			if ( ! $post || ! self::is_post_open_to_visitors( $post ) ) {
 				continue;
 			}
-			if ( ! preg_match( '/\[mv_create[^\]]+' . preg_quote( $key, '/' ) . '/', $row->post_content ) ) {
+			if ( ! in_array( $id, Card_Placements::cards_in( $row->post_content ), true ) || Card_Placements::is_held( $post->ID, $id ) ) {
 				continue;
 			}
 			self::associate_post_with_creation( $id, $post->ID );
@@ -1419,6 +1425,77 @@ class Creations extends Plugin {
 		}
 
 		return $found;
+	}
+
+	/**
+	 * Whether any visitor can already see a card in some post other than this one.
+	 *
+	 * @param int $creation_id Card ID.
+	 * @param int $post_id     Post to leave out.
+	 * @return bool
+	 */
+	public static function is_public_outside_post( $creation_id, $post_id ) {
+		$creation = self::$models_v2->mv_creations->find_one( (int) $creation_id );
+		if ( empty( $creation->id ) || empty( $creation->published ) ) {
+			return false;
+		}
+		foreach ( self::card_posts( $creation ) as $post ) {
+			if ( (int) $post->ID !== (int) $post_id && '' === (string) $post->post_password && self::is_post_open_to_visitors( $post ) ) {
+				return true;
+			}
+		}
+
+		return self::link_public_posts_showing_card( $creation, (int) $post_id );
+	}
+
+	/**
+	 * The existing posts a card is recorded in.
+	 *
+	 * @param int $creation_id Card ID.
+	 * @return int[]
+	 */
+	public static function posts_of_card( $creation_id ) {
+		$creation = self::$models_v2->mv_creations->find_one( (int) $creation_id );
+
+		return empty( $creation->id ) ? [] : array_map( 'intval', wp_list_pluck( self::card_posts( $creation ), 'ID' ) );
+	}
+
+	/**
+	 * The card imported from an old recipe, which [mv_recipe post_id=""] names.
+	 *
+	 * @param int|string $original_id ID of the old recipe.
+	 * @return int 0 if there is none.
+	 */
+	public static function card_imported_from( $original_id ) {
+		$creation = self::$models_v2->mv_creations->find_one( [ 'where' => [ 'original_object_id' => $original_id ] ] );
+
+		return empty( $creation->id ) ? 0 : (int) $creation->id;
+	}
+
+	/**
+	 * The cards recorded in a post.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return int[]
+	 */
+	public static function cards_recorded_in_post( $post_id ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom table
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT id FROM {$wpdb->prefix}mv_creations WHERE canonical_post_id = %d OR associated_posts LIKE %s OR associated_posts LIKE %s OR associated_posts LIKE %s OR associated_posts LIKE %s OR associated_posts LIKE %s",
+				(int) $post_id,
+				'%"' . (int) $post_id . '"%',
+				// Older records hold plain numbers.
+				'[' . (int) $post_id . ']',
+				'[' . (int) $post_id . ',%',
+				'%,' . (int) $post_id . ',%',
+				'%,' . (int) $post_id . ']'
+			)
+		);
+
+		return array_map( 'intval', $ids );
 	}
 
 	/**
@@ -1776,6 +1853,10 @@ class Creations extends Plugin {
 	 * @param bool $repair_home  whether to replace a deleted home post; only when a post is saved, never on a view
 	 */
 	public static function associate_post_with_creation( $creation_id, $post_id, $repair_home = false ) {
+		if ( Card_Placements::is_held( $post_id, $creation_id ) ) {
+			return;
+		}
+
 		// It's now safe to set terms again
 		$creation = self::$models_v2->mv_creations->find_one($creation_id);
 
@@ -1849,6 +1930,29 @@ class Creations extends Plugin {
 				$do_update();
 			}
 		}
+	}
+
+	/**
+	 * Take one card off the record of a post.
+	 *
+	 * @param int $creation_id Card ID.
+	 * @param int $post_id     Post ID.
+	 */
+	public static function unassociate_post_with_creation( $creation_id, $post_id ) {
+		$creation = self::$models_v2->mv_creations->find_one( (int) $creation_id );
+		if ( empty( $creation->id ) ) {
+			return;
+		}
+		$left   = array_values( array_diff( self::associated_post_ids( $creation ), [ (int) $post_id ] ) );
+		$update = [
+			'id'               => $creation->id,
+			'associated_posts' => $left ? wp_json_encode( array_map( 'strval', $left ) ) : 'NULL',
+		];
+		if ( (int) $creation->canonical_post_id === (int) $post_id ) {
+			$homes                       = array_filter( $left, [ __CLASS__, 'is_live_home_post' ] );
+			$update['canonical_post_id'] = $homes ? reset( $homes ) : 'NULL';
+		}
+		self::$models_v2->mv_creations->update_without_modified_date( $update );
 	}
 
 	/**
@@ -1931,7 +2035,7 @@ class Creations extends Plugin {
 		self::unassociate_post_with_creations($post_id);
 
 		// Get all shortcodes
-		preg_match_all('/\[mv_create[^]]+key=\"(\d+)\"/', $content, $matches);
+		$matches = [ 1 => array_map( 'strval', Card_Placements::cards_in( $content ) ) ];
 
 		// Make sure we have matches, including digit
 		if ( ! empty($matches[1]) ) {
@@ -1939,6 +2043,14 @@ class Creations extends Plugin {
 				self::associate_post_with_creation($creation_id, $post_id, true);
 			}
 		}
+
+		// A post can't be home to a card it holds
+		$matches[1] = array_filter(
+			$matches[1],
+			function ( $creation_id ) use ( $post_id ) {
+				return ! Card_Placements::is_held( $post_id, $creation_id );
+			}
+		);
 
 		// Adjust any associated canonical posts that shouldn't have associations
 		$this->maybe_adjust_canonical_posts($post_id, $matches[1]);

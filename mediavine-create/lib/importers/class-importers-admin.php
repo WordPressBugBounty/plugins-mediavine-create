@@ -54,6 +54,7 @@ class Importers_Admin {
 				'__ADMIN_URL__' => esc_url_raw( admin_url() ),
 				'imported'      => json_decode( MV_Recipe_Importer::get_imported_recipes() ?: '[]' ),
 				'replaced'      => json_decode( MV_Recipe_Importer::get_replaced_recipes() ?: '[]' ),
+				'roundups'      => Post_Converter::roundups(),
 			]
 		);
 		wp_enqueue_script( 'mv_create/importers.js' );

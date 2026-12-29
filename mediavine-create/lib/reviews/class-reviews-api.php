@@ -986,6 +986,7 @@ class Reviews_API extends Reviews {
 				if ( \Mediavine\Permissions::is_user_authorized() && ! empty( $params['edited_by_admin'] ) ) {
 					$this->maybe_unlock_moderator_achievement();
 				}
+				unset( $updated->{Review_Passage::COLUMN} );
 				$response    = [];
 				$response    = $this::$api_services->prepare_item_for_response( $updated, $request );
 				$status_code = 200;
@@ -1265,6 +1266,8 @@ class Reviews_API extends Reviews {
 
 				// Do not display handshake. Ever.
 				unset( $review->handshake );
+				// Can hold words the reader has since taken out of their review.
+				unset( $review->{Review_Passage::COLUMN} );
 
 				$review_id             = (int) $review->id;
 				$review_row            = clone $review; // prepare_item_for_response() unsets the id.

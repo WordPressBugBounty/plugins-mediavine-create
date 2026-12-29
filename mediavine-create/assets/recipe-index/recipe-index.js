@@ -31,6 +31,8 @@
 		var request = null
 		var dialog = null
 		var said = null
+		// What picked ingredients are called, by key.
+		var names = {}
 		// What is on screen, so nothing is fetched twice.
 		var shown = query(state)
 
@@ -71,6 +73,8 @@
 			})
 			if (find) find.querySelector('.cre-ri-find-open').toggleAttribute('data-on', !!state.q)
 			if (sort) sort.value = state.sort
+			root.querySelector('.cre-ri-bar').querySelectorAll('[data-cre-clear]').forEach(function (link) { link.hidden = isBrowsing(state) })
+			root.querySelectorAll('[data-cre-picker]').forEach(pills)
 			if (!panel) return
 			var count = 0
 			panel.querySelectorAll('input').forEach(function (field) {
@@ -80,6 +84,61 @@
 			})
 			opener.toggleAttribute('data-count', count > 0)
 			if (count) opener.dataset.count = count
+		}
+
+		/**
+		 * Show picked ingredients at once, before the recipes with them are here.
+		 * What the server answers takes the place of all of this.
+		 */
+		function pills(picker) {
+			var key = picker.dataset.crePicker
+			var part = root.querySelector('[data-cre-part="' + key + '"]')
+			var template = picker.querySelector('template')
+			if (!part || !template) return
+			var picks = state[key].split(',').filter(Boolean)
+			var last = null
+
+			part.querySelectorAll('.cre-ri-tag').forEach(function (tag) {
+				var value = tag.value.slice(key.length + 1)
+				var at = picks.indexOf(value)
+				// Out of sight, but it keeps the focus until the answer says where that goes.
+				tag.classList.toggle('is-gone', at < 0)
+				if (at >= 0) picks.splice(at, 1)
+				last = tag
+			})
+			picks.forEach(function (value) {
+				var tag = template.content.firstElementChild.cloneNode(true)
+				var name = names[value] || value.replace(/-/g, ' ')
+				tag.value = key + ':' + value
+				tag.setAttribute('aria-label', tag.getAttribute('aria-label').replace('%s', function () { return name }))
+				tag.firstChild.data = tag.firstChild.data.replace('%s', function () { return name })
+				tag.classList.add('is-waiting')
+				if (last) last.after(tag)
+				else part.prepend(tag)
+				last = tag
+			})
+
+			var taken = (state.with + ',' + state.without).split(',')
+			var full = state.with.split(',').length >= Number(picker.dataset.max)
+			part.querySelectorAll('.cre-ri-add').forEach(function (add) {
+				add.classList.toggle('is-gone', full || taken.indexOf(add.value.slice(key.length + 1)) >= 0)
+			})
+		}
+
+		/** Changed back before the answer came: only what the server drew is left. */
+		function unpicked() {
+			root.querySelectorAll('.cre-ri-tag.is-waiting').forEach(function (tag) {
+				var had = tag === document.activeElement
+				tag.remove()
+				if (had) (root.querySelector('.cre-ri-add[value="' + CSS.escape(tag.value) + '"]') || results).focus({ preventScroll: true })
+			})
+		}
+
+		/** The filters in the panel, all off. */
+		function unfiltered() {
+			var changes = {}
+			panel.querySelectorAll('input').forEach(function (field) { changes[field.name.replace(/^cre_|\[\]$/g, '')] = '' })
+			return changes
 		}
 
 		/**
@@ -97,6 +156,7 @@
 			var wanted = query(choices)
 			if (wanted === shown) {
 				results.removeAttribute('aria-busy')
+				unpicked()
 				return options.move ? arrive(options.move) : undefined
 			}
 			// The recipes to browse are only on a page that started with them.
@@ -182,7 +242,7 @@
 				link.href = address(target(link))
 			})
 			root.querySelectorAll('[data-cre-clear]').forEach(function (link) {
-				link.href = address(base)
+				link.href = address(link.dataset.creClear ? Object.assign({}, choices, { page: '' }, unfiltered()) : base)
 			})
 
 			// The pressed button was replaced, or is gone.
@@ -315,6 +375,7 @@
 				event.preventDefault()
 				var at = button.value.indexOf(':')
 				var key = button.value.slice(0, at)
+				if (button.classList.contains('cre-ri-add')) names[button.value.slice(at + 1)] = button.textContent.replace(/^\+ /, '')
 				choose(toggle(key, button.value.slice(at + 1)), { history: 'push' })
 				return
 			}
@@ -328,9 +389,9 @@
 				choose(target(link), { history: 'push', move: !link.closest('[data-cre-part]') })
 			} else if ('creClear' in link.dataset) {
 				event.preventDefault()
-				var inPanel = panel && panel.contains(link)
+				if (link.dataset.creClear) return choose(unfiltered(), { history: 'push' })
 				choose(Object.assign({}, base, { sort: state.sort }), { history: 'push' })
-				if (!inPanel) input.focus({ preventScroll: true })
+				input.focus({ preventScroll: true })
 			}
 		})
 
@@ -345,7 +406,8 @@
 		}
 
 		root.querySelectorAll('[data-cre-picker]').forEach(function (picker) {
-			suggest(picker, root.dataset.endpoint.replace(/\/recipe-index(?=[/?&]|$)/, '/recipe-index/ingredients'), function () { return state }, function (key) {
+			suggest(picker, root.dataset.endpoint.replace(/\/recipe-index(?=[/?&]|$)/, '/recipe-index/ingredients'), function () { return state }, function (key, name) {
+				names[key] = name
 				var changes = toggle(picker.dataset.crePicker, key)
 				// Having it and leaving it out can't both be.
 				var other = picker.dataset.crePicker === 'with' ? 'without' : 'with'
@@ -368,12 +430,14 @@
 	 * @param {Element} picker Holds the box and its button.
 	 * @param {string} endpoint Where the ingredients come from.
 	 * @param {Function} chosen Gives the reader's choices.
-	 * @param {Function} pick Called with an ingredient's key.
+	 * @param {Function} pick Called with an ingredient's key and name.
 	 */
 	function suggest(picker, endpoint, chosen, pick) {
 		var input = picker.querySelector('input')
 		var list = document.createElement('ul')
 		var at = -1
+		// The last press was on the list.
+		var pressed = false
 		list.className = 'cre-ri-suggestions'
 		list.id = input.id + '-list'
 		list.hidden = true
@@ -391,6 +455,7 @@
 
 		function close() {
 			list.hidden = true
+			pressed = false
 			at = -1
 			input.setAttribute('aria-expanded', 'false')
 			input.removeAttribute('aria-activedescendant')
@@ -467,13 +532,24 @@
 			if (!row || !row.dataset.key) return
 			input.value = ''
 			close()
-			pick(row.dataset.key)
+			pick(row.dataset.key, row.textContent)
 		}
 
 		input.addEventListener('focus', function () { ingredients(endpoint).catch(function () {}) })
-		input.addEventListener('input', function () { draw().catch(function () {}) })
-		input.addEventListener('blur', close)
+		input.addEventListener('input', function () { pressed = false; draw().catch(function () {}) })
+		// Safari on iPhone can take the focus from the box before a tap on the list counts.
+		input.addEventListener('blur', function () { if (!pressed) close() })
+		document.addEventListener('pointerdown', function (event) {
+			pressed = list.contains(event.target)
+			if (!pressed && document.activeElement !== input) close()
+		}, true)
+		// It turned out to be a scroll.
+		list.addEventListener('pointercancel', function () {
+			pressed = false
+			if (document.activeElement !== input) close()
+		})
 		input.addEventListener('keydown', function (event) {
+			pressed = false
 			if (event.isComposing) return
 			var count = list.children.length
 			if (event.key === 'Enter' && input.value.trim()) {
@@ -489,8 +565,8 @@
 				mark((at + (event.key === 'ArrowDown' ? 1 : count - 1)) % count)
 			}
 		})
-		// Before the box loses focus, which would close the list.
-		list.addEventListener('pointerdown', function (event) { event.preventDefault() })
+		// Keeps the focus in the box. Not on pointerdown: in WebKit that can cost the tap its click.
+		list.addEventListener('mousedown', function (event) { event.preventDefault() })
 		list.addEventListener('click', function (event) { take(event.target.closest('li')) })
 		picker.querySelector('button').addEventListener('click', function (event) {
 			if (!input.value.trim()) {

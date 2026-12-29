@@ -35,6 +35,83 @@ class Scraped_Content_Normalizer {
 	}
 
 	/**
+	 * Shortcodes whose enclosed text goes too: media and code, and text only some readers may see.
+	 */
+	const DROP_CONTENT = '(?:caption|wp_caption|gallery|embed|audio|video|playlist|[\w-]*(?:raw_html|raw_js|script|style|_code)|[\w-]*(?:member|restrict|protect|private|login|logged|subscri|paywall|paid|premium|access|visib|hide|hidden|lock|role|user|drip|wlm|mepr|pmpro|rcp)[\w-]*)';
+
+	/**
+	 * Remove shortcodes from text that is being imported, keeping the words they wrap.
+	 *
+	 * Other text in square brackets stays: "[optional]" on someone else's page is
+	 * only taken for a shortcode when it is one here and the text is this site's own.
+	 *
+	 * @param string|null $text Text or HTML.
+	 * @param bool        $own  Whether the text was written on this site, where every registered tag is a shortcode.
+	 * @return string
+	 */
+	public static function strip_shortcodes( $text, $own = false ) {
+		$text = (string) $text;
+		if ( false === strpos( $text, '[' ) ) {
+			return $text;
+		}
+
+		$clean = $own ? Shortcodes::unwrap_step_shortcodes( $text ) : $text;
+		$names = self::find_shortcode_names( $clean );
+		if ( $own ) {
+			global $shortcode_tags;
+			$names = array_merge( $names, array_map( 'preg_quote', array_keys( $shortcode_tags ) ) );
+		}
+		$names[] = '(?:mv|cre|vc|et_pb|fusion)_[\w-]+';
+		$names   = '(?:' . implode( '|', $names ) . ')(?![\w-])';
+
+		$clean = preg_replace(
+			[
+				'~\[(?=' . $names . ')(' . self::DROP_CONTENT . ')(?![\w-])[^\[\]]*(?<!/)\].*?\[/\1\]~isu',
+				// Keep the words of neighboring columns or tabs apart.
+				'~(\[/' . $names . '\])(?=\[)~iu',
+				'~\[/?' . $names . '(?:[\s/=:][^\[\]]*)?\]~iu',
+			],
+			[ '', '$1 ', '' ],
+			$clean
+		);
+
+		// Null when the text isn't valid UTF-8. Leaving it out is safer than importing text only members may see.
+		if ( null === $clean ) {
+			return '';
+		}
+
+		return $clean === $text ? $text : trim( preg_replace( '/[ \t]{2,}/', ' ', $clean ) );
+	}
+
+	/**
+	 * Names of the shortcodes in a text, going by how they are written.
+	 *
+	 * @param string $text Text or HTML.
+	 * @return string[] Quoted for a regular expression.
+	 */
+	private static function find_shortcode_names( $text ) {
+		$quote    = '(?:["\'“”″‘’′]|&quot;|&apos;|&[lr][sd]quo;|&#0?3[49];|&#x2[27];|&#82(?:16|17|20|21|42|43);)';
+		$patterns = [
+			// [box style="a"].
+			'~\[([a-z][\w-]*)\s[^\[\]]*?[\w-]=' . $quote . '[^\[\]]*\]~iu',
+			// [form id=5], [contact-form-7 page=2].
+			'~\[([a-z][\w-]*)\s(?:[^\[\]]*\s)?ids?=\d[^\[\]]*\]~iu',
+			'~\[([a-z][a-z0-9]*[_-][\w-]*)\s[^\[\]]*?\w=[^\[\]]*\]~iu',
+			// [box]…[/box].
+			'~\[/([a-z][\w-]*)\]~iu',
+		];
+
+		$names = [];
+		foreach ( $patterns as $pattern ) {
+			if ( preg_match_all( $pattern, $text, $matches ) ) {
+				$names = array_merge( $names, $matches[1] );
+			}
+		}
+
+		return array_map( 'preg_quote', array_unique( $names ) );
+	}
+
+	/**
 	 * Copy external_thumbnail_url onto the thumbnail URI fields used by the editor.
 	 *
 	 * Accepts either an object or an array result shape (Products_API returns both).

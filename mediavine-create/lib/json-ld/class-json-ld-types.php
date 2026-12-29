@@ -709,7 +709,11 @@ class JSON_LD_Types {
 		// Walk headings and list items in document order so each step knows which
 		// heading (if any) it falls under. Step anchors count list items only, to
 		// match the ids added by Schema_ID_Injector.
-		$xpath         = new \DOMXPath( $dom );
+		$xpath = new \DOMXPath( $dom );
+		// A player's fallback link isn't something the cook does.
+		foreach ( iterator_to_array( $xpath->query( '//video|//audio' ) ) as $player ) {
+			$player->parentNode->removeChild( $player );
+		}
 		$nodes         = $xpath->query( '//h1|//h2|//h3|//h4|//h5|//h6|//li' );
 		$steps         = [];
 		$step_sections = [];
@@ -758,6 +762,18 @@ class JSON_LD_Types {
 				$text = array_shift( $tips );
 			}
 
+			$name_span = $xpath->query( './/span[@data-schema-name][1]', $li ); // It may follow a tip span, so look by attribute.
+			$name_text = $name_span && $name_span->length ? $name_span->item( 0 )->getAttribute( 'data-schema-name' ) : '';
+
+			// HowToStep needs text, and a step that's only a photo or video has none.
+			if ( preg_match( '/^[\s\x{00A0}]*$/u', $text ) ) {
+				if ( '' === $name_text ) {
+					++$i;
+					continue;
+				}
+				$text = $name_text;
+			}
+
 			$url = get_permalink( $creation['canonical_post_id'] );
 			$id  = $creation['id'];
 			$pos = $i + 1;
@@ -783,17 +799,12 @@ class JSON_LD_Types {
 			}
 
 			if ( ( 'diy' === $creation['type'] ) || ( 'recipe' === $creation['type'] ) ) {
-				$steps[ $i ]['position'] = $pos;
+				$steps[ $i ]['position'] = count( $steps ); // The anchor below counts every step, this only the listed ones.
 				$steps[ $i ]['name']     = wp_trim_words( $text, 8, '...' );
 				$steps[ $i ]['url']      = "$url#mv_create_{$id}_$pos";
 
-				// The name span may follow a tip span, so look for it by attribute.
-				$name_span = $xpath->query( './/span[@data-schema-name][1]', $li );
-				if ( $name_span && $name_span->length ) {
-					$name_text = $name_span->item( 0 )->getAttribute( 'data-schema-name' );
-					if ( ! empty( $name_text ) ) {
-						$steps[ $i ]['name'] = $name_text;
-					}
+				if ( ! empty( $name_text ) ) {
+					$steps[ $i ]['name'] = $name_text;
 				}
 
 				$imgs = $li->getElementsByTagName( 'img' );
@@ -812,6 +823,9 @@ class JSON_LD_Types {
 		}
 
 		// Fallback to single block if no LI elements were found
+		if ( empty( $steps ) && $i ) {
+			return $json_ld; // Only photos and videos.
+		}
 		if ( empty( $steps ) ) {
 			return $this->add_json_ld_string( $json_ld, $value, $schema_prop, $creation, [ 'no_html' => true ] );
 		}
@@ -829,7 +843,7 @@ class JSON_LD_Types {
 			$steps = $this->group_steps_into_sections( $steps, $step_sections, $section_names );
 		}
 
-		$json_ld[ $schema_prop ] = $steps;
+		$json_ld[ $schema_prop ] = array_values( $steps );
 
 		return $json_ld;
 	}
@@ -1018,7 +1032,7 @@ class JSON_LD_Types {
 				return $json_ld;
 			}
 
-			$required_keys = [ 'name', 'description', 'thumbnailUrl', 'contentUrl', 'duration', 'uploadDate' ];
+			$required_keys = [ 'name', 'description', 'thumbnailUrl', 'contentUrl', 'uploadDate' ];
 			foreach ( $required_keys as $key ) {
 				if ( ! isset( $value[ $key ] ) ) {
 					return $json_ld;
@@ -1031,9 +1045,11 @@ class JSON_LD_Types {
 				'description'  => $value['description'],
 				'thumbnailUrl' => $value['thumbnailUrl'],
 				'contentUrl'   => $value['contentUrl'],
-				'duration'     => $value['duration'],
-				'uploadDate'   => $value['uploadDate'],
 			];
+			if ( ! empty( $value['duration'] ) ) { // Optional, and not every imported video has one.
+				$video['duration'] = $value['duration'];
+			}
+			$video['uploadDate'] = $value['uploadDate'];
 		}
 
 		if ( null === $video ) {

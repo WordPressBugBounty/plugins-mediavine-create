@@ -693,6 +693,7 @@ class Comments_Setup {
 			delete_comment_meta( $comment_id, Comment_Ratings::META_CREATION );
 			delete_comment_meta( $comment_id, Comment_Ratings::META_REVIEW );
 			delete_comment_meta( $comment_id, Comment_Ratings::META_FEATURED );
+			delete_comment_meta( $comment_id, Comment_Ratings::META_PASSAGE );
 			delete_comment_meta( $comment_id, self::META_COPIED );
 			wp_delete_comment( $comment_id, true );
 			++$undone;
@@ -791,6 +792,10 @@ class Comments_Setup {
 				'is_featured' => ( $featured && ! Featured_Review::get_featured_for_card( (int) $snapshot['creation'] ) ) ? 1 : 0,
 			]
 		);
+		$passage  = (string) get_comment_meta( $comment_id, Comment_Ratings::META_PASSAGE, true );
+		if ( '' !== $passage ) {
+			$restore[ Review_Passage::COLUMN ] = $passage;
+		}
 		$wpdb->insert( $table, $restore );
 		// phpcs:enable
 	}
