@@ -84,6 +84,23 @@ class Cache_Manager {
 	}
 
 	/**
+	 * Asks page caches not to keep the page being shown.
+	 *
+	 * @return void
+	 */
+	public static function prevent_page_caching() {
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- shared by caching plugins
+			define( 'DONOTCACHEPAGE', true );
+		}
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- third-party LiteSpeed public API
+		do_action( 'litespeed_control_set_nocache', 'Create is publishing a card on this page' );
+		if ( ! headers_sent() ) {
+			nocache_headers();
+		}
+	}
+
+	/**
 	 * Clears single post cache on a variety of caching plugins
 	 * @param  int $id  Id of the post
 	 * @return void

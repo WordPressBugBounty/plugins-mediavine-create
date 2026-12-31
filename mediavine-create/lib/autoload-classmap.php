@@ -165,6 +165,7 @@ return array(
 	'Mediavine\\Create\\Site_Search_Preview' => 'lib/recipe-index/class-site-search-preview.php',
 	'Mediavine\\Create\\Site_Verification' => 'lib/settings/class-site-verification.php',
 	'Mediavine\\Create\\Siteground_Optimizer' => 'lib/helpers/rapscallion_plugins/class-siteground-optimizer.php',
+	'Mediavine\\Create\\Stuck_Edits' => 'lib/creations/class-stuck-edits.php',
 	'Mediavine\\Create\\Studio_Health' => 'lib/settings/class-studio-health.php',
 	'Mediavine\\Create\\Subscription_API' => 'lib/settings/class-subscription-api.php',
 	'Mediavine\\Create\\Supplies' => 'lib/supplies/class-supplies.php',

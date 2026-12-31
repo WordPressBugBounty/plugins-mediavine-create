@@ -771,6 +771,24 @@ Allows developers to override Create's default ratings prompt threshold: ratings
 
 - `float` Ratings prompt threshold
 
+## Filter: cre_create_republish_stuck_edits
+
+```php
+apply_filters( 'cre_create_republish_stuck_edits', $republish ) : bool $republish
+```
+
+Applied in `lib/creations/class-stuck-edits.php`, before each batch
+
+Versions 3.4.0 to 3.4.2 didn't publish a card's autosaved edits when its post was updated. After updating from one of them, Create publishes those cards once, in the background. Return false before updating (in an mu-plugin) to leave them as they are. Once a batch has seen false, it doesn't start again.
+
+**Parameters**
+
+- `$republish` Default: true
+
+**Returns**
+
+- `bool` Whether to publish them
+
 ## Filter: cre_create_user_can_rate
 
 ```php

@@ -29,6 +29,25 @@ class Creations extends Plugin {
 
 	public $creations_meta_blocks = null;
 
+	/**
+	 * Seconds one request may spend publishing cards with their posts.
+	 */
+	const PUBLISH_WITH_POST_LIMIT = 5;
+
+	/**
+	 * Seconds this request has spent on it.
+	 *
+	 * @var float
+	 */
+	public static $publish_with_post_seconds = 0;
+
+	/**
+	 * Cards to publish once their post's update is recorded, by post ID.
+	 *
+	 * @var array<int, int[]>
+	 */
+	private $publish_with_post = [];
+
 	private $table_name = 'mv_creations';
 
 	public $schema = [
@@ -182,7 +201,11 @@ class Creations extends Plugin {
 		add_action('wp_trash_post', [ $this, 'unassociate_post_with_creations' ]);
 		add_action('wp_trash_post', [ $this, 'adjust_canonical_posts' ], 20);
 		add_action('untrash_post', [ $this, 'handle_save_post' ]);
+		// Before handle_save_post(), which forgets where the cards were.
+		add_action('post_updated', [ $this, 'publish_cards_with_post' ], 9, 3);
 		add_action('post_updated', [ $this, 'handle_save_post' ], 10, 2);
+		// Once the post, its categories and its meta are stored, so nothing here can interrupt that.
+		add_action('wp_after_insert_post', [ $this, 'publish_queued_with_post' ]);
 		add_action('publish_future_post', [ $this, 'handle_save_post' ]);
 
 		// Filter creations prior to publishing
@@ -476,9 +499,10 @@ class Creations extends Plugin {
 	 * @param bool $clear_cache  Clears the cache on associated posts. e.g. A post that in the republish
 	 *                           queue won't be republished unless the cache is no longer valid, so
 	 *                           there's no reason to flush it again
-	 * @return object All creation card data
+	 * @return object|\WP_Error|null All creation card data, an error when it couldn't be stored, null when there is no card
 	 */
 	public static function publish_creation( $creation_id, $clear_cache = true ) {
+		Publish::start_publishing( $creation_id );
 		$creation = self::prep_publish_creation($creation_id);
 		if ( is_null($creation) ) {
 			return null;
@@ -510,6 +534,12 @@ class Creations extends Plugin {
 				'json_ld'   => $creation->json_ld,
 			]
 		);
+
+		// Not stored, so readers still see the old card: nothing below applies.
+		if ( is_wp_error($result) ) {
+			return $result;
+		}
+		Publish::finish_publishing( $creation_id );
 
 		/**
 		 * Fires immediately after Create card is published
@@ -2005,6 +2035,75 @@ class Creations extends Plugin {
 				]
 			);
 		}
+	}
+
+	/**
+	 * Updating a published post also publishes its cards' autosaved edits, for
+	 * cards used in no other post. Queued here, published by publish_queued_with_post().
+	 *
+	 * Only for someone with Create access saving the post itself: not an import,
+	 * WordPress's autosaves and previews (revisions), or a scheduled post going out.
+	 *
+	 * @param int      $post_id Post ID.
+	 * @param \WP_Post $post    Post as saved.
+	 * @param \WP_Post $before  Post before the save.
+	 */
+	public function publish_cards_with_post( $post_id, $post, $before ) {
+		if (
+			'publish' !== $post->post_status || 'trash' === $before->post_status ||
+			( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_doing_cron() ||
+			Card_Placements::is_importing() || ! \Mediavine\Permissions::is_user_authorized()
+		) {
+			return;
+		}
+
+		// Recorded, but the content never showed it: a page builder or pattern.
+		$elsewhere = array_diff( self::cards_recorded_in_post( $post_id ), Card_Placements::cards_in( $before->post_content ) );
+		$cards     = array_filter(
+			array_unique( array_merge( Card_Placements::cards_in( $post->post_content ), $elsewhere ) ),
+			function ( $card_id ) use ( $post_id ) {
+				$card = self::$models_v2->mv_creations->find_one( $card_id );
+				return is_object( $card ) && ! array_diff( self::associated_post_ids( $card ), [ (int) $post_id ] );
+			}
+		);
+		if ( $cards ) {
+			Publish::update_publish_queue( $cards );
+			$this->publish_with_post[ (int) $post_id ] = $cards;
+		}
+	}
+
+	/**
+	 * Publish the cards publish_cards_with_post() queued, before anyone can edit them again.
+	 *
+	 * Left in the queue, a card would go live at its next view with whatever an
+	 * open editor had autosaved by then. Only when a request runs out of time
+	 * (long roundups, bulk edits) do the rest stay queued for that view.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public function publish_queued_with_post( $post_id ) {
+		$cards = $this->publish_with_post[ (int) $post_id ] ?? [];
+		unset( $this->publish_with_post[ (int) $post_id ] );
+		if ( ! $cards ) {
+			return;
+		}
+
+		foreach ( $cards as $card_id ) {
+			if ( self::$publish_with_post_seconds >= self::PUBLISH_WITH_POST_LIMIT ) {
+				break;
+			}
+			$started = microtime( true );
+			$card    = self::$models_v2->mv_creations->find_one( $card_id );
+			if ( is_object( $card ) ) {
+				Publish::update_publish_queue( [ $card_id ] ); // A visit may have claimed it since the post was stored.
+				Publish::maybe_republish( $card );
+			}
+			self::$publish_with_post_seconds += microtime( true ) - $started;
+		}
+
+		// Caches were cleared when the post was stored. A visit since then cached the old card.
+		\Mediavine\Cache_Manager::clear_by_id( (int) $post_id );
+		clean_post_cache( (int) $post_id ); // Some hosts clear their page cache on this.
 	}
 
 	/**

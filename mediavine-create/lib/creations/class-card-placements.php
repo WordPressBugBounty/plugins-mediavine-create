@@ -204,6 +204,11 @@ class Card_Placements {
 		}
 	}
 
+	/** @return bool Whether an import or undo is saving posts. */
+	public static function is_importing() {
+		return null !== self::$importing;
+	}
+
 	/**
 	 * Make cards wait in a post. Done before saving the text that brings them
 	 * back, so a request that stops halfway can't leave them public.

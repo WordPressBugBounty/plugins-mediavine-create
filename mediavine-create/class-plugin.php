@@ -9,7 +9,7 @@ use Mediavine\Create\Importers\Importers;
  * Plugin bootstrap class
  */
 class Plugin {
-	const VERSION = '3.4.2';
+	const VERSION = '3.4.3';
 
 	const DB_VERSION = '2.10.0';
 
@@ -196,10 +196,15 @@ class Plugin {
 		add_action( self::PLUGIN_DOMAIN . '_plugin_updated', [ Upgrader::class, 'purge_used_css_caches_for_widget_safelist' ], 100 );
 		add_action( self::PLUGIN_DOMAIN . '_plugin_updated', [ Image_Metadata_Backfill::class, 'schedule' ], 105 );
 		add_action( self::PLUGIN_DOMAIN . '_plugin_updated', [ Supplies_Uid_Backfill::class, 'schedule' ], 107 );
+		add_action( self::PLUGIN_DOMAIN . '_plugin_updated', [ Stuck_Edits::class, 'start' ], 108 );
+		add_action( self::PLUGIN_DOMAIN . '_plugin_activated', [ Stuck_Edits::class, 'resume' ] );
 
 		// Fixes
 		add_action( Image_Metadata_Backfill::HOOK, [ Image_Metadata_Backfill::class, 'run' ] );
 		add_action( Supplies_Uid_Backfill::HOOK, [ Supplies_Uid_Backfill::class, 'run' ] );
+		add_action( Stuck_Edits::HOOK, [ Stuck_Edits::class, 'run' ] );
+		add_action( 'shutdown', [ Stuck_Edits::class, 'run_if_late' ], 1000 );
+		add_filter( 'debug_information', [ Stuck_Edits::class, 'debug_information' ] );
 
 		// Shortcodes
 		add_shortcode( 'mv_img', [ Shortcodes::class, 'mv_img_shortcode' ] );

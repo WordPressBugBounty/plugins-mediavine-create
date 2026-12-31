@@ -5,7 +5,7 @@ Tags: recipe, recipe card, how to, schema, nutrition
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.4.2
+Stable tag: 3.4.3
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -170,6 +170,14 @@ If a card references a Mediavine-hosted video, Create requests that video's meta
 [Privacy Policy](https://www.mediavine.com/privacy-policy/)
 
 == Changelog ==
+
+= 3.4.3 =
+
+**What's fixed**
+
+* **Updating a post:** when you update a post, unpublished changes to its card go live again, if the card is only in that post. I stopped that in 3.4.0 and have now brought it back, so finish your card edits before you update the post
+* **Stuck changes:** if you changed a card on 3.4.0, 3.4.1 or 3.4.2 and updated its post afterwards, those changes now go live by themselves. I skip a card when I can't be sure it's ready, like one that's in several posts or that you changed again since. To publish it, open the card and click Save
+* **Save button:** clicking Save while autosave is running now puts your latest changes live. If publishing fails, the editor tells you and lets you try again
 
 = 3.4.2 =
 

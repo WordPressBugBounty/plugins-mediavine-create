@@ -5,6 +5,22 @@ use Mediavine\MV_DBI;
 
 class Publish extends Plugin {
 
+	/** Queued cards being published, or that failed: ID => [ crashes, time of last try, whose try ]. */
+	const TRIES_OPTION = 'cre_create_publish_tries';
+
+	/** Crashes after which views leave a queued card alone, until it's queued or published again. */
+	const MAX_CRASHES = 3;
+
+	/** Seconds between tries. */
+	const RETRY_AFTER = 60;
+
+	/**
+	 * This request's tries, by card ID.
+	 *
+	 * @var string[]
+	 */
+	private static $own_tries = [];
+
 	public static function publish( \WP_REST_Request $request, \WP_REST_Response $response ) {
 		$creation_id = $request->get_param( 'id' );
 
@@ -26,6 +42,13 @@ class Publish extends Plugin {
 					'class'   => 'Mediavine\Create\Publish',
 					'method'  => 'publish',
 				]
+			);
+		}
+		if ( is_wp_error( $creation ) ) {
+			return new \WP_Error(
+				'mv_create_publish_failed',
+				__( 'The card could not be published.', 'mediavine-create' ),
+				[ 'status' => 500 ]
 			);
 		}
 		$creation->thumbnail_uri = wp_get_attachment_url( $creation->thumbnail_id );
@@ -109,36 +132,159 @@ class Publish extends Plugin {
 		}
 
 		self::do_actions( $creation->id );
-		$should_republish = false;
 
-		$publish_queue        = [];
-		$publish_queue_option = get_option( 'mv_publish_queue' );
-
-		if ( ! empty( $publish_queue_option ) ) {
-			$publish_queue = json_decode( $publish_queue_option ?: '[]', true );
+		$start           = self::start_queued( $creation->id );
+		$never_published = empty( $creation->published ) || ! is_array( json_decode( $creation->published ?: '{}', true ) );
+		if ( 'just_published' === $start ) {
+			$fresh = self::$models_v2->mv_creations->find_one( $creation->id );
+			return is_object( $fresh ) ? $fresh : $creation;
+		}
+		if ( 'busy' === $start && ! self::is_rest_request() ) {
+			// About to be out of date.
+			\Mediavine\Cache_Manager::prevent_page_caching();
+		}
+		if ( 'go' !== $start && ! $never_published ) {
+			return $creation;
 		}
 
-		if ( in_array( $creation->id, $publish_queue, true ) ) {
-			$should_republish = true;
-			$publish_queue    = array_values(
-				array_filter(
-					$publish_queue, function( $item ) use ( $creation ) {
-					return $item !== $creation->id;
-					}
-				)
-			);
-			update_option( 'mv_publish_queue', wp_json_encode( $publish_queue ) );
+		// Neither saving a post nor viewing one may break on this. publish_creation() takes the card off the queue.
+		try {
+			$result = \Mediavine\Create\Creations::publish_creation( $creation->id, false );
+			if ( is_object( $result ) && ! is_wp_error( $result ) ) {
+				return $result;
+			}
+			$problem = is_wp_error( $result ) ? $result->get_error_message() : 'card not found';
+		} catch ( \Throwable $e ) {
+			$problem = $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine();
 		}
-
-		if ( empty( $creation->published ) || ! is_array( json_decode( $creation->published ?: '{}', true ) ) ) {
-			$should_republish = true;
-		}
-
-		if ( $should_republish ) {
-			$creation = \Mediavine\Create\Creations::publish_creation( $creation->id, false );
+		Help::log( 'Create: card ' . (int) $creation->id . ' could not be published: ' . $problem );
+		self::refresh_queue();
+		if ( self::is_own_try( $creation->id ) ) {
+			self::note_try( $creation->id, 0 );
 		}
 
 		return $creation;
+	}
+
+	/**
+	 * Whether to publish a queued card now. Notes the try, as a crash leaves no other trace.
+	 *
+	 * @param int|string $id Card ID.
+	 * @return string `go`, `busy` when another request seems to be at it, `just_published` when
+	 *                one just finished, or empty: not queued, failed just now, or keeps crashing.
+	 */
+	private static function start_queued( $id ) {
+		if ( ! self::is_queued( $id ) ) {
+			return '';
+		}
+		self::refresh_queue();
+		if ( ! self::is_queued( $id ) ) {
+			return 'just_published';
+		}
+		list( $crashes, $last ) = self::tries()[ (int) $id ] ?? [ 0, 0 ];
+		if ( $crashes >= self::MAX_CRASHES ) {
+			return '';
+		}
+		if ( $last > time() - self::RETRY_AFTER ) {
+			return $crashes ? 'busy' : '';
+		}
+		self::note_try( $id, $crashes + 1 );
+
+		return 'go';
+	}
+
+	/**
+	 * Call before reading a card to publish it. Queueing the card again wipes the
+	 * note, which is how finish_publishing() knows about changes made meanwhile.
+	 *
+	 * @param int|string $id Card ID.
+	 * @return void
+	 */
+	public static function start_publishing( $id ) {
+		if ( ! self::is_queued( $id ) || self::is_own_try( $id ) ) {
+			return;
+		}
+		self::refresh_queue();
+		if ( self::is_queued( $id ) ) {
+			self::note_try( $id, self::tries()[ (int) $id ][0] ?? 0 );
+		}
+	}
+
+	/**
+	 * Take a card off the queue, once its new version is stored. Stays queued if
+	 * it was queued again since start_publishing().
+	 *
+	 * @param int|string $id Card ID.
+	 * @return void
+	 */
+	public static function finish_publishing( $id ) {
+		if ( ! isset( self::$own_tries[ (int) $id ] ) ) {
+			return;
+		}
+		self::refresh_queue();
+		if ( self::is_own_try( $id ) ) {
+			update_option( 'mv_publish_queue', wp_json_encode( array_values( array_diff( self::publish_queue(), [ (string) $id ] ) ) ) );
+			update_option( self::TRIES_OPTION, array_diff_key( self::tries(), [ (int) $id => 1 ] ) );
+		}
+		unset( self::$own_tries[ (int) $id ] );
+	}
+
+	/**
+	 * @param int|string $id      Card ID.
+	 * @param int        $crashes Tries that never came back, this one included until it does.
+	 * @return void
+	 */
+	private static function note_try( $id, $crashes ) {
+		self::$own_tries[ (int) $id ] = uniqid( '', true );
+
+		$tries              = self::tries();
+		$tries[ (int) $id ] = [ $crashes, time(), self::$own_tries[ (int) $id ] ];
+		update_option( self::TRIES_OPTION, $tries );
+	}
+
+	/**
+	 * @param int|string $id Card ID.
+	 * @return bool Whether the last note about a card is this request's.
+	 */
+	private static function is_own_try( $id ) {
+		return isset( self::$own_tries[ (int) $id ] ) && self::$own_tries[ (int) $id ] === ( self::tries()[ (int) $id ][2] ?? '' );
+	}
+
+	/**
+	 * @return array See TRIES_OPTION.
+	 */
+	private static function tries() {
+		$tries = get_option( self::TRIES_OPTION );
+
+		return is_array( $tries ) ? $tries : [];
+	}
+
+	/**
+	 * @return string[] Queued card IDs.
+	 */
+	private static function publish_queue() {
+		$queue = json_decode( get_option( 'mv_publish_queue' ) ?: '[]', true );
+
+		return is_array( $queue ) ? array_map( 'strval', $queue ) : [];
+	}
+
+	/**
+	 * @param int|string $id Card ID.
+	 * @return bool
+	 */
+	private static function is_queued( $id ) {
+		return in_array( (string) $id, self::publish_queue(), true );
+	}
+
+	/**
+	 * Other requests change the queue too. Forget this one's copy, so the next read is from the database.
+	 *
+	 * @return void
+	 */
+	private static function refresh_queue() {
+		foreach ( [ 'alloptions', 'notoptions', 'mv_publish_queue', self::TRIES_OPTION ] as $key ) {
+			wp_cache_delete( $key, 'options' );
+		}
 	}
 
 	/**
@@ -251,20 +397,19 @@ class Publish extends Plugin {
 	 * @return array $publish_queue Numeric Array of Creation IDs that need republish
 	 */
 	public static function update_publish_queue( $creation_ids = [] ) {
-		$publish_queue        = [];
-		$publish_queue_option = get_option( 'mv_publish_queue' );
+		self::refresh_queue();
+		$creation_ids = array_map( 'strval', $creation_ids );
 
-		if ( ! empty( $publish_queue_option ) ) {
-			$publish_queue = json_decode( $publish_queue_option ?: '[]', true );
+		// First, so a request publishing one of these cards right now leaves it queued.
+		$tries = self::tries();
+		$kept  = array_diff_key( $tries, array_flip( $creation_ids ) );
+		if ( count( $kept ) !== count( $tries ) ) {
+			update_option( self::TRIES_OPTION, $kept );
 		}
 
-		foreach ( $creation_ids as $an_id ) {
-			$publish_queue[] = (string) $an_id;
-		}
-
-		$publish_queue = array_values( array_unique( $publish_queue ) );
-
+		$publish_queue = array_values( array_unique( array_merge( self::publish_queue(), $creation_ids ) ) );
 		update_option( 'mv_publish_queue', wp_json_encode( $publish_queue ) );
+
 		return $publish_queue;
 	}
 

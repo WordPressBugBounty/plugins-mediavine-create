@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator:  \n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-29T19:44:24+00:00\n"
-"Project-Id-Version: Create 3.4.2\n"
+"POT-Creation-Date: 2026-12-31T01:38:25+00:00\n"
+"Project-Id-Version: Create 3.4.3\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mediavine-create\n"
 "X-Domain: mediavine-create\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -117,7 +117,7 @@ msgstr ""
 
 #: admin/class-admin-init.php:716
 #: admin/class-admin-init.php:717
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Create 3.0"
 msgstr ""
 
@@ -488,9 +488,9 @@ msgid "No thanks"
 msgstr ""
 
 #: lib/class-interactive-mode-notice.php:147
-#: admin/ui/build/app.build.3.4.2.js:16116
-#: admin/ui/build/app.build.3.4.2.js:16222
-#: admin/ui/build/app.build.3.4.2.js:18089
+#: admin/ui/build/app.build.3.4.3.js:16116
+#: admin/ui/build/app.build.3.4.3.js:16222
+#: admin/ui/build/app.build.3.4.3.js:18089
 msgid "Saving…"
 msgstr ""
 
@@ -561,12 +561,12 @@ msgid "Your paid plan has ended."
 msgstr ""
 
 #: lib/class-plan-choice.php:563
-#: admin/ui/build/app.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
 msgid "Choose a plan to turn your features back on."
 msgstr ""
 
 #: lib/class-plan-choice.php:565
-#: admin/ui/build/app.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
 msgid "Choose a plan to keep going."
 msgstr ""
 
@@ -583,14 +583,14 @@ msgid "Choose your plan"
 msgstr ""
 
 #: lib/class-plan-choice.php:579
-#: admin/ui/build/app.build.3.4.2.js:16222
-#: admin/ui/build/app.build.3.4.2.js:18089
+#: admin/ui/build/app.build.3.4.3.js:16222
+#: admin/ui/build/app.build.3.4.3.js:18089
 msgid "View billing"
 msgstr ""
 
-#: lib/class-publish.php:13
-#: lib/class-publish.php:24
-#: lib/class-publish.php:295
+#: lib/class-publish.php:29
+#: lib/class-publish.php:40
+#: lib/class-publish.php:440
 #: lib/nutrition/class-nutrition-api.php:74
 #: lib/nutrition/class-nutrition-api.php:194
 #: lib/product-maps/class-products-map-api.php:169
@@ -600,13 +600,17 @@ msgstr ""
 msgid "Entry Not Found"
 msgstr ""
 
-#: lib/class-publish.php:14
-#: lib/class-publish.php:25
-#: lib/class-publish.php:295
+#: lib/class-publish.php:30
+#: lib/class-publish.php:41
+#: lib/class-publish.php:440
 msgid "The Creation could not be found"
 msgstr ""
 
-#: lib/class-publish.php:162
+#: lib/class-publish.php:50
+msgid "The card could not be published."
+msgstr ""
+
+#: lib/class-publish.php:308
 msgid "Republish requires an explicit confirm parameter."
 msgstr ""
 
@@ -651,15 +655,15 @@ msgstr ""
 msgid "See what's new"
 msgstr ""
 
-#: lib/creations/class-card-placements.php:543
+#: lib/creations/class-card-placements.php:548
 msgid "Whether a Create card in this post is hidden until someone with Create access updates the post."
 msgstr ""
 
-#: lib/creations/class-card-placements.php:565
+#: lib/creations/class-card-placements.php:570
 msgid "A Create card in this post is hidden from readers. Update the post to show it."
 msgstr ""
 
-#: lib/creations/class-card-placements.php:566
+#: lib/creations/class-card-placements.php:571
 msgid "A Create card in this post is hidden from readers until someone with Create access updates the post."
 msgstr ""
 
@@ -856,7 +860,7 @@ msgstr ""
 #: lib/creations/class-card-summary.php:1193
 #: lib/creations/class-creations-views-list-item-preparer.php:193
 #: lib/creations/class-creations-views.php:2166
-#: lib/creations/class-creations.php:1021
+#: lib/creations/class-creations.php:1051
 #: lib/importers/sources/class-import-getmecooking.php:272
 #: lib/importers/sources/class-import-purr.php:159
 #: lib/print/class-print-payload.php:854
@@ -867,7 +871,7 @@ msgstr ""
 #: lib/creations/class-card-summary.php:391
 #: lib/creations/class-card-summary.php:1194
 #: lib/creations/class-creations-views.php:2167
-#: lib/creations/class-creations.php:1028
+#: lib/creations/class-creations.php:1058
 #: lib/importers/helpers/easy-recipe/EasyRecipeDocument.php:719
 #: lib/importers/sources/class-import-cookbook.php:189
 #: lib/importers/sources/class-import-getmecooking.php:279
@@ -890,7 +894,7 @@ msgstr ""
 #: lib/creations/class-card-summary.php:391
 #: lib/creations/class-card-summary.php:1194
 #: lib/creations/class-creations-views-list-item-preparer.php:199
-#: lib/creations/class-creations.php:1022
+#: lib/creations/class-creations.php:1052
 msgid "Active Time"
 msgstr ""
 
@@ -899,7 +903,7 @@ msgstr ""
 #: lib/creations/class-card-summary.php:1195
 #: lib/creations/class-creations-views-list-item-preparer.php:205
 #: lib/creations/class-creations-views.php:2168
-#: lib/creations/class-creations.php:1023
+#: lib/creations/class-creations.php:1053
 #: lib/importers/class-mv-recipe-importer.php:1218
 #: lib/importers/sources/class-import-purr.php:160
 #: lib/print/class-print-payload.php:856
@@ -1492,20 +1496,38 @@ msgstr ""
 msgid "Apply Theme"
 msgstr ""
 
-#: lib/creations/class-creations.php:644
+#: lib/creations/class-creations.php:674
 msgid "Post ID was not set in function call"
 msgstr ""
 
-#: lib/creations/class-creations.php:644
+#: lib/creations/class-creations.php:674
 msgid "A Post ID was not included in the request"
 msgstr ""
 
-#: lib/creations/class-creations.php:648
+#: lib/creations/class-creations.php:678
 msgid "Post ID value was not a number"
 msgstr ""
 
-#: lib/creations/class-creations.php:648
+#: lib/creations/class-creations.php:678
 msgid "A Post ID varable was included but was non-numeric"
+msgstr ""
+
+#: lib/creations/class-stuck-edits.php:490
+msgid "Status"
+msgstr ""
+
+#: lib/creations/class-stuck-edits.php:494
+msgid "Published"
+msgstr ""
+
+#. translators: %s: short reason in English
+#: lib/creations/class-stuck-edits.php:501
+#, php-format
+msgid "Left alone: %s"
+msgstr ""
+
+#: lib/creations/class-stuck-edits.php:506
+msgid "Create card changes that weren't live"
 msgstr ""
 
 #: lib/dashboard/class-dashboard-api.php:124
@@ -1546,8 +1568,8 @@ msgid "Enable reviews on your cards to let readers rate your recipes. Higher eng
 msgstr ""
 
 #: lib/dashboard/class-dashboard-api.php:916
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 msgid "Connect to Create Studio"
 msgstr ""
 
@@ -1958,7 +1980,7 @@ msgstr ""
 #: lib/i18n/class-translation.php:119
 #: lib/recipe-index/class-recipe-index-view.php:98
 #: lib/recipe-index/class-recipe-index-view.php:657
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Close"
 msgstr ""
 
@@ -4050,8 +4072,8 @@ msgid "Suggest filters after a search"
 msgstr ""
 
 #: lib/recipe-index/class-recipe-index-config.php:313
-#: admin/ui/build/app.build.3.4.2.js:10149
-#: admin/ui/build/blocks.build.3.4.2.js:10139
+#: admin/ui/build/app.build.3.4.3.js:10149
+#: admin/ui/build/blocks.build.3.4.3.js:10139
 msgid "Description"
 msgstr ""
 
@@ -4524,7 +4546,7 @@ msgid "Page"
 msgstr ""
 
 #: lib/recipe-index/class-recipe-index-view.php:1503
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Next"
 msgstr ""
 
@@ -5425,7 +5447,7 @@ msgid "Autosave"
 msgstr ""
 
 #: lib/settings-group/class-advanced.php:164
-msgid "By default, we'll save your work as you edit, even if you haven't published your changes. If you disable this setting, we'll only save draft content if you specifically click the 'Save Draft' button."
+msgid "By default, we'll save your work as you edit, even if you haven't published your changes. Readers see autosaved changes to a published card once you click Save, or when you update the post if the card is only in that post. If you disable this setting, we'll only save draft content if you specifically click the 'Save Draft' button."
 msgstr ""
 
 #: lib/settings-group/class-advanced.php:176
@@ -6026,7 +6048,7 @@ msgid "Some themes override font sizes and spacing in the nutrition label. This 
 msgstr ""
 
 #: lib/settings-group/class-appearance.php:584
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Custom CSS"
 msgstr ""
 
@@ -7461,1161 +7483,1161 @@ msgstr ""
 msgid "Toggle ingredient group"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3271
-#: admin/ui/build/blocks.build.3.4.2.js:3271
+#: admin/ui/build/app.build.3.4.3.js:3271
+#: admin/ui/build/blocks.build.3.4.3.js:3271
 msgid "We couldn't connect to Create Studio. Please try again."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 msgid "Connecting"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Your Create Studio account"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 #, js-format
 msgid "%s links this site and creates a free Create Studio account for"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 msgid "Email for the account"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 msgid "Done"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 msgid "Use a different email"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 msgid "By continuing you agree to the Create Studio"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 msgid "Terms of Service"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 msgid "and"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 msgid "Privacy Policy"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 msgid "Setting up your account. This can take a few seconds."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 msgid "We emailed you a link to set a password. You'll need it to manage your plan in Create Studio."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 msgid "We already emailed you a link to set a password. You'll need it to manage your plan in Create Studio."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 msgid "To manage your plan in Create Studio,"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 msgid "set a password for that email"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 msgid "Log in to Create Studio with that account to manage your plan."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/app.build.3.4.2.js:16116
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/app.build.3.4.3.js:16116
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 msgid "We couldn't connect automatically."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/app.build.3.4.2.js:16116
-#: admin/ui/build/blocks.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/app.build.3.4.3.js:16116
+#: admin/ui/build/blocks.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Connect manually"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/app.build.3.4.2.js:16116
-#: admin/ui/build/blocks.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/app.build.3.4.3.js:16116
+#: admin/ui/build/blocks.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 #, js-format
 msgid "Connected to Create Studio as %s."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/app.build.3.4.2.js:16116
-#: admin/ui/build/blocks.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/app.build.3.4.3.js:16116
+#: admin/ui/build/blocks.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Connected to Create Studio."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/app.build.3.4.2.js:16116
-#: admin/ui/build/blocks.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/app.build.3.4.3.js:16116
+#: admin/ui/build/blocks.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Continue"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Connecting…"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:3640
-#: admin/ui/build/blocks.build.3.4.2.js:3640
+#: admin/ui/build/app.build.3.4.3.js:3640
+#: admin/ui/build/blocks.build.3.4.3.js:3640
 msgid "Try again"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/app.build.3.4.2.js:16222
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/app.build.3.4.3.js:16222
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Automatic nutrition calculation"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/app.build.3.4.2.js:16222
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/app.build.3.4.3.js:16222
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Automatic product & list-item scraping"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/app.build.3.4.2.js:16222
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/app.build.3.4.3.js:16222
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Interactive Mode, servings adjustment & unit conversion"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/app.build.3.4.2.js:16222
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/app.build.3.4.3.js:16222
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "New reader ratings & reviews"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/app.build.3.4.2.js:16222
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/app.build.3.4.3.js:16222
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "The new card editor (Beta)"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 #, js-format
 msgid "Your %s plan ended after a payment failed"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Your paid plan ended after a payment failed"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 #, js-format
 msgid "Your %s plan was canceled"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Your paid plan was canceled"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 #, js-format
 msgid "Your %s trial has ended"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Your free trial has ended"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 #, js-format
 msgid "Your %s plan has ended"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Your paid plan has ended"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Upgrades happen in Create Studio, so your site is connected first."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Create plans are managed in Create Studio, so choosing one automatically connects your site."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Continuing"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/app.build.3.4.2.js:16116
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/app.build.3.4.3.js:16116
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Go back"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "We couldn't connect automatically"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Upgrading needs this site connected to Create Studio. You can connect by signing in there instead."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "See plans"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 #, js-format
 msgid "upgrading to %s"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "upgrading"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Site connected"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Finish upgrading in Create Studio"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Check your email to finish upgrading"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 #, js-format
 msgid "Taking you to Create Studio to finish %s…"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "You're signed in. Continue to Create Studio to finish upgrading."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Log in with that account and you'll land on this site's upgrade page."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 #, js-format
 msgid "We already emailed you a link. Open it to set a password, or carry on without one for now, and you'll go straight to %s."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 #, js-format
 msgid "We emailed you a link. Open it to set a password, or carry on without one for now, and you'll go straight to %s."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Set a password for that email"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 #, js-format
 msgid " and you'll go straight to %s."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Stay here"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Continue to Create Studio"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:4599
-#: admin/ui/build/blocks.build.3.4.2.js:4599
+#: admin/ui/build/app.build.3.4.3.js:4599
+#: admin/ui/build/blocks.build.3.4.3.js:4599
 msgid "Got it"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:9583
-#: admin/ui/build/blocks.build.3.4.2.js:9573
+#: admin/ui/build/app.build.3.4.3.js:9583
+#: admin/ui/build/blocks.build.3.4.3.js:9573
 msgid "stays as written"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:10149
-#: admin/ui/build/blocks.build.3.4.2.js:10139
+#: admin/ui/build/app.build.3.4.3.js:10149
+#: admin/ui/build/blocks.build.3.4.3.js:10139
 msgid "List Items"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:10149
-#: admin/ui/build/blocks.build.3.4.2.js:10139
+#: admin/ui/build/app.build.3.4.3.js:10149
+#: admin/ui/build/blocks.build.3.4.3.js:10139
 msgid "Image"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16116
+#: admin/ui/build/app.build.3.4.3.js:16116
 msgid "Continue with Free?"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16116
+#: admin/ui/build/app.build.3.4.3.js:16116
 msgid "Free turns these features off on your site. We just want to make sure you know before you choose:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16116
+#: admin/ui/build/app.build.3.4.3.js:16116
 msgid "Ratings you've already collected stay visible, and your cards keep working. You can switch to Free+ or a paid plan at any time to turn everything back on."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16116
+#: admin/ui/build/app.build.3.4.3.js:16116
 msgid "Yes, continue with Free"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16116
+#: admin/ui/build/app.build.3.4.3.js:16116
 msgid "Plan saved"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16116
+#: admin/ui/build/app.build.3.4.3.js:16116
 #, js-format
 msgid "You're on %s"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16116
+#: admin/ui/build/app.build.3.4.3.js:16116
 msgid "Your plan is saved."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16116
+#: admin/ui/build/app.build.3.4.3.js:16116
 msgid "Free+ features turn on once the site is connected."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16116
+#: admin/ui/build/app.build.3.4.3.js:16116
 msgid "Continue without connecting"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "slideshow"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "A letter from the Create-er"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 #, js-format
 msgid "Chapter %1$d of %2$d"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 #, js-format
 msgid "Chapter %1$d of %2$d. %3$s"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Start reading"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Read it as a letter"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Prev"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "JM"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Reading format"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Letter Format"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Slideshow"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "You asked for it!"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Publishers like you requested this feature."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Introducing Guided Setup"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Short setup wizards walk you through card appearance, recipe features, list cards, list syncing, Jump to Card, and Featured Reviews."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Try Guided Setup"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Three new List layouts"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Editorial, Leaderboard, and Ranked join your Premium layout selection. You can also set a site-wide default now, overriding it on any list, as well as choosing a photo ratio specifically for Lists."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Setup your Lists"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "List items can now automatically update"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Items linked to your own cards can now follow the source card's title and image. Toggle it per item, or catch up your existing lists in one go using our List Sync catch-up tool."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Sync up your lists"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Featured review auto-placement"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Featured reviews can appear in your posts automatically and link readers down to the card. The settings panel is redesigned, too."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Set up Featured Reviews"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Choose where Interactive Mode runs"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Offer Interactive Mode on recipes, how-tos, or both, instead of all or nothing."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Choose card types"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Redesigned theme picker"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "See any theme on a live sample card before you apply it."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Try it"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Connect to Create Studio from WordPress"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Create sets up your Create Studio account in the background. No more bouncing between tabs."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Create Studio settings"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Jump to Card"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "\"Jump to Recipe\" has a new name, because it works on every card type."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "See settings"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Interactive Mode, on your own site"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Servings adjustment & unit conversion"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Product & list-item scraping"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "New instructions & ingredient editors (Beta)"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "No Create ads"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Interactive Mode"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Reviews: collect, edit, respond & feature"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Checklists"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Editorial & Modern card themes"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "List bulk import & sync scroll"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "A note from JM"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Hey there!"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Thanks for trying Create Premium! Create 3.0 makes the best stuff easier to find, so start with the checklist below and see how far five minutes gets you."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "If something feels confusing, "
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "let me know"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Enjoy the tour!"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Thank you so much for supporting Create with Basic. Seriously. Your plan keeps Create's ads off your cards, and Interactive Mode is yours to turn on whenever you like."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Thank you so much for being a Pro Pass subscriber. Seriously. Much of what shipped in 3.0 came from people like you telling me what to build next, and every new feature below is included in your plan."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Have a poke around, and"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "what delights, or if anything breaks."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "When you're done looking here, check out"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "the announcement non-Pro users see"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Happy Creating!"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Your"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "3.0 checklist"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Tick each one off as you try it."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 #, js-format
 msgid "Setup progress: %1$d of %2$d done"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 #, js-format
 msgid "%1$d of %2$d"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 #, js-format
 msgid "Mark done: %s"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "In your trial"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Included with Basic"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Included with Pro Pass"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "For everyone"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Put it back"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "I'll do this later"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 #, js-format
 msgid "Hide skipped (%d)"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 #, js-format
 msgid "Show skipped (%d)"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "All set. You're a Create 3.0 Pro (get it?!)."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Everything new is configured. Your readers will see the difference on their next visit."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "New for"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "everyone"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "These are available to users on every plan."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "On for you"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "What your Basic plan includes"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Everything you already had is still included."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Your trial includes all of it."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Pro Pass also includes 50% off additional sites."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Recipe, How-To & List cards, with schema"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Existing ratings stay visible"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Everything in Free+, ad-free:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Interactive Mode is optional and opens on your own site"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Automatic nutrition, scraping & new reviews"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "No Custom CSS, checklists or premium themes"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Everything in Free+, plus:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Interactive Mode on your own site (no Create ads)"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Checklists & advanced steps"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Edit, respond to & feature reviews"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Editorial & Modern themes, premium product display options"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Nutrition, scraping & ratings, plus:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Premium list layouts: Editorial, Leaderboard & Ranked"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Bulk import, sync scroll & list-item sync"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "No Interactive Mode, servings adjustment or unit conversion"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Plus 50% off additional sites"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Everything in Pro Guides and Pro Lists:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Every guide & recipe feature"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Every list layout & sync tool"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "A reader is browsing your site"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Your post, your page, your ads."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "They open Interactive Mode"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "The card opens full-screen in a new tab on create.studio. Create's ads show only here."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "They finish and land back on your site"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Closing it puts them right back on your post."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Step 1 of 3 — a reader is browsing your site."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Step 2 of 3 — they open Interactive Mode on create.studio."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Step 3 of 3 — they finish and land back on your site."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Your site"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Your plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Your trial"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
-#: admin/ui/build/app.build.3.4.2.js:18089
+#: admin/ui/build/app.build.3.4.3.js:16222
+#: admin/ui/build/app.build.3.4.3.js:18089
 msgid "We couldn't save that choice. Please try again in a moment."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Back to your trial view"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 #, js-format
 msgid "Back to your %s view"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "See the announcement everyone else sees"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
-#: admin/ui/build/app.build.3.4.2.js:18089
+#: admin/ui/build/app.build.3.4.3.js:16222
+#: admin/ui/build/app.build.3.4.3.js:18089
 msgid "An administrator needs to choose a Create plan before Create can be used."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Every new"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Pro Pass feature"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "is yours to try"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Welcome to"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 #, js-format
 msgid "Your %s trial is active and it unlocks everything new in 3.0."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Your plan:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Free+ features are paused until this site is connected to Create Studio. Switch anytime below."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Switch anytime below."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Switch anytime below. Free+, paid plans, nutrition calculation and the Amazon Creators API need a Create Studio connection."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Jump to plans"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "3.0 is"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "here"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "This update comes with changes to how various features are accessed, so reading this welcome page is highly recommended."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "How Free+ works"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Step through the round trip"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Your recipe"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Open Interactive Mode"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "The End"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Pause the walkthrough"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Resume the walkthrough"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Pause"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Resume"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "It's all yours"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Pro Pass includes every Premium feature on every plan."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 #, js-format
 msgid "Your %s plan is highlighted so you can see what it includes."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "It's all yours to try"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Every Premium feature in Pro Pass is available for the duration of your trial."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 #, js-format
 msgid "Your trial unlocks every premium feature in Pro Pass, but your %s plan is marked so you can see what it includes."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Basic only"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Unlocked by your trial"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Included with your plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Select your tier"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Free+ is best for most publishers, but new premium features are included in our Pro plans!"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Choosing a plan is required to prevent you from losing features you rely on."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Current plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "forever"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Keep using Create at no cost, without premium features."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Included:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Not included:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "The trade:"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "no Create ads anywhere, and no premium features."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "You're on the Free plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Switch to Free"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Stay on Free"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Best for most publishers"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "$0"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "supported by ads"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Keep premium features without a subscription."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Interactive Mode opens in a new tab on create.studio, where our ads display — about 1 in every 300 reader sessions (~0.3%). Your site's own ads are untouched."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "You're on the Free+ plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
-#: admin/ui/build/app.build.3.4.2.js:18089
+#: admin/ui/build/app.build.3.4.3.js:16222
+#: admin/ui/build/app.build.3.4.3.js:18089
 msgid "Choose Free+"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "Or go ad-free"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "No Create ads, and you directly support Create's development. Pro plans add new premium features."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 #, js-format
 msgid "Try %s free for 14 days"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 #, js-format
 msgid "Upgrade to %s"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 #, js-format
 msgid "Best value — save $%d/yr"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 #, js-format
 msgid "then $%d/yr · cancel anytime"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:16222
+#: admin/ui/build/app.build.3.4.3.js:16222
 msgid "No downgrade risk: Free+ and Free are always available if a paid tier isn't for you."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:18089
+#: admin/ui/build/app.build.3.4.3.js:18089
 msgid "Try Pro free for 14 days"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:18089
+#: admin/ui/build/app.build.3.4.3.js:18089
 msgid "Upgrade to Pro"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:18089
+#: admin/ui/build/app.build.3.4.3.js:18089
 msgid "Updating to Create 3.0 requires choosing a plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:18089
+#: admin/ui/build/app.build.3.4.3.js:18089
 msgid "This site is now on Free. Choose how to continue: Free+ keeps premium features like ratings, nutrition calculation and Interactive Mode, supported by Create's ads. Free has no ads and the core features only."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:18089
+#: admin/ui/build/app.build.3.4.3.js:18089
 msgid "You can also upgrade again at any time."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:18089
+#: admin/ui/build/app.build.3.4.3.js:18089
 msgid "Choose a paid plan"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:18089
+#: admin/ui/build/app.build.3.4.3.js:18089
 msgid "The Free plan keeps Create's core features, like your cards and manual nutrition entry. Free+ and paid plans add premium features like ratings, nutrition calculation, Interactive Mode, and more."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:18089
+#: admin/ui/build/app.build.3.4.3.js:18089
 msgid "Rather than automatically downgrading your functionality, we leave the choice to you. Please choose a plan before continuing to use the Create admin."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:18089
+#: admin/ui/build/app.build.3.4.3.js:18089
 msgid "Your cards are still displaying on the frontend"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:18089
+#: admin/ui/build/app.build.3.4.3.js:18089
 msgid ", only the admin is restricted while you choose."
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:18089
+#: admin/ui/build/app.build.3.4.3.js:18089
 msgid "Learn more on the welcome page"
 msgstr ""
 
-#: admin/ui/build/app.build.3.4.2.js:18089
+#: admin/ui/build/app.build.3.4.3.js:18089
 msgid "Continue with Free"
 msgstr ""

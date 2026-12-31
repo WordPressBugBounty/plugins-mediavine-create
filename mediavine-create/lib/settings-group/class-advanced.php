@@ -161,7 +161,7 @@ class Advanced implements Settings_Group {
 					'type'          => 'checkbox',
 					'subgroup'      => 'editor_behavior',
 					'label'         => __( 'Autosave', 'mediavine-create' ),
-					'instructions'  => __( 'By default, we\'ll save your work as you edit, even if you haven\'t published your changes. If you disable this setting, we\'ll only save draft content if you specifically click the \'Save Draft\' button.', 'mediavine-create' ),
+					'instructions'  => __( 'By default, we\'ll save your work as you edit, even if you haven\'t published your changes. Readers see autosaved changes to a published card once you click Save, or when you update the post if the card is only in that post. If you disable this setting, we\'ll only save draft content if you specifically click the \'Save Draft\' button.', 'mediavine-create' ),
 					'default_label' => __( 'Enabled', 'mediavine-create' ),
 				],
 			],
